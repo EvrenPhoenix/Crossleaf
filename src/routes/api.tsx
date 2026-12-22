@@ -5,15 +5,16 @@ import { crosslinkPrompt, debriefPrompt, forkPrompt, glossaryPrompt, passageProm
 import type { Feature } from '../ai/feature';
 import { aiCapability, featureById, runFeature } from '../ai/service';
 import { readerKey } from '../auth/sessions';
+import { aiAllowance } from '../ai/allowance';
 import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { backlinks, cardsByIds, forks, junctionById } from '../db/junctions';
-import { allow } from '../db/limits';
 import { openReports } from '../db/moderation';
 import { ownsIds, passageById, passageBySlug, raiseAiFloor, savePassage, setPassageStatus } from '../db/passages';
 import { latestRun } from '../db/runs';
 import { search } from '../db/search';
-import { requireUser } from '../guards';
+import { limited, requireUser, spend, tooMany } from '../guards';
+import { line, readForm } from '../lib/form';
 import { replay } from '../lib/engine';
 import { DISCLOSURES, passageDocSchema } from '../lib/schema';
 import { hasErrors, validatePassage } from '../lib/validator';
@@ -29,14 +30,15 @@ api.get('/api/capabilities', (c) => c.json({ name: c.get('site').name, ai: aiCap
 
 api.use('/api/*', requireUser);
 
-const bad = (c: Ctx, message: string, status: 400 | 404 | 409 | 422 | 429 = 400) => c.json({ ok: false as const, message }, status);
+const bad = (c: Ctx, message: string, status: 400 | 404 | 409 | 422 = 400) => c.json({ ok: false as const, message }, status);
 
 api.put('/api/passages/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return bad(c, 'That Passage is not yours, or no longer exists.', 404);
   if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'Withdraw it before editing.', 409);
   const user = c.get('user')!;
-  if (!(await allow(c.env.DB, `save:${user.id}`, RATES.save.limit, RATES.save.window))) return bad(c, 'Saving too often. Wait a moment.', 429);
+  const tooOften = await spend(c, `save:${user.id}`, RATES.save, 'Saving too often. Wait a moment.');
+  if (tooOften) return tooOften;
   const parsed = passageDocSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -59,13 +61,13 @@ api.post('/api/passages/:id/submit', async (c) => {
   const issues = validatePassage(passage.doc);
   if (hasErrors(issues)) return c.json({ ok: false as const, message: 'There are still problems to fix.', issues }, 422);
   const refused = await spendSubmission(c.env.DB, c.get('user')!, 'passage');
-  if (refused) return bad(c, refused, 429);
+  if (refused) return tooMany(c, refused.message, refused.retryAfter);
   await setPassageStatus(c.env.DB, passage.id, 'pending');
   return c.json({ ok: true as const });
 });
 
-api.get('/api/junctions', async (c) => {
-  const hits = await search(c.env.DB, c.req.query('q') ?? '', { limit: 8 });
+api.get('/api/junctions', limited('RL_SEARCH'), async (c) => {
+  const hits = await search(c.env.DB, (c.req.query('q') ?? '').slice(0, 200), { limit: 8 });
   return c.json({ results: hits.filter((h) => h.kind !== 'passage').map(({ id, title, context, stamp }) => ({ id, title, context, stamp })) });
 });
 
@@ -73,6 +75,8 @@ api.get('/api/junctions', async (c) => {
 
 interface Job {
   prompt: string;
+  /** False where the entry is private testimony, which must not leak into a web search. */
+  web?: boolean;
   /** Draft to be marked as AI-assisted once the tool has succeeded. */
   mark?: { table: 'passages' | 'junctions'; id: string };
   /** Adjusts the validated reply using data the model did not have. */
@@ -90,10 +94,10 @@ async function prepare(c: Ctx, feature: Feature, body: Record<string, string>): 
     case studioAi.citations.id: {
       if (body.passage) {
         const p = await ownPassage(c, body.passage);
-        return p && { prompt: passagePrompt(p.doc), mark: { table: 'passages', id: p.id } };
+        return p && { prompt: passagePrompt(p.doc), web: p.doc.stamp !== 'LIVED REPORT', mark: { table: 'passages', id: p.id } };
       }
       const f = body.fork ? await junctionById(db, body.fork) : null;
-      return f?.fork && f.card.author.id === user.id ? { prompt: forkPrompt(f), mark: { table: 'junctions', id: f.card.id } } : null;
+      return f?.fork && f.card.author.id === user.id ? { prompt: forkPrompt(f), web: f.card.stamp !== 'LIVED REPORT', mark: { table: 'junctions', id: f.card.id } } : null;
     }
     case studioAi.translate.id: {
       const p = body.passage ? await ownPassage(c, body.passage) : null;
@@ -127,7 +131,7 @@ async function prepare(c: Ctx, feature: Feature, body: Record<string, string>): 
     }
     case desk.triage.id: {
       if (user.role !== 'admin') return null;
-      const id = body.passage ?? body.fork ?? '';
+      const id = body.passage || body.fork || '';
       const reports = (await openReports(db)).filter((r) => r.targetId === id).map((r) => `${r.reason}: ${r.detail}`);
       if (body.passage) {
         const p = await passageById(db, id);
@@ -148,7 +152,7 @@ async function crosslinkCandidates(db: D1Database, subject: { id: string; title:
   for (const w of `${subject.title} ${subject.title} ${subject.body}`.toLowerCase().match(/\p{L}{5,}/gu) ?? []) {
     if (!STOP.has(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
   }
-  const words = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([w]) => w);
+  const words = [...counts].toSorted((a, b) => b[1] - a[1]).slice(0, 9).map(([w]) => w);
   const hits = words.length ? await search(db, words[0]!, { extra: words.slice(1), limit: 24 }) : [];
   const [found, recent] = await Promise.all([
     cardsByIds(db, hits.filter((h) => h.kind !== 'passage').map((h) => h.id)),
@@ -159,29 +163,35 @@ async function crosslinkCandidates(db: D1Database, subject: { id: string; title:
   return [...found.slice(0, 10), ...recent, ...found.slice(10)]
     .filter((x) => (!subject.passage || x.passage?.id !== subject.passage.id) && !seen.has(x.id) && seen.add(x.id))
     .slice(0, 16)
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .toSorted((a, b) => a.id.localeCompare(b.id));
 }
 
 api.post('/api/ai/:feature', async (c) => {
   const feature = featureById(c.req.param('feature'));
   if (!feature || feature.id === desk.meaning.id) return bad(c, 'There is no such tool.', 404);
   const wantsJson = c.req.header('accept')?.includes('application/json');
-  const respond = (message: string, status: 404 | 429 | 503) =>
+  const respond = (message: string, status: 404 | 503) =>
     wantsJson
       ? c.json({ ok: false as const, message }, status)
       : page(c, { title: feature.name, noindex: true }, <article class="column"><h1>{feature.name}</h1><p>{message}</p></article>);
   if (!aiCapability(c.env).enabled) return respond((await runFeature(c.env, '', feature, '') as { message: string }).message, 503);
 
   const user = c.get('user')!;
-  const job = await prepare(c, feature, (await c.req.parseBody()) as Record<string, string>);
+  const allowed = await aiAllowance(c);
+  if (!allowed.ok) return tooMany(c, allowed.message, allowed.retryAfter);
+  const job = await prepare(c, feature, await readForm(c, { passage: line(100), junction: line(64), fork: line(64) }));
   if (!job) return respond('This tool cannot be used on that entry.', 404);
-  const outcome = await runFeature(c.env, user.id, feature, job.prompt);
-  if (!outcome.ok) return respond(outcome.message, outcome.reason === 'limit' || outcome.reason === 'site-limit' || outcome.reason === 'busy' ? 429 : 503);
+  const outcome = await runFeature(c.env, user.id, feature, job.prompt, { web: job.web });
+  if (!outcome.ok) {
+    if (['limit', 'site-limit', 'busy'].includes(outcome.reason)) return tooMany(c, outcome.message, outcome.retryAfter);
+    c.header('retry-after', String(outcome.retryAfter));
+    return respond(outcome.message, 503);
+  }
   if (job.mark && feature.floor) await raiseAiFloor(c.env.DB, job.mark.table, job.mark.id, feature.floor);
   const result = job.finish ? await job.finish(outcome.result) : outcome.result;
-  const view = <AiResult feature={feature.id} result={result} />;
+  const view = <AiResult feature={feature.id} answer={{ ...outcome, result }} />;
   if (!wantsJson) return page(c, { title: feature.name, noindex: true }, <article class="column"><h1>{feature.name}</h1>{view}</article>);
-  return c.json({ ok: true as const, cached: outcome.cached, result, html: String(await view), aiDisclosure: job.mark ? feature.floor : undefined });
+  return c.json({ ok: true as const, cached: outcome.cached, result, sources: outcome.sources, html: String(await view), aiDisclosure: job.mark ? feature.floor : undefined });
 });
 
 /** Called when an author accepts a drafted translation, so that the disclosure is recorded at once. */

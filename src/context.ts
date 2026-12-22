@@ -18,7 +18,7 @@ export const DEFAULT_PREFS: Prefs = { theme: 'auto', size: 'm', face: 'serif' };
 
 export interface App {
   Bindings: Env;
-  Variables: { site: Site; prefs: Prefs; user: User | null; sessionId: string | null };
+  Variables: { nonce: string; site: Site; prefs: Prefs; user: User | null; sessionId: string | null };
 }
 export type Ctx = Context<App>;
 

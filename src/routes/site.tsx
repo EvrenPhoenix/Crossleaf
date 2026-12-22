@@ -1,10 +1,12 @@
 import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
+import { aiRecipients } from '../ai/service';
 import { isSecure } from '../auth/sessions';
 import { type App, parsePrefs, PREFS_COOKIE } from '../context';
 import { all } from '../db/core';
 import { publishedPassages } from '../db/passages';
 import { safeNext } from '../guards';
+import { line, readForm } from '../lib/form';
 import { escapeHtml } from '../lib/markdown';
 import { page } from '../views/layout';
 import { charterPage, Privacy, Terms } from '../views/pages';
@@ -12,11 +14,11 @@ import { charterPage, Privacy, Terms } from '../views/pages';
 export const site = new Hono<App>();
 
 site.get('/charter', (c) => charterPage(c));
-site.get('/privacy', (c) => page(c, { title: 'Privacy', description: 'What is kept, why, and how to remove it.' }, <Privacy name={c.get('site').name} />));
+site.get('/privacy', (c) => page(c, { title: 'Privacy', description: 'What is kept, why, and how to remove it.' }, <Privacy name={c.get('site').name} ai={aiRecipients(c.env)} />));
 site.get('/terms', (c) => page(c, { title: 'Terms', description: 'Your writing stays yours.' }, <Terms name={c.get('site').name} />));
 
 site.post('/prefs', async (c) => {
-  const body = (await c.req.parseBody()) as Record<string, string>;
+  const body = await readForm(c, { return: line(400), theme: line(8), size: line(4), face: line(8) });
   const p = parsePrefs([body.theme, body.size, body.face].join('.'));
   setCookie(c, PREFS_COOKIE, `${p.theme}.${p.size}.${p.face}`, {
     path: '/', maxAge: 31_536_000, sameSite: 'Lax', secure: isSecure(c.get('site').origin, c.req.url), httpOnly: true,

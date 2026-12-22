@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { toStrictSchema } from '../src/ai/feature';
 import { createProvider, readAiConfig } from '../src/ai/provider';
+import { createSearch, tidyQuery } from '../src/ai/search';
 import { DORMANT_NOTE, FEATURES, runFeature } from '../src/ai/service';
 import { editor } from '../src/ai/features/studio';
 import { Browser, count, makeAdmin, samplePassage } from './helpers';
@@ -66,7 +67,7 @@ describe('dormant, with no key', () => {
     const { b, id } = await authorWithDraft({});
     for (const path of [`/studio/passage/${id}`, '/p/the-listening-stick/1', '/j/ls-1', '/explore']) {
       const html = await b.text(path);
-      expect(html).toContain('add AI_API_KEY to activate');
+      expect(html).toContain('add NVIDIA_API_KEY or AI_API_KEY to activate');
       expect(html).not.toContain('data-ai-state="active"');
       for (const [tag] of html.matchAll(/<form[^>]*action="\/api\/ai[^>]*>[\s\S]*?<\/form>/g)) expect(tag).toContain('disabled');
     }
@@ -167,10 +168,10 @@ describe('active, with a mocked provider', () => {
   it('holds each account to a daily allowance and the site to a token cap', async () => {
     const fetcher = vi.fn(async () => claude(EDITOR)) as unknown as typeof fetch;
     const on = { ...env, ...active } as Env;
-    for (let i = 0; i < editor.perDay; i++) expect((await runFeature(on, 'us_x', editor, `prompt ${i}`, fetcher)).ok).toBe(true);
-    expect(await runFeature(on, 'us_x', editor, 'one more', fetcher)).toMatchObject({ ok: false, reason: 'limit' });
-    expect((await runFeature(on, 'us_y', editor, 'someone else', fetcher)).ok).toBe(true);
-    expect(await runFeature({ ...on, AI_DAILY_TOKEN_CAP: '500' } as Env, 'us_z', editor, 'capped', fetcher)).toMatchObject({ ok: false, reason: 'site-limit' });
+    for (let i = 0; i < editor.perDay; i++) expect((await runFeature(on, 'us_x', editor, `prompt ${i}`, { fetcher })).ok).toBe(true);
+    expect(await runFeature(on, 'us_x', editor, 'one more', { fetcher })).toMatchObject({ ok: false, reason: 'limit' });
+    expect((await runFeature(on, 'us_y', editor, 'someone else', { fetcher })).ok).toBe(true);
+    expect(await runFeature({ ...on, AI_DAILY_TOKEN_CAP: '500' } as Env, 'us_z', editor, 'capped', { fetcher })).toMatchObject({ ok: false, reason: 'site-limit' });
     expect(fetcher).toHaveBeenCalledTimes(editor.perDay + 1);
   });
 
@@ -191,7 +192,7 @@ describe('active, with a mocked provider', () => {
   it('runs the reader and moderator tools, and drops link suggestions that do not exist', async () => {
     mockFetch(
       claude({ suggestions: [{ id: 'made_up', type: 'REFERENCES', reason: 'No.' }, { id: 'fk_seed_drawer', type: 'REFERENCES', reason: 'Both ask what a record leaves out.' }] }),
-      claude({ terms: [{ term: 'Correlator', meaning: 'A device that compares sounds.' }], context: '' }),
+      claude({ terms: [{ term: 'Correlator', meaning: 'A device that compares sounds.', web: [] }], context: '' }),
       claude({ summary: 'Routine.', priority: 'routine', signals: [], questions: [] }),
     );
     const b = new Browser(active);
@@ -233,5 +234,117 @@ describe('active, with a mocked provider', () => {
     await b.post(`/api/passages/${id}/translated`);
     const saved = (await (await b.put(`/api/passages/${id}`, samplePassage('drafter'))).json()) as { aiDisclosure: string };
     expect(saved.aiDisclosure).toBe('translated with AI');
+  });
+});
+
+describe('NVIDIA, with Tavily for the live web', () => {
+  const NIM = 'https://integrate.api.nvidia.com/v1/chat/completions';
+  const TAVILY = 'https://api.tavily.com/search';
+  const keys = { NVIDIA_API_KEY: 'nv-test-not-real', TAVILY_API_KEY: 'tv-test-not-real' };
+  const live = keys as Partial<Env>;
+  const asks = (...queries: string[]) =>
+    Response.json({ choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: queries.map((query, i) => ({ id: `c${i}`, type: 'function', function: { name: 'web_search', arguments: JSON.stringify({ query }) } })) } }], usage: { prompt_tokens: 20, completion_tokens: 5 } });
+  const quiet = () => Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'No need.' } }] });
+  const results = () =>
+    Response.json({ results: [
+      { title: 'How correlators work', url: 'https://www.water.test/correlators', content: 'They compare the arrival of a sound.' },
+      { title: 'Plain', url: 'http://plain.test/', content: 'Not served over HTTPS.' },
+      { title: 'Script', url: 'javascript:alert(1)', content: 'No.' },
+    ] });
+  const GLOSSARY = { terms: [{ term: 'Correlator', meaning: 'A device that compares sounds.', web: [1, 9] }], context: '' };
+  const reader = async (name: string) => {
+    const b = new Browser(live);
+    await b.register(name);
+    return b;
+  };
+  beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('takes the NVIDIA key first and never sends it anywhere else', () => {
+    expect(readAiConfig({ NVIDIA_API_KEY: 'k', AI_API_KEY: KEY, AI_BASE_URL: 'https://elsewhere.test/v1', AI_PROVIDER: 'openai' })).toMatchObject({ provider: 'nvidia', key: 'k', baseUrl: 'https://integrate.api.nvidia.com/v1' });
+    expect(readAiConfig({ AI_API_KEY: KEY, AI_PROVIDER: 'nvidia' })).toMatchObject({ provider: 'anthropic' });
+  });
+  it('searches when the model asks, and names its sources', async () => {
+    mockFetch(asks('leak correlator'), results(), openai(GLOSSARY));
+    const b = await reader('Searcher');
+    const res = await b.post('/api/ai/glossary', { junction: 'ls-3' }, json);
+    const body = (await res.json()) as { sources: { url: string; site: string }[]; html: string };
+    expect(calls.map((c) => c.url)).toEqual([NIM, TAVILY, NIM]);
+    expect(calls.map((c) => c.headers.get('authorization'))).toEqual([`Bearer ${keys.NVIDIA_API_KEY}`, `Bearer ${keys.TAVILY_API_KEY}`, `Bearer ${keys.NVIDIA_API_KEY}`]);
+    expect(calls[0]!.body.tools[0].function.name).toBe('web_search');
+    expect(calls[2]!.body.messages.find((m: { role: string }) => m.role === 'tool').content).toContain('They compare the arrival');
+    expect(body.sources).toEqual([{ title: 'How correlators work', url: 'https://www.water.test/correlators', site: 'water.test' }]);
+    expect(body.html).toContain('href="https://www.water.test/correlators"');
+    expect(body.html).toContain('Web source 1, water.test');
+    expect(body.html).not.toContain('Web source 9');
+    for (const text of [JSON.stringify(body), JSON.stringify([...res.headers]), JSON.stringify((await env.DB.prepare('SELECT * FROM ai_cache').all()).results)]) {
+      for (const key of Object.values(keys)) expect(text).not.toContain(key);
+    }
+    // Reading notes are shared: the next reader sees them, sources and all, without a further request.
+    const other = new Browser(live);
+    await b.choose('the-listening-stick', 1, 'ls-1-a');
+    for (const [i, c] of ['ls-1-a', 'ls-2-a'].entries()) await other.choose('the-listening-stick', i + 1, c);
+    expect(await other.text('/p/the-listening-stick/3')).toContain('How correlators work');
+    expect(calls).toHaveLength(3);
+  });
+  it('answers without the web when nothing is asked, found or allowed', async () => {
+    const request = { system: 's', prompt: 'p', schema: { type: 'object' }, name: 'glossary', maxTokens: 10, effort: 'low' as const };
+    mockFetch(quiet(), openai(GLOSSARY), asks('a'), new Response('secret detail', { status: 500 }), openai(GLOSSARY));
+    const provider = createProvider(readAiConfig(keys)!);
+    const search = createSearch(keys, async () => true)!;
+    expect((await provider.complete({ ...request, search })).sources).toEqual([]);
+    expect((await provider.complete({ ...request, search })).sources).toEqual([]);
+    expect(await createSearch(keys, async () => false)!('anything')).toEqual([]);
+    expect(createSearch({}, async () => true)).toBeNull();
+    expect(calls).toHaveLength(5);
+  });
+  it('tries its second model once when the first is busy or failing, then says so calmly', async () => {
+    mockFetch(new Response('', { status: 429 }), openai(EDITOR), new Response('', { status: 503 }), new Response('upstream secret', { status: 429, headers: { 'retry-after': '17' } }));
+    const { b, id } = await authorWithDraft(live, 'fallback');
+    expect((await b.post('/api/ai/editor', { passage: id }, json)).status).toBe(200);
+    expect(calls[0]!.body.model).not.toBe(calls[1]!.body.model);
+    const doc = samplePassage('fallback');
+    await b.put(`/api/passages/${id}`, { ...doc, title: 'Another kettle' });
+    const res = await b.post('/api/ai/editor', { passage: id }, json);
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('17');
+    expect(await res.text()).not.toContain('secret');
+    expect(calls).toHaveLength(4);
+  });
+  it('does not repeat a request that was refused for its key', async () => {
+    mockFetch(new Response('', { status: 401 }));
+    const { b, id } = await authorWithDraft(live, 'badkey');
+    expect((await b.post('/api/ai/editor', { passage: id }, json)).status).toBe(503);
+    expect(calls).toHaveLength(1);
+  });
+  it('never offers a search for a LIVED REPORT', async () => {
+    const CITATIONS = { claims: [], stamp: 'fits', stampReason: '' };
+    mockFetch(openai(CITATIONS), quiet(), openai(CITATIONS));
+    const { b, id } = await authorWithDraft(live, 'witness');
+    await b.put(`/api/passages/${id}`, { ...samplePassage('witness'), stamp: 'LIVED REPORT' });
+    await b.post('/api/ai/citations', { passage: id }, json);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.body.tools).toBeUndefined();
+    await b.put(`/api/passages/${id}`, samplePassage('witness'));
+    await b.post('/api/ai/citations', { passage: id }, json);
+    expect(calls[1]!.body.tools).toHaveLength(1);
+  });
+  it('keeps contact details out of search queries', () => {
+    expect(tidyQuery('call jo@home.test on 07700 900 123\nabout cholera 1854')).toBe('call on about cholera 1854');
+    expect(tidyQuery('x'.repeat(900))).toHaveLength(200);
+  });
+  it('limits how often one account can ask, and says when to come back', async () => {
+    mockFetch();
+    const b = await reader('Hurried');
+    let res = await b.post('/api/ai/debrief', { passage: 'the-listening-stick' }, json);
+    for (let i = 0; i < 30; i++) res = await b.post('/api/ai/debrief', { passage: 'the-listening-stick' }, json);
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+  it('tells readers who receives their text', async () => {
+    const page = await new Browser(live).text('/privacy');
+    expect(page).toContain('NVIDIA');
+    expect(page).toContain('Tavily');
+    expect(await new Browser().text('/privacy')).not.toContain('Tavily');
   });
 });

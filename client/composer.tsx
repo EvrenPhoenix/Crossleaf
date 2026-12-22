@@ -9,6 +9,7 @@ import { LIMITS } from '../src/config';
 import { randomId } from '../src/lib/crypto';
 import type { Choice, Citation, Condition, Disclosure, Effect, JunctionDoc, Link, PassageDoc, Stamp, StateVar } from '../src/lib/schema';
 import { type Issue, junctionWords, validatePassage } from '../src/lib/validator';
+import { tokenHeader } from './token';
 
 interface Data {
   id: string;
@@ -53,7 +54,7 @@ function Composer({ data }: { data: Data }) {
     setSaved({ state: 'saving' });
     inFlight.current = (async () => {
       try {
-        const res = await fetch(`/api/passages/${data.id}`, { method: 'PUT', body, headers: { 'content-type': 'application/json' } });
+        const res = await fetch(`/api/passages/${data.id}`, { method: 'PUT', body, headers: { 'content-type': 'application/json', ...tokenHeader() } });
         const reply = (await res.json()) as { ok: boolean; message?: string };
         if (!reply.ok) {
           setSaved({ state: 'failed', note: reply.message });
@@ -106,13 +107,10 @@ function Composer({ data }: { data: Data }) {
     setOpen(id);
     requestAnimationFrame(() => document.getElementById(`card-${id}`)?.scrollIntoView({ block: 'start' }));
   };
-  useEffect(() => {
-    render(<Checks issues={issues} jump={jump} />, document.getElementById('composer-check')!);
-  }, [issues]);
 
   const submit = async () => {
     if (!(await save())) return;
-    const res = await fetch(`/api/passages/${data.id}/submit`, { method: 'POST' });
+    const res = await fetch(`/api/passages/${data.id}/submit`, { method: 'POST', headers: tokenHeader() });
     const reply = (await res.json()) as { ok: boolean; message?: string };
     if (reply.ok) location.reload();
     else setAnswer(reply.message ?? 'That did not work. Please try again.');
@@ -156,6 +154,8 @@ function Composer({ data }: { data: Data }) {
       <h1 class="sr">Compose a Passage</h1>
       <input class="title" aria-label="Title" value={doc.title} maxLength={120} placeholder="Title" onInput={(e) => patch({ title: text(e) })} />
       <Area label="Standfirst" hint="A sentence or two that makes someone want to begin." rows={2} max={400} value={doc.standfirst} onChange={(standfirst) => patch({ standfirst })} />
+      <div class="panels">
+      <Group title="About this Passage" note={doc.stamp} open={!doc.domain}>
       <div class="grid">
         <label>Subject
           <select value={doc.pillar} onChange={(e) => patch({ pillar: text(e) as PassageDoc['pillar'] })}>
@@ -180,9 +180,16 @@ function Composer({ data }: { data: Data }) {
         ))}
       </fieldset>
 
-      <h2>Constraints</h2>
-      <p class="hint">Up to {LIMITS.stateVars} things the reader has to weigh, such as cash, trust or hours left. Choices can change them.</p>
-      <Vars vars={doc.state} onChange={(state) => patch({ state })} />
+      </Group>
+      <Group title="Constraints" note={doc.state.length || 'Optional'}>
+        <p class="hint">Up to {LIMITS.stateVars} things the reader has to weigh, such as cash, trust or hours left. Choices can change them.</p>
+        <Vars vars={doc.state} onChange={(state) => patch({ state })} />
+      </Group>
+      <Group title="Sources" note={doc.citations.length || (doc.stamp === 'DOCUMENTED' ? 'Needed' : 'Optional')}>
+        <p class="hint">Cite them in the text as [^1], [^2] and so on. DOCUMENTED Passages need at least one.</p>
+        <Sources list={doc.citations} onChange={(citations) => patch({ citations })} />
+      </Group>
+      </div>
 
       <h2>Junctions</h2>
       <p class="hint">{doc.junctions.length} of {LIMITS.junctions.min} to {LIMITS.junctions.max}. The order here is only for you; choices decide the route.</p>
@@ -207,13 +214,10 @@ function Composer({ data }: { data: Data }) {
       </ol>
       {doc.junctions.length < LIMITS.junctions.max && <button type="button" class="button" onClick={() => addJunction(doc.junctions.length - 1)}>Add a Junction</button>}
 
-      <h2>Sources</h2>
-      <p class="hint">Cite them in the text as [^1], [^2] and so on. DOCUMENTED Passages need at least one.</p>
-      <Sources list={doc.citations} onChange={(citations) => patch({ citations })} />
-
       <div class="sticky savebar">
         <button type="button" class="button primary" disabled={errors > 0} onClick={submit}>Submit for review</button>
         <a class="button" href={`/p/${data.slug}`} target="_blank" onClick={() => void save()}>Preview</a>
+        <Checks issues={issues} jump={jump} />
         <span class="meta" role="status">
           {answer ?? { saved: 'All changes saved', saving: 'Saving…', waiting: 'Not saved yet', failed: saved.note ?? 'Not saved' }[saved.state]}
           {saved.state === 'failed' && <> <button type="button" class="link" onClick={() => void save()}>Try again</button></>}
@@ -229,16 +233,28 @@ function Checks({ issues, jump }: { issues: Issue[]; jump: (id?: string) => void
   const row = (i: Issue) => (
     <li class={i.level}>{i.junctionId ? <button type="button" class="link" onClick={() => jump(i.junctionId)}>{i.message}</button> : i.message}</li>
   );
+  const box = useRef<HTMLDetailsElement>(null);
+  const summary = errors.length ? `${errors.length} to fix` : warnings.length ? `Ready, ${warnings.length} worth a look` : 'Ready to submit';
   return (
-    <section aria-label="Validator">
-      <h2>Dead ends and loops</h2>
-      <p class="hint" role="status">
-        {errors.length ? `${errors.length} to fix before this can be submitted.` : 'Every path reaches an ending. Ready to submit.'}
-        {warnings.length ? ` ${warnings.length} worth a look.` : ''}
-      </p>
-      <ul class="checks">{[...errors, ...warnings].slice(0, 14).map(row)}</ul>
-      {issues.length > 14 && <p class="hint">And {issues.length - 14} more, which will show as you clear these.</p>}
-    </section>
+    <details class="checks-pop" ref={box}>
+      <summary><span role="status">{summary}</span></summary>
+      <div>
+        {!issues.length && <p>Every path reaches an ending.</p>}
+        <ul class="checks" onClick={() => (box.current!.open = false)}>{[...errors, ...warnings].slice(0, 14).map(row)}</ul>
+        {issues.length > 14 && <p class="hint">And {issues.length - 14} more, which will show as you clear these.</p>}
+      </div>
+    </details>
+  );
+}
+
+/** The same folded section as the server's Panel. It is told once whether to start open, and then left to the author. */
+function Group(p: { title: string; note: string | number; open?: boolean; children: ComponentChildren }) {
+  const [open] = useState(!!p.open);
+  return (
+    <details class="panel" open={open}>
+      <summary><h2>{p.title}</h2><span class="n">{p.note}</span></summary>
+      <div class="panel-body">{p.children}</div>
+    </details>
   );
 }
 
@@ -300,7 +316,7 @@ function Vars({ vars, onChange }: { vars: StateVar[]; onChange: (v: StateVar[]) 
           </div>
         );
       })}
-      {vars.length < LIMITS.stateVars && <button type="button" class="button small" onClick={add}>Add a constraint</button>}
+      {vars.length < LIMITS.stateVars && <button type="button" class="button" onClick={add}>Add a constraint</button>}
     </div>
   );
 }
@@ -339,7 +355,7 @@ function JunctionCard(p: CardProps) {
           {j.choices.map((c, i) => (
             <ChoiceEditor key={c.id} n={i + 1} choice={c} here={j.id} doc={p.doc} change={(next) => setChoice(i, next)} remove={() => p.change({ ...j, choices: without(j.choices, i) })} branch={() => p.branch(i)} />
           ))}
-          {j.choices.length < LIMITS.choices.max && <button type="button" class="button small" onClick={() => p.change({ ...j, choices: [...j.choices, newChoice()] })}>Add a choice</button>}
+          {j.choices.length < LIMITS.choices.max && <button type="button" class="button" onClick={() => p.change({ ...j, choices: [...j.choices, newChoice()] })}>Add a choice</button>}
           <Links junction={j} change={p.change} />
           <JunctionAi passage={p.passage} enabled={p.ai} junction={j} change={p.change} />
           <div class="row">
@@ -359,7 +375,7 @@ function Confirm({ label, onConfirm }: { label: string; onConfirm: () => void })
   const [asked, setAsked] = useState(false);
   return asked ? (
     <span class="row">
-      <button type="button" class="button small danger" onClick={onConfirm}>Yes, remove it</button>
+      <button type="button" class="button danger" onClick={onConfirm}>Yes, remove it</button>
       <button type="button" class="link" onClick={() => setAsked(false)}>Keep it</button>
     </span>
   ) : (
@@ -463,7 +479,7 @@ function Sources({ list, onChange }: { list: Citation[]; onChange: (c: Citation[
           </fieldset>
         );
       })}
-      {list.length < 30 && <button type="button" class="button small" onClick={() => onChange([...list, { title: '', publisher: '', url: '', date: '' }])}>Add a source</button>}
+      {list.length < 30 && <button type="button" class="button" onClick={() => onChange([...list, { title: '', publisher: '', url: '', date: '' }])}>Add a source</button>}
     </>
   );
 }
@@ -485,7 +501,7 @@ function Links({ junction: j, change }: { junction: JunctionDoc; change: (j: Jun
     setQ('');
   };
   return (
-    <details open={j.links.length > 0}>
+    <details class="aside" open={j.links.length > 0}>
       <summary>Links to other Junctions</summary>
       {j.links.map((l, i) => (
         <div class="row effects">
@@ -507,7 +523,7 @@ function Links({ junction: j, change }: { junction: JunctionDoc; change: (j: Jun
   );
 }
 
-const DORMANT = 'AI tools inactive — add AI_API_KEY to activate';
+const DORMANT = 'AI tools inactive — add NVIDIA_API_KEY or AI_API_KEY to activate';
 function JunctionAi({ passage, enabled, junction: j, change }: { passage: string; enabled: boolean; junction: JunctionDoc; change: (j: JunctionDoc) => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -521,7 +537,7 @@ function JunctionAi({ passage, enabled, junction: j, change }: { passage: string
       const waits: Promise<unknown>[] = [];
       document.dispatchEvent(new CustomEvent('cl:before-ai', { detail: waits }));
       await Promise.all(waits);
-      const res = await fetch(`/api/ai/${tool}`, { method: 'POST', body: new URLSearchParams({ passage, junction: j.id }), headers: { accept: 'application/json' } });
+      const res = await fetch(`/api/ai/${tool}`, { method: 'POST', body: new URLSearchParams({ passage, junction: j.id }), headers: { accept: 'application/json', ...tokenHeader() } });
       const reply = (await res.json()) as { ok: boolean; result?: T; message?: string };
       if (reply.ok && reply.result) use(reply.result);
       else setNote(reply.message ?? 'That did not work.');
@@ -532,7 +548,7 @@ function JunctionAi({ passage, enabled, junction: j, change }: { passage: string
   };
   const apply = async () => {
     if (!draft) return;
-    await fetch(`/api/passages/${passage}/translated`, { method: 'POST' });
+    await fetch(`/api/passages/${passage}/translated`, { method: 'POST', headers: tokenHeader() });
     document.dispatchEvent(new CustomEvent('cl:disclosure', { detail: 'translated with AI' }));
     change({
       ...j,
@@ -546,12 +562,12 @@ function JunctionAi({ passage, enabled, junction: j, change }: { passage: string
     setDraft(null);
   };
   return (
-    <details class="ai" data-ai-state={enabled ? 'active' : 'dormant'}>
-      <summary>Translate or connect this Junction{!enabled && <span class="meta"> inactive</span>}</summary>
+    <details class="aside" data-ai-state={enabled ? 'active' : 'dormant'}>
+      <summary>Translate or connect, with AI{!enabled && ' (inactive)'}</summary>
       <p>Drafts a British English version for you to correct, or looks for entries elsewhere that turn on the same decision.</p>
       <div class="row">
-        <button type="button" class="button small" disabled={!enabled || busy} onClick={() => ask<NonNullable<typeof draft>>('translate', setDraft)}>Draft a translation</button>
-        <button type="button" class="button small" disabled={!enabled || busy} onClick={() => ask<{ suggestions: typeof links }>('crosslinks', (r) => { setLinks(r.suggestions); if (!r.suggestions.length) setNote('Nothing close enough yet.'); })}>Find connections</button>
+        <button type="button" class="button" disabled={!enabled || busy} onClick={() => ask<NonNullable<typeof draft>>('translate', setDraft)}>Draft a translation</button>
+        <button type="button" class="button" disabled={!enabled || busy} onClick={() => ask<{ suggestions: typeof links }>('crosslinks', (r) => { setLinks(r.suggestions); if (!r.suggestions.length) setNote('Nothing close enough yet.'); })}>Find connections</button>
         {!enabled && <span class="hint">{DORMANT}</span>}
         <span class="hint" role="status">{busy ? 'Reading…' : note}</span>
       </div>
@@ -569,7 +585,7 @@ function JunctionAi({ passage, enabled, junction: j, change }: { passage: string
           <p>{draft.body}</p>
           <ul>{draft.choices.map((c) => <li>{c.label}. {c.outcome}</li>)}</ul>
           {draft.notes.length > 0 && <p>To check: {draft.notes.join('; ')}</p>}
-          <div class="row"><button type="button" class="button small" onClick={apply}>Use this translation</button><button type="button" class="link" onClick={() => setDraft(null)}>Discard</button></div>
+          <div class="row"><button type="button" class="button" onClick={apply}>Use this translation</button><button type="button" class="link" onClick={() => setDraft(null)}>Discard</button></div>
         </div>
       )}
     </details>

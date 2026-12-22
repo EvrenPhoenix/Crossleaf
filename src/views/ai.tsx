@@ -1,8 +1,11 @@
+import type { Child } from 'hono/jsx';
 import type { z } from 'zod';
-import type { AiCapability } from '../ai/service';
+import type { AiCapability, Answer, WebSource } from '../ai/service';
 import { DORMANT_NOTE, featureById } from '../ai/service';
 import type * as desk from '../ai/features/desk';
 import type * as studio from '../ai/features/studio';
+import { formatDate } from '../lib/text';
+import { Panel } from './parts';
 
 type Out<F extends { schema: z.ZodType }> = z.output<F['schema']>;
 
@@ -17,41 +20,61 @@ export const AiTool = (p: {
   signedIn: boolean;
   open?: boolean;
   /** An answer already in the cache, shown without a further request. */
-  cached?: unknown;
+  cached?: Answer<unknown>;
 }) => {
   const f = featureById(p.feature)!;
   const live = p.ai.enabled && p.signedIn;
   return (
-    <details class="ai" open={p.open || p.cached !== undefined} data-ai-state={p.ai.enabled ? 'active' : 'dormant'}>
-      <summary>{f.name}{!p.ai.enabled && <span class="meta"> inactive</span>}</summary>
-      <p>{f.blurb}</p>
-      {p.cached !== undefined ? (
-        <AiResult feature={p.feature} result={p.cached} />
-      ) : (
-        <form method="post" action={`/api/ai/${f.id}`} data-ai>
-          {Object.entries(p.fields).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
-          <button class="button" disabled={!live}>{f.action}</button>
-          {!p.ai.enabled ? <span class="hint">{DORMANT_NOTE}</span> : !p.signedIn && <span class="hint"><a href="/sign-in">Sign in</a> to use this.</span>}
-          <div data-ai-output aria-live="polite"></div>
-        </form>
-      )}
-    </details>
+    <Panel title={f.name} note={p.ai.enabled ? 'AI' : 'AI, inactive'} open={p.open}>
+      <div data-ai-state={p.ai.enabled ? 'active' : 'dormant'}>
+        {p.cached ? (
+          <AiResult feature={p.feature} answer={p.cached} />
+        ) : (
+          <form method="post" action={`/api/ai/${f.id}`} data-ai>
+            <p>{f.blurb}</p>
+            {Object.entries(p.fields).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+            <p class="row">
+              <button class="button" disabled={!live}>{f.action}</button>
+              {!p.ai.enabled ? <span class="hint">{DORMANT_NOTE}</span> : !p.signedIn && <span class="hint"><a href="/sign-in">Sign in</a> to use this.</span>}
+            </p>
+            <div data-ai-output aria-live="polite"></div>
+          </form>
+        )}
+      </div>
+    </Panel>
   );
 };
 
-/** Every answer is labelled as machine-made, wherever it appears. */
-export const AiResult = ({ feature, result }: { feature: string; result: unknown }) => (
+/** Every answer is labelled as machine-made, wherever it appears, and lists what it found on the web. */
+export const AiResult = ({ feature, answer }: { feature: string; answer: Answer<unknown> }) => (
   <div class="ai-result">
-    <p class="meta">AI-generated analysis. It can be wrong, and nobody else sees it.</p>
-    {body(feature, result)}
+    <p class="meta">Written by AI on {formatDate(answer.at)}. It can be wrong.</p>
+    {body(feature, answer.result, answer.sources)}
+    {answer.sources.length > 0 && (
+      <section>
+        <h3>Found on the web</h3>
+        <ol class="sources">
+          {answer.sources.map((x) => <li><a href={x.url} rel="noopener noreferrer nofollow">{x.title}</a>, {x.site}</li>)}
+        </ol>
+      </section>
+    )}
   </div>
 );
 
-const Notes = ({ items }: { items: { head: string; tag?: string; lines: (string | false | undefined)[] }[] }) => (
+/** Marks beside a statement for the web results it rests on. Numbers that match nothing are dropped. */
+const Refs = ({ web, sources }: { web: number[]; sources: WebSource[] }) => (
+  <>
+    {[...new Set(web)].filter((n) => sources[n - 1]).map((n) => (
+      <a class="cite" href={sources[n - 1]!.url} rel="noopener noreferrer nofollow" aria-label={`Web source ${n}, ${sources[n - 1]!.site}`}>{n}</a>
+    ))}
+  </>
+);
+
+const Notes = ({ items }: { items: { head: string; tag?: string; lines: (string | false | undefined)[]; refs?: Child }[] }) => (
   <ul class="ai-notes">
     {items.map((i) => (
       <li>
-        <p><strong>{i.head}</strong>{i.tag && <span class="tag">{i.tag}</span>}</p>
+        <p><strong>{i.head}</strong>{i.tag && <span class="tag">{i.tag}</span>}{i.refs}</p>
         {i.lines.filter(Boolean).map((l) => <p>{l}</p>)}
       </li>
     ))}
@@ -59,7 +82,7 @@ const Notes = ({ items }: { items: { head: string; tag?: string; lines: (string 
 );
 const Nothing = ({ list, children }: { list: unknown[]; children: string }) => (list.length ? null : <p>{children}</p>);
 
-function body(feature: string, raw: unknown) {
+function body(feature: string, raw: unknown, sources: WebSource[]) {
   switch (feature) {
     case 'editor': {
       const r = raw as Out<typeof studio.editor>;
@@ -96,7 +119,7 @@ function body(feature: string, raw: unknown) {
       return (
         <>
           <p><strong>The stamp {r.stampVerdict === 'doubtful' ? 'is doubtful' : r.stampVerdict}.</strong> {r.summary}</p>
-          <Notes items={r.claims.slice(0, 14).map((n) => ({ head: n.where, tag: n.status, lines: [n.claim, n.advice] }))} />
+          <Notes items={r.claims.slice(0, 14).map((n) => ({ head: n.where, tag: n.status, lines: [n.claim, n.advice], refs: <Refs web={n.web} sources={sources} /> }))} />
           {r.sourceProblems.length > 0 && <ul>{r.sourceProblems.slice(0, 8).map((s) => <li>{s}</li>)}</ul>}
         </>
       );
@@ -144,7 +167,7 @@ function body(feature: string, raw: unknown) {
       const r = raw as Out<typeof desk.glossary>;
       return (
         <>
-          <dl class="glossary">{r.terms.slice(0, 6).map((t) => <><dt>{t.term}</dt><dd>{t.meaning}</dd></>)}</dl>
+          <dl class="glossary">{r.terms.slice(0, 6).map((t) => <><dt>{t.term}</dt><dd>{t.meaning}<Refs web={t.web} sources={sources} /></dd></>)}</dl>
           {r.context && <p>{r.context}</p>}
         </>
       );

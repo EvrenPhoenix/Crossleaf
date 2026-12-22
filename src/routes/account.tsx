@@ -1,25 +1,22 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { getAuthProvider } from '../auth';
-import { endOtherSessions, endSession, sessionsOf } from '../auth/sessions';
+import { endOtherSessions, endSession, renewSession, sessionsOf } from '../auth/sessions';
 import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { first } from '../db/core';
 import { forkDoc, forks, junctionById } from '../db/junctions';
-import { allow, ipKey } from '../db/limits';
 import { passageById, passagesByAuthor } from '../db/passages';
 import { claimAdmin, personalData, updateProfile } from '../db/users';
-import { requireUser, safeNext } from '../guards';
+import { addressKey, limited, requireUser, safeNext, spend } from '../guards';
 import { safeEqual } from '../lib/crypto';
 import { envelope, forkToMarkdown, passageMeta, passageToMarkdown } from '../lib/export';
+import { line, readForm } from '../lib/form';
 import { AccountView, ClaimAdminView, RecoverView, RegisterView, SignInView } from '../views/account';
 import { page } from '../views/layout';
 import { authContext, passkeyOrigin } from './auth';
 
 export const account = new Hono<App>();
 
-const form = async (c: Ctx) => (await c.req.parseBody()) as Record<string, string | undefined>;
-const clientKey = (c: Ctx) => ipKey(c.env.DB, c.req.header('cf-connecting-ip') ?? 'local');
-const SLOW_DOWN = 'Too many attempts. Please wait and try again later.';
 
 /** A passkey only works at the site's own address, so anyone who arrived by another one is sent there first. */
 const atHome: MiddlewareHandler<App> = async (c, next) => {
@@ -30,15 +27,16 @@ const atHome: MiddlewareHandler<App> = async (c, next) => {
 
 account.get('/sign-in', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : page(c, { title: 'Sign in', section: 'account', noindex: true, script: 'auth' }, <SignInView next={next} />);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Sign in', plain: true, section: 'account', noindex: true, script: 'auth' }, <SignInView next={next} />);
 });
 account.get('/register', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : page(c, { title: 'Create an account', section: 'account', noindex: true, script: 'auth' }, <RegisterView next={next} />);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Create an account', plain: true, section: 'account', noindex: true, script: 'auth' }, <RegisterView next={next} />);
 });
-account.get('/recover', atHome, (c) => page(c, { title: 'Recover your account', section: 'account', noindex: true, script: 'auth' }, <RecoverView />));
+account.get('/recover', atHome, (c) => page(c, { title: 'Recover your account', plain: true, section: 'account', noindex: true, script: 'auth' }, <RecoverView />));
 
 account.post('/sign-out', async (c) => {
+  await readForm(c, {});
   await endSession(c);
   return c.redirect('/', 303);
 });
@@ -64,25 +62,26 @@ async function accountPage(c: Ctx, p: { error?: string; notice?: string } = {}) 
   ]);
   return page(
     c,
-    { title: 'Your account', section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
+    { title: 'Your account', plain: true, section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
     <AccountView user={user} passkeys={passkeys} recoveryKey={recoveryKey} sessions={sessions} sessionId={c.get('sessionId')!} canClaim={canClaim} {...p} />,
   );
 }
 account.use('/account', requireUser);
 account.use('/account/*', requireUser);
+account.use('/account/:file{export\\.(?:json|md)}', limited('RL_USERNAME'));
 account.get('/account', (c) => accountPage(c, { notice: NOTICES[c.req.query('done') ?? ''] }));
 
 account.post('/account/profile', async (c) => {
-  const body = await form(c);
+  const body = await readForm(c, { name: line(60), bio: line(300), email: line(200) });
   const user = c.get('user')!;
-  const email = (body.email ?? '').trim().slice(0, 200) || null;
+  const email = body.email.trim() || null;
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return accountPage(c, { error: 'That email address does not look right.' });
-  await updateProfile(c.env.DB, user.id, { name: (body.name ?? '').trim().slice(0, 60) || user.handle, bio: (body.bio ?? '').trim().slice(0, 300), email });
+  await updateProfile(c.env.DB, user.id, { name: body.name.trim() || user.handle, bio: body.bio.trim(), email });
   return c.redirect('/account?done=saved', 303);
 });
 
 account.post('/account/sessions/end', async (c) => {
-  const { id } = await form(c);
+  const { id } = await readForm(c, { id: line(64) });
   await endOtherSessions(c.env.DB, c.get('user')!.id, c.get('sessionId')!, id || null);
   return c.redirect('/account?done=ended', 303);
 });
@@ -134,15 +133,19 @@ account.get('/account/export.md', async (c) => {
 
 account.get('/account/admin', async (c) => {
   if (!c.env.ADMIN_BOOTSTRAP_TOKEN || !(await noAdminYet(c))) return c.redirect('/account');
-  return page(c, { title: 'First administrator', section: 'account', noindex: true }, <ClaimAdminView />);
+  return page(c, { title: 'First administrator', plain: true, section: 'account', noindex: true }, <ClaimAdminView />);
 });
 account.post('/account/admin', async (c) => {
   const user = c.get('user')!;
   const secret = c.env.ADMIN_BOOTSTRAP_TOKEN;
   if (!secret || !(await noAdminYet(c))) return c.redirect('/account', 303);
-  const again = (error: string) => page(c, { title: 'First administrator', section: 'account', noindex: true, status: 422 }, <ClaimAdminView error={error} />);
-  if (!(await allow(c.env.DB, `claim:${await clientKey(c)}`, RATES.adminClaim.limit, RATES.adminClaim.window))) return again(SLOW_DOWN);
-  const { token } = await form(c);
-  if (!(await safeEqual(token ?? '', secret)) || !(await claimAdmin(c.env.DB, user.id))) return again('That token is not right.');
+  const again = (error: string) => page(c, { title: 'First administrator', plain: true, section: 'account', noindex: true, status: 422 }, <ClaimAdminView error={error} />);
+  const refused = await spend(c, `claim:${await addressKey(c)}`, RATES.adminClaim, 'Too many attempts. Please wait and try again later.');
+  if (refused) return refused;
+  const { token } = await readForm(c, { token: line(200) });
+  if (!(await safeEqual(token, secret)) || !(await claimAdmin(c.env.DB, user.id))) return again('That token is not right.');
+  // New powers, new token. Any other browser signed in to this account has to sign in again.
+  await endOtherSessions(c.env.DB, user.id, c.get('sessionId')!);
+  await renewSession(c);
   return c.redirect('/moderation', 303);
 });

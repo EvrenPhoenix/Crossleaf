@@ -22,6 +22,7 @@ npm run dev       # http://localhost:8787
 | --- | --- |
 | `npm test` | Builds, then runs the tests inside the Workers runtime against a real local D1 |
 | `npm run smoke` | Walks through a running site end to end over HTTP, then removes its own account and choices. `npm run smoke -- https://…` points it elsewhere |
+| `npm run lint` | Oxlint, with any warning treated as a failure |
 | `npm run typecheck` | `wrangler types`, build, then TypeScript for the Worker and the browser code |
 | `npm run check` | All of the above except the smoke test, plus `wrangler deploy --dry-run` |
 
@@ -38,12 +39,13 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 | `src/db/` | Database queries, apart from the sign-in ones kept in `src/auth/` |
 | `src/auth/`, `src/ai/` | Two swappable seams, described below |
 | `src/routes/`, `src/views/` | Pages and their markup |
-| `client/` | Reader script (about 5 kB), composer (39 kB) and passkeys (16 kB), each loaded only where used, and styles |
+| `client/` | Reader script (about 6 kB), composer (39 kB) and passkeys (16 kB), each loaded only where used, and styles |
 | `seed/content/` | Launch Passages and Forks as typed data |
 
 The decisions that shaped it:
 
 - **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
+- **One column, one thing to do.** Every page is a single 40rem column with at most one solid button. Whatever is wanted later, such as Forks, sources, AI notes or exports, waits in a labelled row that opens in place. The rule above each entry is solid, dashed or dotted to match its stamp.
 - **A walk is a list of choices.** State is replayed from that list each time, so Rewind is just a shorter list. Effects and conditions are data picked from fixed operations; nothing an author writes is ever evaluated.
 - **A first pick is a database key.** `first_picks` is keyed on reader and Junction, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.
@@ -120,31 +122,37 @@ npx wrangler d1 execute DB --remote --command "UPDATE users SET role = 'admin' W
 
 **Backups.** `wrangler d1 export` refuses databases with FTS5 tables, which this has. Use D1 Time Travel to restore, and the site's own JSON exports for portable copies.
 
-## Turning AI on later
+## AI and live web search
 
-With no key, the AI layer makes no network calls and shows no invented output. Its panels read 'AI tools inactive — add AI_API_KEY to activate', and `/api/capabilities` reports `enabled: false`. One command changes that, with no code to edit:
+With no key, the AI layer makes no network calls and shows no invented output. Its panels read 'AI tools inactive — add NVIDIA_API_KEY or AI_API_KEY to activate', and `/api/capabilities` reports `enabled: false`. One command changes that, with no code to edit, and asks for the value so that it stays out of your shell history:
 
 ```sh
-npx wrangler secret put AI_API_KEY
+npx wrangler secret put NVIDIA_API_KEY
+npx wrangler secret put TAVILY_API_KEY   # optional: live web search
 ```
 
-A key starting `sk-ant-` selects Anthropic; any other selects OpenAI. `secret put` deploys at once. The rest is optional, and set the same way:
+`secret put` deploys at once. NVIDIA is reached at `https://integrate.api.nvidia.com/v1/chat/completions`, with `nvidia/nemotron-3-ultra-550b-a55b` first and `nvidia/nemotron-3.5-super-vl-120b-a12b` tried once if that is busy, failing or slow.
+
+**Why Tavily.** NVIDIA's endpoint has no web search of its own: it accepts `function` tools only and rejects anything else. So reading notes and the Citation & Epistemic Checker offer the model a `web_search` function, the Worker runs up to three searches through Tavily, and the results go back numbered. Every answer lists the pages it drew on. A draft stamped LIVED REPORT is never searched for, contact details are stripped from queries, and without a key, or past the daily limit, the tools answer without the web.
+
+To use another provider, leave `NVIDIA_API_KEY` unset and set `AI_API_KEY`. A key starting `sk-ant-` selects Anthropic; any other selects OpenAI. The rest is optional, and set the same way:
 
 | Secret | Use |
 | --- | --- |
 | `AI_PROVIDER` | `anthropic`, `openai`, `workers-ai` or `openai-compatible` |
 | `AI_BASE_URL` | Required for the last two. Workers AI: `https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/v1` |
-| `AI_MODEL` | Required for the last two. Otherwise replaces the default, `claude-opus-5-6` or `gpt-6.2-sol`. A smaller model will cost less |
+| `AI_MODEL` | Required for the last two. Otherwise replaces the default: NVIDIA's above, `claude-opus-5-6` or `gpt-6.2-sol` |
 | `AI_DAILY_TOKEN_CAP` | Site-wide tokens a day, 500,000 if unset |
 
 This turns on the Editor & Stress-Tester, Logic & Consistency Reviewer, Privacy & Defamation Screener, Citation & Epistemic Checker, Cross-Linker, Path Debrief, reading notes, translation, search by meaning and moderation triage. Each needs an account, has a daily limit and caches its answers. Use on a draft raises its AI disclosure, which the author cannot lower. No tool writes testimony, and none publishes or rejects anything.
 
-Before switching it on:
+Worth knowing:
 
 - The default Anthropic model needs an organisation with 30-day data retention. If yours has zero retention, set `AI_MODEL` to one that allows it.
 - Requests to Anthropic opt in to its server-side fallback, so a refused request may be answered by another of its models.
-- Drafts, and the paths of readers who ask for a debrief, will go to the provider. Update the Privacy page to name it.
-- The adapters are tested against mocked responses only. Try each tool once with a real key.
+- Drafts, and the paths of readers who ask for a debrief, go to the provider. The Privacy page names it, and Tavily, by itself.
+- Tests use mocked replies. `npm run smoke` asks a running site one real question when AI is on.
+- Anthropic does not get the web search tool; the others do.
 
 ## Adding a custom domain later
 
@@ -176,9 +184,13 @@ Five Passages of six Junctions each, and ten Forks, across *Unseen Jobs & Trades
 ## Security in a public repository
 
 - `.gitignore` covers `.dev.vars*`, `.env*`, `.wrangler/`, SQLite files and generated output. Only the blank `.dev.vars.example` is committed.
-- Everything named `AI_*`, `ADMIN_*` or `RECOVERY_*` is a secret. Never add one to `vars`. There are no default passwords.
+- Everything named `NVIDIA_*`, `TAVILY_*`, `AI_*`, `ADMIN_*` or `RECOVERY_*` is a secret. Never add one to `vars`. There are no default passwords.
 - Turn on GitHub secret scanning and push protection. If a secret is ever committed, rotate it; deleting the commit is not enough.
-- The content security policy allows no inline script or style and no third-party origin. Author text goes through a small Markdown renderer that escapes everything first.
+- The content security policy admits only the script and stylesheet tags the Worker wrote for that one page, by a nonce. Nothing inline runs, and there is no third-party origin. Author text goes through a small Markdown renderer that escapes everything first.
+- Every change must come from this site's own pages (`Origin`, `Referer` and `Sec-Fetch-Site`) and carry a CSRF token tied to the session. Forms and JSON are read against exact shapes, so an unexpected field is refused.
+- Sessions end after 30 days unused and after 90 days in any case. The token is replaced as it ages and whenever a passkey, recovery key or role changes.
+- Sign-in, search, AI and every change are rate limited by address, and by account where there is one. A refusal is a `429` with `Retry-After`.
+- Private pages, and any reply that sets a cookie, are sent `no-store, private`. Errors say nothing about their cause, and logs are redacted.
 - Network addresses are used only for rate limits. Any that are stored are salted hashes, and the salt changes daily.
 - `RECOVERY_PEPPER` is optional: 32 or more random characters mixed into recovery key verifiers. If you want it, set it before launch. Changing or removing it stops every key issued while it was set.
 

@@ -3,6 +3,7 @@ import { readerKey } from '../auth/sessions';
 import { DAY } from '../config';
 import type { App } from '../context';
 import { requireUser } from '../guards';
+import { line, readForm } from '../lib/form';
 import { cardsByIds, forks } from '../db/junctions';
 import { passagesByAuthor, passagesByIds, publishedPassages } from '../db/passages';
 import { clearHistory, history, pastPicks } from '../db/runs';
@@ -34,19 +35,20 @@ library.get('/library', async (c) => {
   ];
   return page(
     c,
-    { title: 'Your Library', section: 'library', noindex: true },
+    { title: 'Your Library', plain: true, section: 'library', noindex: true },
     <LibraryView user={user} history={walks} picks={picks} saved={{ passages, cards }} drafts={drafts} notices={news} />,
   );
 });
 
 library.post('/library/clear', async (c) => {
+  await readForm(c, {});
   const reader = await readerKey(c);
   if (reader) await clearHistory(c.env.DB, reader);
   return c.redirect('/library', 303);
 });
 
 library.post('/library/save', requireUser, async (c) => {
-  const { type, id } = (await c.req.parseBody()) as Record<string, string>;
+  const { type, id } = await readForm(c, { type: line(20), id: line(64) });
   const db = c.env.DB;
   if ((type !== 'passage' && type !== 'junction') || !id) return c.redirect('/library', 303);
   const target = type === 'passage' ? (await passagesByIds(db, [id]))[0] : (await cardsByIds(db, [id]))[0];
@@ -56,12 +58,13 @@ library.post('/library/save', requireUser, async (c) => {
 });
 
 library.post('/library/notices/read', requireUser, async (c) => {
+  await readForm(c, {});
   await markNoticesRead(c.env.DB, c.get('user')!.id);
   return c.redirect('/library', 303);
 });
 
 library.post('/library/digest', requireUser, async (c) => {
-  const body = await c.req.parseBody();
+  const body = await readForm(c, { digest: line(1) });
   await setDigest(c.env.DB, c.get('user')!.id, body.digest === '1');
   return c.redirect('/library#digest', 303);
 });

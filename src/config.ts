@@ -29,19 +29,27 @@ export const RATES = {
   report: { limit: 10, window: DAY },
   choose: { limit: 240, window: HOUR },
   save: { limit: 600, window: HOUR },
+  create: { limit: 20, window: DAY },
+  /** AI requests by one account, and by one address whoever is signed in, on top of each tool's daily allowance. */
+  aiPerAccount: { limit: 30, window: HOUR },
+  aiPerAddress: { limit: 60, window: HOUR },
+  /** Web searches by the whole site, so that one busy day cannot use up a month's quota. Past it, answers come without the web. */
+  webSearch: { limit: 90, window: DAY },
 } as const;
 
 const MINUTE = 60_000;
-/** Sign-in timings and limits, the same as Rank Zero's. */
+/** Sign-in timings and limits. */
 export const AUTH = {
   challengeTtl: 5 * MINUTE,
   grantTtl: 5 * MINUTE,
   recoveryAttempts: 5,
   recoveryLock: 15 * MINUTE,
   passkeys: 10,
-  /** A session token is replaced when it is this old, and the session lasts this long after the last time. */
+  /** A session token is replaced when it is this old. */
   rotateAfter: 15 * MINUTE,
-  sessionTtl: 60 * DAY,
+  /** A session ends after this long unused, and after this long however much it is used. */
+  sessionIdle: 30 * DAY,
+  sessionLife: 90 * DAY,
   /** Requests already on their way with the old token are let through for this long. */
   overlap: MINUTE,
   /** If the reply carrying a new token never arrived, the old one can fetch another for this long. */

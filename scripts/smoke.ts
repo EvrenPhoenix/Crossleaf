@@ -12,14 +12,18 @@ const base = (process.argv[2] ?? 'http://localhost:8787').replace(/\/$/, '');
 const jar = new Map<string, string>();
 const device = new Authenticator(new URL(base).origin);
 let failures = 0;
+/** The CSRF token from the last page seen. Forgotten whenever the session changes. */
+let token = '';
 
-async function call(path: string, body?: Record<string, string> | string, method = body === undefined ? 'GET' : 'POST') {
+async function call(path: string, body?: Record<string, string> | string, method = body === undefined ? 'GET' : 'POST', accept = '*/*') {
+  if (method !== 'GET' && !token) await call('/charter');
   const res = await fetch(base + path, {
     method,
     redirect: 'manual',
     headers: {
       cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
-      ...(method !== 'GET' && { origin: base }),
+      accept,
+      ...(method !== 'GET' && { origin: base, 'x-csrf-token': token }),
       ...(typeof body === 'string' && { 'content-type': 'application/json' }),
     },
     body: typeof body === 'object' ? new URLSearchParams(body) : body,
@@ -27,10 +31,14 @@ async function call(path: string, body?: Record<string, string> | string, method
   for (const line of res.headers.getSetCookie()) {
     const [pair = ''] = line.split(';');
     const at = pair.indexOf('=');
+    if (pair.slice(0, at).endsWith('cl_session')) token = '';
     if (/max-age=0/i.test(line)) jar.delete(pair.slice(0, at));
     else jar.set(pair.slice(0, at), pair.slice(at + 1));
   }
-  return { status: res.status, location: res.headers.get('location') ?? '', type: res.headers.get('content-type') ?? '', text: await res.text() };
+  const text = await res.text();
+  token = /<meta name="csrf-token" content="([^"]+)"/.exec(text)?.[1] ?? /"csrf":"([^"]+)"/.exec(text)?.[1] ?? token;
+  if (/\b(?:nvapi|tvly|sk-ant)-[\w-]{12,}/.test(text + JSON.stringify([...res.headers]))) check(`${path} gives away no key`, false);
+  return { status: res.status, location: res.headers.get('location') ?? '', headers: res.headers, text };
 }
 /** Both halves of a passkey ceremony, answered by a software device. */
 async function passkey(kind: 'create' | 'get', path: string, input: object = {}, extra: object = {}) {
@@ -72,6 +80,21 @@ check('awkward search input is harmless', (await call(`/explore?q=${encodeURICom
 check('a Junction lists its Fork', (await call('/j/ls-5')).text.includes('/j/fk_seed_metre'));
 check('the Fork links back', (await call('/j/fk_seed_metre')).text.includes('/j/ls-5'));
 
+console.log('\nSecurity');
+const front = await call('/');
+const csp = front.headers.get('content-security-policy') ?? '';
+check('the policy allows only scripts with this page’s nonce', /script-src 'nonce-[\w-]+'/.test(csp) && !/unsafe|\*/.test(csp));
+check('nothing may frame the site', csp.includes("frame-ancestors 'none'"));
+check('the usual headers are there', ['x-content-type-options', 'referrer-policy', 'permissions-policy'].every((h) => front.headers.has(h)));
+check('HTTPS is remembered', !base.startsWith('https:') || front.headers.has('strict-transport-security'));
+check('private pages are not stored', (await call('/sign-in')).headers.get('cache-control') === 'no-store, private');
+const real = token;
+token = 'wrong';
+check('a form without the right token is refused', (await call('/prefs', { theme: 'ink' })).status === 400);
+token = real;
+check('so is one with a field we did not ask for', (await call('/prefs', { theme: 'ink', role: 'admin' })).status === 400);
+check('AI tools need an account', [401, 303, 503].includes((await call('/api/ai/glossary', { junction: 'ls-3' })).status));
+
 console.log('\nAccount');
 const username = `Smoke${crypto.randomUUID().slice(0, 8)}`;
 const free = async () => JSON.parse((await call(`/api/auth/username-available?username=${username}`)).text).available as boolean;
@@ -92,7 +115,7 @@ console.log('\nWriting');
 const lines = (n: number) => Array(n).fill('kettle').join(' ');
 const fork = await call('/studio/fork', {
   from: 'ls-3', choice: '', title: 'Smoke test Fork', type: 'FORKS_INTO', stamp: 'SCENARIO', disclosure: 'human-written', domain: '',
-  body: lines(60), decision: lines(40), outcome: lines(40), intent: 'draft',
+  body: lines(60), decision: lines(40), outcome: lines(40), intent: 'save',
 });
 const forkId = fork.location.split('/').at(-1)!.split('?')[0]!;
 check('a Quick Fork saves as a draft', fork.status === 303 && forkId.startsWith('fk_'), String(fork.status));
@@ -108,7 +131,13 @@ check('the validator stops an unfinished Passage', (await call(`/api/passages/${
 console.log('\nAI');
 const ai = JSON.parse((await call('/api/capabilities')).text).ai;
 check(`capability flag reads ${ai.enabled ? 'active' : 'inactive'}, with ${ai.features.length} features`, ai.features.length === 10);
-if (!ai.enabled) check('inactive tools say so plainly', (await call(`/studio/passage/${passageId}`)).text.includes('add AI_API_KEY to activate'));
+if (!ai.enabled) check('inactive tools say so plainly', (await call(`/studio/passage/${passageId}`)).text.includes('add NVIDIA_API_KEY or AI_API_KEY to activate'));
+else {
+  const began = Date.now();
+  const reply = await call('/api/ai/glossary', { junction: 'ls-3' }, 'POST', 'application/json');
+  const answer = reply.status === 200 ? JSON.parse(reply.text) : {};
+  check(`a real question gets an answer (${answer.result?.terms?.length} terms, ${answer.sources?.length} web sources, ${answer.cached ? 'cached' : `${((Date.now() - began) / 1000).toFixed(1)} s`})`, answer.ok === true && answer.result.terms.length > 0, `${reply.status} ${reply.text.slice(0, 160)}`);
+}
 
 console.log('\nLeaving');
 check('personal data exports', JSON.parse((await call('/account/export.json')).text).format === 'crossleaf-export');

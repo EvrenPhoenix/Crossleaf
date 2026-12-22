@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { meaning } from '../ai/features/desk';
 import { searchPrompt } from '../ai/prompts';
 import { aiCapability, runFeature } from '../ai/service';
+import { aiAllowance } from '../ai/allowance';
 import { PILLARS, type Pillar } from '../config';
 import type { App } from '../context';
 import { crossings, forks } from '../db/junctions';
@@ -9,6 +10,7 @@ import { publishedPassages } from '../db/passages';
 import { shelf } from '../db/runs';
 import { type Hit, search } from '../db/search';
 import { userByHandle } from '../db/users';
+import { limited } from '../guards';
 import { type Stamp, STAMPS } from '../lib/schema';
 import { AuthorView, ExploreView } from '../views/explore';
 import { page } from '../views/layout';
@@ -16,7 +18,7 @@ import { notFound } from '../views/pages';
 
 export const explore = new Hono<App>();
 
-explore.get('/explore', async (c) => {
+explore.get('/explore', limited('RL_SEARCH', (c) => !!c.req.query('q')), async (c) => {
   const db = c.env.DB;
   const q = (c.req.query('q') ?? '').trim().slice(0, 200);
   const stamp = STAMPS.find((s) => s === c.req.query('stamp')) as Stamp | undefined;
@@ -28,9 +30,13 @@ explore.get('/explore', async (c) => {
   let notice: string | undefined;
   if (q) {
     if (c.req.query('meaning') && user) {
-      const r = await runFeature(c.env, user.id, meaning, searchPrompt(q));
+      const allowed = await aiAllowance(c);
+      const r = allowed.ok ? await runFeature(c.env, user.id, meaning, searchPrompt(q)) : allowed;
       if (r.ok) widened = r.result.phrases.slice(0, 8);
-      else notice = r.message;
+      else {
+        // The ordinary search still runs, so this is a note on the page rather than a refusal.
+        notice = r.message;
+      }
     }
     hits = await search(db, q, { stamp, pillar, extra: widened });
   }

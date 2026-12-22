@@ -149,9 +149,9 @@ async function verifyExisting(ctx: AuthContext, challenge: string, response: Aut
 
 /* --- Recovery ------------------------------------------------------------ */
 
-const lockedMessage = (until: number) => {
+const locked = (until: number) => {
   const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60_000));
-  return `Too many failed attempts. Please try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+  return new AuthError(429, `Too many failed attempts. Please try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, minutes * 60);
 };
 
 /** Counts a wrong key, starting again once an earlier lock has run out. Returns the end of the lock, if there is one. */
@@ -257,10 +257,10 @@ export const passkeyProvider: AuthProvider = {
         await verifyRecoveryKey(ctx.env, key);
         throw new AuthError(401, WRONG_RECOVERY);
       }
-      if (row.recovery_locked_until && row.recovery_locked_until > Date.now()) throw new AuthError(429, lockedMessage(row.recovery_locked_until));
+      if (row.recovery_locked_until && row.recovery_locked_until > Date.now()) throw locked(row.recovery_locked_until);
       if (!(await verifyRecoveryKey(ctx.env, key, row.key_hash))) {
         const until = await countFailure(ctx.db, row.id);
-        throw until ? new AuthError(429, lockedMessage(until)) : new AuthError(401, WRONG_RECOVERY);
+        throw until ? locked(until) : new AuthError(401, WRONG_RECOVERY);
       }
       if (row.standing === 'suspended') throw new AuthError(403, SUSPENDED);
       const options = await creation(ctx, row.handle, handleFor(row.id));

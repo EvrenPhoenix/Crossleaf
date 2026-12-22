@@ -1,5 +1,6 @@
 import type { Child } from 'hono/jsx';
 import type { Ctx } from '../context';
+import { csrfToken, withTokens } from '../csrf';
 import { REPOSITORY, TAGLINE } from '../config';
 import { assets } from '../generated/assets';
 
@@ -14,17 +15,11 @@ export interface PageOptions {
   announce?: string;
   /** Leaves the scroll position alone after an in-page transition. */
   keepScroll?: boolean;
-  wide?: boolean;
+  /** Pages for getting something done rather than for reading: headings are set in the sans face. */
+  plain?: boolean;
   script?: 'auth' | 'composer';
   status?: 200 | 400 | 403 | 404 | 409 | 422 | 429 | 500;
 }
-
-const NAV = [
-  ['read', '/', 'Read'],
-  ['explore', '/explore', 'Explore'],
-  ['library', '/library', 'Library'],
-  ['studio', '/studio', 'Studio'],
-] as const;
 
 export async function page(c: Ctx, o: PageOptions, children: Child) {
   const { name, origin } = c.get('site');
@@ -34,8 +29,10 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
   const title = o.title ? `${o.title} · ${name}` : `${name}: ${TAGLINE.replace(/\.$/, '')}`;
   const description = o.description ?? `${TAGLINE} Text only, no account needed to read.`;
   const canonical = `${origin}${o.canonical ?? path}`;
+  const nonce = c.get('nonce');
+  const token = await csrfToken(c);
   const current = (id: string) => (o.section === id ? 'page' : undefined);
-  const html = await (
+  const tree = (
     <html lang="en-GB" data-theme={prefs.theme} data-size={prefs.size} data-face={prefs.face}>
       <head>
         <meta charset="utf-8" />
@@ -60,56 +57,57 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="alternate" type="application/atom+xml" title={`${name}: new Passages`} href="/feed.xml" />
         <link rel="preload" href={assets.serif} as="font" type="font/woff2" crossorigin="anonymous" />
-        <link rel="stylesheet" href={assets.css} />
-        <script type="module" src={assets.app}></script>
-        {o.script && <script type="module" src={assets[o.script]}></script>}
+        <meta name="csrf-token" content={token} />
+        <link rel="stylesheet" href={assets.css} nonce={nonce} />
+        <script type="module" src={assets.app} nonce={nonce}></script>
+        {o.script && <script type="module" src={assets[o.script]} nonce={nonce}></script>}
       </head>
       <body>
         <a class="skip" href="#main">Skip to the text</a>
         <header class="top">
-          <a class="wordmark" href="/">{name}</a>
+          <a class="wordmark" href="/" aria-current={current('read')}>{name}</a>
           <nav aria-label="Main">
-            {NAV.map(([id, href, label]) => (
-              <a href={href} aria-current={current(id)}>{label}</a>
-            ))}
+            <a href="/explore" aria-current={current('explore')}>Explore</a>
+            <a class="roomy" href="/library" aria-current={current('library')}>Library</a>
+            <a class="roomy" href="/studio" aria-current={current('studio')}>Studio</a>
+            {!user && <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
           </nav>
-          <div class="top-tools">
-            <a href="/explore#q" data-search aria-keyshortcuts="/">Search</a>
-            <details class="prefs" data-menu>
-              <summary aria-label="Reading comfort">Aa</summary>
+          <details class="menu" data-menu>
+            <summary>Menu</summary>
+            <div class="menu-body">
+              <nav aria-label="More">
+                <a class="slim" href="/library" aria-current={current('library')}>Library</a>
+                <a class="slim" href="/studio" aria-current={current('studio')}>Studio</a>
+                <a href="/account" aria-current={user ? current('account') : undefined}>Your account{user && <span class="n"> @{user.handle}</span>}</a>
+                {user?.role === 'admin' && <a href="/moderation">Moderation desk</a>}
+                <button type="button" class="link" data-help data-js>Keyboard shortcuts</button>
+              </nav>
               <form method="post" action="/prefs" data-prefs>
                 <input type="hidden" name="return" value={path} />
-                <PrefGroup legend="Theme" name="theme" value={prefs.theme} options={[['auto', 'System'], ['paper', 'Paper'], ['ink', 'Ink']]} />
+                <PrefGroup legend="Theme" name="theme" value={prefs.theme} options={[['auto', 'System'], ['paper', 'Light'], ['ink', 'Dark']]} />
                 <PrefGroup legend="Text size" name="size" value={prefs.size} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']]} />
-                <PrefGroup legend="Reading face" name="face" value={prefs.face} options={[['serif', 'Serif'], ['sans', 'Sans']]} />
+                <PrefGroup legend="Typeface for reading" name="face" value={prefs.face} options={[['serif', 'Serif'], ['sans', 'Sans']]} />
                 <button class="button" data-nojs>Apply</button>
               </form>
-            </details>
-            {user ? (
-              <a href="/account" aria-current={current('account')}>@{user.handle}</a>
-            ) : (
-              <a href="/sign-in" aria-current={current('account')}>Sign in</a>
-            )}
-          </div>
+              {user && <form method="post" action="/sign-out"><button class="link">Sign out</button></form>}
+            </div>
+          </details>
         </header>
-        <main id="main" class={o.wide ? 'wide' : undefined} tabindex={-1} data-announce={o.announce} data-keep={o.keepScroll}>
+        <main id="main" class={o.plain ? 'plain-page' : undefined} tabindex={-1} data-announce={o.announce} data-keep={o.keepScroll}>
           {children}
         </main>
         <footer class="foot">
-          <p>{TAGLINE} Words only: no images, no adverts, no comment threads.</p>
+          <p>Words only. No images, adverts or comment threads.</p>
           <nav aria-label="Site">
             <a href="/charter">Charter</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
-            <a href="/account">Account</a>
-            {user?.role === 'admin' && <a href="/moderation">Moderation</a>}
-            <button type="button" class="link" data-help data-js>Keyboard shortcuts</button>
             <a href={REPOSITORY} rel="noopener">Source code</a>
           </nav>
         </footer>
         <div id="live" class="sr" aria-live="polite" role="status"></div>
         <dialog id="drawer" class="drawer" aria-label="Linked entry">
-          <form method="dialog"><button class="link" aria-keyshortcuts="Escape">Close</button></form>
+          <form method="dialog"><button class="button" aria-keyshortcuts="Escape">Close</button></form>
           <div data-drawer-body></div>
         </dialog>
         <dialog id="help" class="sheet" aria-labelledby="help-title">
@@ -126,7 +124,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
       </body>
     </html>
   );
-  return c.html(`<!doctype html>${html}`, o.status ?? 200);
+  return c.html(`<!doctype html>${withTokens(String(await tree), token)}`, o.status ?? 200);
 }
 
 const PrefGroup = (p: { legend: string; name: string; value: string; options: [string, string][] }) => (

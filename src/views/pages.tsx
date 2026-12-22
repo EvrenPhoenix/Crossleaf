@@ -19,6 +19,9 @@ export const notFound = (c: Ctx) =>
 export const forbidden = (c: Ctx, why: string) =>
   page(c, { title: 'Not allowed', noindex: true, status: 403 }, <article class="column"><h1>That is not open to you</h1><p>{why}</p></article>);
 
+export const badRequest = (c: Ctx, why: string) =>
+  page(c, { title: 'That did not go through', noindex: true, status: 400 }, <article class="column"><h1>That did not go through</h1><p>{why}</p><p><a href="/">Back to the front page</a></p></article>);
+
 export const serverError = (c: Ctx) =>
   page(
     c,
@@ -56,7 +59,7 @@ export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
 
     <h2>AI</h2>
     <p>Authors must say whether a piece is human-written, human-edited with AI assistance, or translated with AI. When one of our own AI tools has worked on a draft, that disclosure is set automatically and cannot be lowered.</p>
-    <p>AI here is an editor, an archivist, a translator and a safety desk. It never writes testimony, never poses as a person and never decides what is published. Anything it produces is labelled. {ai ? 'These tools are switched on.' : 'These tools are switched off on this site at present, and nothing depends on them.'}</p>
+    <p>AI here is an editor, an archivist, a translator and a safety desk. It never writes testimony, never poses as a person and never decides what is published. Anything it produces is labelled, and where it has looked something up on the web it says where. {ai ? 'These tools are switched on.' : 'These tools are switched off on this site at present, and nothing depends on them.'}</p>
 
     <h2>House rules</h2>
     <ul>
@@ -75,7 +78,7 @@ export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
   </article>
 );
 
-export const Privacy = ({ name }: { name: string }) => (
+export const Privacy = ({ name, ai }: { name: string; ai: { provider: string | null; search: boolean } }) => (
   <article class="column long">
     <h1>Privacy</h1>
     <p class="standfirst">{name} keeps what it needs to remember your place, and nothing for advertisers.</p>
@@ -85,12 +88,20 @@ export const Privacy = ({ name }: { name: string }) => (
     <p>A cookie named <span class="mono">run_token</span> is set so you can carry on, Rewind and be counted once. It is a random number that expires after 180 days. We store a one-way digest of it beside your choices. We do not store your IP address with them.</p>
     <h2>If you create an account</h2>
     <p>We store your username, display name, the public half of each passkey, a one-way digest of your recovery key, and what you write, save and choose. There is no password. Your fingerprint, face or screen lock stays on your device and never reaches us. An email address is optional and is used only for the weekly digest if you ask for it.</p>
-    <p>A cookie named <span class="mono">cl_session</span> keeps you signed in until 60 days after your last visit. So that you can recognise your sessions and end them, we keep the browser, type of device and country of each, but not its IP address.</p>
+    <p>A cookie named <span class="mono">cl_session</span> keeps you signed in. It ends after 30 days without a visit, and after 90 days in any case. So that you can recognise your sessions and end them, we keep the browser, type of device and country of each, but not its IP address.</p>
     <p>Signing in joins your anonymous path to your account. Where both hold a choice at the same Junction, the earlier one is kept and the other deleted.</p>
     <h2>Limits on abuse</h2>
-    <p>To slow down automated sign-ups and guessing, we keep a digest of your IP address mixed with a random value that is thrown away each day. It cannot be turned back into an address afterwards. Our host, Cloudflare, also counts sign-in requests from each address for a minute at a time.</p>
+    <p>To slow down automated sign-ups and guessing, we keep a digest of your IP address mixed with a random value that is thrown away each day. It cannot be turned back into an address afterwards. Our host, Cloudflare, also counts sign-ins, searches and changes from each address for a minute at a time.</p>
     <h2>AI tools</h2>
-    <p>When the site’s owner has switched these on, using one sends the entry you are looking at to the chosen AI provider. Your username, email address and IP address are not included. Nothing is sent unless you press the button.</p>
+    {ai.provider ? (
+      <p>Nothing is sent unless you press a button in one of these tools. Then the entry you are looking at, or the search you typed, goes to {ai.provider}, which runs the model. Your username, email address and IP address are not included.</p>
+    ) : (
+      <p>These are switched off on this site at present, so nothing is sent to anyone. If its owner switches them on, this page will say where your text goes.</p>
+    )}
+    {ai.search && (
+      <p>Two of them, Reading Notes and the Citation Checker, may also look things up through a search company called Tavily. It receives only the short search query. A draft stamped LIVED REPORT is never searched for.</p>
+    )}
+    <p>We keep each answer for a while so that the same question need not be asked twice, and a count of how often you use each tool.</p>
     <h2>Your rights</h2>
     <p>You can export everything as JSON or Markdown, clear your reading history and delete your account at any time from your <a href="/account">account page</a>. Deletion is immediate.</p>
   </article>

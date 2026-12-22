@@ -6,7 +6,7 @@ import { minutes, type PassageSummary } from '../db/passages';
 import { type Change, formatValue, type State } from '../lib/engine';
 import { renderMarkdown } from '../lib/markdown';
 import type { Choice, Citation, Disclosure, EdgeType, Stamp, StateVar } from '../lib/schema';
-import { excerpt, percentages, stampText } from '../lib/text';
+import { excerpt, percentages, plural, stampText } from '../lib/text';
 
 export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
   DOCUMENTED: { slug: 'documented', meaning: 'Rests on public records, archives or reporting, with sources cited.' },
@@ -24,6 +24,14 @@ export const Byline = ({ author }: { author: Author }) => <a href={`/u/${author.
 
 export const Prose = ({ md, citations = 0, prefix = '', class: cls = 'prose' }: { md: string; citations?: number; prefix?: string; class?: string }) => (
   <div class={cls} dangerouslySetInnerHTML={{ __html: renderMarkdown(md, citations, prefix) }} />
+);
+
+/** Anything a reader may want but does not need at once: a heading, a short note and the rest folded away. */
+export const Panel = (p: { title: string; note?: Child; open?: boolean; id?: string; children: Child }) => (
+  <details class="panel" open={p.open} id={p.id}>
+    <summary><h2>{p.title}</h2>{p.note !== undefined && <span class="n">{p.note}</span>}</summary>
+    <div class="panel-body">{p.children}</div>
+  </details>
 );
 
 /** Seed entries say plainly what they are; everything else carries its author's own disclosure. */
@@ -65,13 +73,13 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
     </dl>
   ) : null;
 
-/** A leading share, such as '37% of 219 (180 illustrative)'. */
 /** A count that never lets illustrative seed figures pass as readers. Every split quoted in a sentence uses one of these two. */
 type Counted = { total: number; seed: number };
 const illustrative = (s: Counted) => (s.seed === s.total ? 'all' : s.seed.toLocaleString('en-GB'));
 export const outOf = (s: Counted) => `${s.total.toLocaleString('en-GB')}${s.seed ? ` (${illustrative(s)} illustrative)` : ''}`;
 export const readersOf = (s: Counted) => `${s.total.toLocaleString('en-GB')} first-time readers${s.seed ? `, ${illustrative(s)} of them illustrative` : ''}`;
 
+/** A leading share, such as '37% of 219 (180 illustrative)'. */
 export const shareOf = (s: Counted & { topShare: number }) => `${Math.round(s.topShare * 100)}% of ${outOf(s)}`;
 
 /** Sample size, with any illustrative seed figures counted out in full. */
@@ -116,21 +124,20 @@ export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; 
   );
 };
 
-export const Sources = ({ citations, only, prefix = '' }: { citations: Citation[]; only?: number[]; prefix?: string }) => {
+export const Sources = ({ citations, only, prefix = '', open }: { citations: Citation[]; only?: number[]; prefix?: string; open?: boolean }) => {
   const list = citations.map((c, i) => ({ c, n: i + 1 })).filter(({ n }) => !only || only.includes(n));
   if (!list.length) return null;
   return (
-    <section class="sources">
-      <h2>Sources</h2>
-      <ol>
+    <Panel title="Sources" note={list.length} open={open}>
+      <ol class="sources">
         {list.map(({ c, n }) => (
           <li id={`${prefix}cite-${n}`} value={n}>
-            {c.url ? <a href={c.url} rel="noopener nofollow">{c.title}</a> : c.title}
+            {c.url.startsWith('https://') ? <a href={c.url} rel="noopener nofollow">{c.title}</a> : c.title}
             {[c.publisher, c.date].filter(Boolean).map((x) => `, ${x}`).join('')}
           </li>
         ))}
       </ol>
-    </section>
+    </Panel>
   );
 };
 
@@ -144,60 +151,53 @@ export const EDGE_LABEL: Record<EdgeType, { out: string; in: string }> = {
 export const placeOf = (c: Card) => (c.passage ? `in ${c.passage.title}` : c.domain || 'Fork');
 
 const LinkCard = ({ link, drawer }: { link: Backlink; drawer?: boolean }) => (
-  <li class={`linkcard ${stampClass(link.card.stamp)}`}>
-    <p class="meta">{EDGE_LABEL[link.type][link.direction]}</p>
+  <li class={stampClass(link.card.stamp)}>
     <h3><a href={`/j/${link.card.id}`} data-drawer={drawer}>{link.card.title}</a></h3>
     <p>{excerpt(link.card.body, 130)}</p>
     <p class="meta">
-      {stampText(link.card)} · {link.card.kind === 'fork' ? <Byline author={link.card.author} /> : placeOf(link.card)}
-      {link.card.kind === 'fork' && link.card.domain ? `, ${link.card.domain}` : ''}
+      {EDGE_LABEL[link.type][link.direction]} · {stampText(link.card)} · {link.card.kind === 'fork' ? link.card.domain || link.card.author.name : placeOf(link.card)}
     </p>
   </li>
 );
 
 /** Forks first, then the wider web of references in both directions. */
-export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: number; drawer?: boolean; leads?: boolean }) => {
+export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: number; drawer?: boolean; leads?: boolean; open?: boolean }) => {
   const forks = p.links.filter((l) => l.card.kind === 'fork');
   const rest = p.links.filter((l) => l.card.kind !== 'fork' && (p.leads || l.type !== 'LEADS_TO'));
   return (
     <>
-      <section class="connections">
-        <h2>{forks.length ? 'Where it went differently' : 'No Forks from here yet'}</h2>
+      <Panel title="Where it went differently" note={forks.length ? plural(forks.length, 'Fork') : 'No Forks yet'} open={p.open}>
         {forks.length ? (
           <ul class="linkcards">{forks.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
         ) : (
           <p>If your own case turned out another way, that is worth more here than a comment.</p>
         )}
-        <p>
-          <a class="button" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Add a Fork</a>
-        </p>
-      </section>
+        <a class="button" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Offer a different path</a>
+      </Panel>
       {rest.length > 0 && (
-        <section class="connections">
-          <h2>Joined to</h2>
+        <Panel title="Connected entries" note={rest.length}>
           <ul class="linkcards">{rest.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
-        </section>
+        </Panel>
       )}
     </>
   );
 };
 
-export const PassageRow = ({ p, note }: { p: PassageSummary; note?: Child }) => (
+export const PassageRow = ({ p }: { p: PassageSummary }) => (
   <li class="entry">
     <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
     <p>{p.standfirst}</p>
     <p class="meta">
-      <StampMark {...p} /> {p.domain} · {p.junctions} Junctions · {minutes(p)} minutes{note && <> · {note}</>}
+      <StampMark {...p} /> {p.domain} · {minutes(p)} minutes
     </p>
   </li>
 );
 
-export const CopyText = ({ text, label = 'Copy as plain text' }: { text: string; label?: string }) => (
-  <details class="share">
-    <summary>Share this outcome</summary>
+export const CopyText = ({ text }: { text: string }) => (
+  <Panel title="Share this">
     <textarea readonly rows={4} aria-label="Plain text to share">{text}</textarea>
-    <button type="button" class="button" data-copy data-js>{label}</button>
-  </details>
+    <button type="button" class="button" data-copy data-js>Copy text</button>
+  </Panel>
 );
 
 export const Problems = ({ errors }: { errors: string[] }) =>

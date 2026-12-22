@@ -18,6 +18,14 @@ coverage/
 !.dev.vars.example
 .env*
 !.env.example
+*.key
+*.pem
+*.p8
+*.p12
+*.secret
+secrets/
+secrets.*
+.npmrc
 
 # Editors, logs and operating systems
 *.log

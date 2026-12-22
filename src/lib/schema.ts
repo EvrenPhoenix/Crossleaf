@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Shapes shared by the database layer, the composer in the browser, the seed script and exports. */
+/** Shapes shared by the database layer, the composer in the browser, the seed script and exports. All refuse unknown fields. */
 
 export const STAMPS = ['DOCUMENTED', 'LIVED REPORT', 'SCENARIO'] as const;
 export type Stamp = (typeof STAMPS)[number];
@@ -26,7 +26,7 @@ const text = (max: number) =>
 
 const value = z.union([z.number().finite(), z.string().max(40), z.boolean()]);
 
-export const stateVarSchema = z.object({
+export const stateVarSchema = z.strictObject({
   key: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/),
   label: text(28),
   kind: z.enum(['number', 'text', 'flag']),
@@ -38,29 +38,29 @@ export const stateVarSchema = z.object({
 });
 export type StateVar = z.infer<typeof stateVarSchema>;
 
-export const effectSchema = z.object({ key: z.string().max(24), op: z.enum(['set', 'add']), value });
+export const effectSchema = z.strictObject({ key: z.string().max(24), op: z.enum(['set', 'add']), value });
 export type Effect = z.infer<typeof effectSchema>;
 
-export const conditionSchema = z.object({
+export const conditionSchema = z.strictObject({
   key: z.string().max(24),
   op: z.enum(['eq', 'ne', 'gte', 'lte']),
   value,
 });
 export type Condition = z.infer<typeof conditionSchema>;
 
-export const citationSchema = z.object({
+export const citationSchema = z.strictObject({
   title: text(240),
   publisher: text(120).default(''),
   url: z
     .string()
     .max(500)
-    .refine((u) => u === '' || /^https?:\/\/[^\s"<>]+$/i.test(u), 'Must be a web address')
+    .refine((u) => u === '' || /^https:\/\/[^\s"<>]+$/i.test(u), 'Must be a web address starting https://')
     .default(''),
   date: text(40).default(''),
 });
 export type Citation = z.infer<typeof citationSchema>;
 
-export const choiceSchema = z.object({
+export const choiceSchema = z.strictObject({
   id,
   label: text(220),
   outcome: text(1600).default(''),
@@ -73,14 +73,14 @@ export const choiceSchema = z.object({
 export type Choice = z.infer<typeof choiceSchema>;
 
 /** A directional reference to a Junction elsewhere in the atlas. `title` is filled in by the server. */
-export const linkSchema = z.object({
+export const linkSchema = z.strictObject({
   to: id,
   type: z.enum(['REFERENCES', 'CONTRADICTS']),
   title: text(200).default(''),
 });
 export type Link = z.infer<typeof linkSchema>;
 
-export const junctionSchema = z.object({
+export const junctionSchema = z.strictObject({
   id,
   title: text(120),
   body: text(4000),
@@ -90,7 +90,7 @@ export const junctionSchema = z.object({
 export type JunctionDoc = z.infer<typeof junctionSchema>;
 
 /** Drafts may be incomplete, so this checks shape and size; the validator judges readiness. */
-export const passageDocSchema = z.object({
+export const passageDocSchema = z.strictObject({
   title: text(120),
   standfirst: text(400).default(''),
   pillar: z.enum(['trades', 'turning-points']),
@@ -105,7 +105,7 @@ export const passageDocSchema = z.object({
 });
 export type PassageDoc = z.infer<typeof passageDocSchema>;
 
-export const forkDocSchema = z.object({
+export const forkDocSchema = z.strictObject({
   title: text(120),
   body: text(2400),
   decision: text(1200),

@@ -3,19 +3,19 @@ import { aiCapability } from '../ai/service';
 import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { cardsByIds, forkDoc, forks, junctionById, setForkStatus } from '../db/junctions';
-import { allow, ipKey } from '../db/limits';
 import { createReport, lastWeek, logAction, openReports, recentLog, REPORT_REASONS, reportById, type ReportReason, resolveReport } from '../db/moderation';
 import { passageById, passagesByIds, passagesByStatus, setPassageStatus } from '../db/passages';
 import { notify } from '../db/social';
 import { recentUsers, setStanding } from '../db/users';
-import { requireAdmin } from '../guards';
+import { addressKey, requireAdmin, untilNext } from '../guards';
+import { allow } from '../db/limits';
+import { line, readForm } from '../lib/form';
 import { validateFork, validatePassage } from '../lib/validator';
 import { page } from '../views/layout';
 import { DeskView, ReportView, ReviewView } from '../views/moderation';
 import { notFound } from '../views/pages';
 
 export const moderation = new Hono<App>();
-const form = async (c: Ctx) => (await c.req.parseBody()) as Record<string, string | undefined>;
 
 // ------------------------------------------------------ Public reporting
 
@@ -28,26 +28,27 @@ moderation.get('/report', async (c) => {
   const { type, id } = c.req.query();
   const target = await reportTarget(c, type, id);
   if (!target) return notFound(c);
-  return page(c, { title: 'Report an entry', noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
+  return page(c, { title: 'Report an entry', plain: true, noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
 });
 moderation.post('/report', async (c) => {
-  const body = await form(c);
+  const body = await readForm(c, { type: line(20), id: line(64), reason: line(40), detail: line(1000) });
   const target = await reportTarget(c, body.type, body.id);
-  if (!target || !Object.hasOwn(REPORT_REASONS, body.reason ?? '')) return notFound(c);
-  const key = `report:${await ipKey(c.env.DB, c.req.header('cf-connecting-ip') ?? 'local')}`;
+  if (!target || !Object.hasOwn(REPORT_REASONS, body.reason)) return notFound(c);
+  const key = `report:${await addressKey(c)}`;
   if (!(await allow(c.env.DB, key, RATES.report.limit, RATES.report.window))) {
-    return page(c, { title: 'Report an entry', noindex: true, status: 429 }, <ReportView type={body.type!} id={body.id!} title={target.title} error="You have sent several reports today. The ones we have are being read." />);
+    c.header('retry-after', String(untilNext(RATES.report.window)));
+    return page(c, { title: 'Report an entry', plain: true, noindex: true, status: 429 }, <ReportView type={body.type} id={body.id} title={target.title} error="You have sent several reports today. The ones we have are being read." />);
   }
   await createReport(c.env.DB, {
     type: body.type as 'passage' | 'junction',
-    id: body.id!,
+    id: body.id,
     reporterId: c.get('user')?.id ?? null,
     reason: body.reason as ReportReason,
-    detail: (body.detail ?? '').trim().slice(0, 1000),
+    detail: body.detail.trim(),
   });
   return page(
     c,
-    { title: 'Report sent', noindex: true },
+    { title: 'Report sent', plain: true, noindex: true },
     <article class="column narrow"><h1>Thank you. A person will read it</h1><p>If the entry breaks the <a href="/charter">Charter</a> it will be hidden or sent back to its author.</p><p><a href="/">Back to the front page</a></p></article>,
   );
 });
@@ -68,7 +69,7 @@ moderation.get('/moderation', async (c) => {
     recentUsers(db, q, 20),
     lastWeek(db),
   ]);
-  return page(c, { title: 'Moderation desk', noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} week={week!} q={q} />);
+  return page(c, { title: 'Moderation desk', plain: true, noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} week={week!} q={q} />);
 });
 
 moderation.get('/moderation/passage/:id', async (c) => {
@@ -77,7 +78,7 @@ moderation.get('/moderation/passage/:id', async (c) => {
   const reports = (await openReports(c.env.DB)).filter((r) => r.targetId === p.id);
   return page(
     c,
-    { title: `Review: ${p.doc.title}`, noindex: true, wide: true },
+    { title: `Review: ${p.doc.title}`, noindex: true },
     <ReviewView type="passage" id={p.id} title={p.doc.title} status={p.status} author={p.author} passage={p} junction={null} issues={validatePassage(p.doc)} reports={reports} ai={aiCapability(c.env)} />,
   );
 });
@@ -90,7 +91,7 @@ moderation.get('/moderation/junction/:id', async (c) => {
   const reports = (await openReports(c.env.DB)).filter((r) => r.targetId === j.card.id);
   return page(
     c,
-    { title: `Review: ${j.card.title}`, noindex: true, wide: true },
+    { title: `Review: ${j.card.title}`, noindex: true },
     <ReviewView type="junction" id={j.card.id} title={j.card.title} status={j.card.status} author={j.card.author} passage={null} junction={j} issues={validateFork(forkDoc(j))} reports={reports} ai={aiCapability(c.env)} />,
   );
 });
@@ -101,15 +102,15 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
   const db = c.env.DB;
   const type = c.req.param('type') as 'passage' | 'junction';
   const id = c.req.param('id');
-  const body = await form(c);
-  const status = DECISIONS[body.decision as keyof typeof DECISIONS];
-  const note = (body.note ?? '').trim().slice(0, 600);
+  const body = await readForm(c, { decision: line(12), note: line(600) });
+  const status = Object.hasOwn(DECISIONS, body.decision) ? DECISIONS[body.decision as keyof typeof DECISIONS] : undefined;
+  const note = body.note.trim();
   const passage = type === 'passage' ? await passageById(db, id) : null;
   const fork = type === 'junction' ? await junctionById(db, id) : null;
   const target = passage ? { title: passage.doc.title, author: passage.author, href: `/p/${passage.slug}` } : fork?.fork ? { title: fork.card.title, author: fork.card.author, href: `/j/${id}` } : null;
   if (!target || !status) return notFound(c);
   if (status !== 'published' && !note) {
-    return page(c, { title: 'A note is needed', noindex: true, status: 422 }, <article class="column narrow"><h1>Please add a note</h1><p>Authors are always told why something was returned or hidden.</p><p><a href={`/moderation/${type}/${id}`}>Go back</a></p></article>);
+    return page(c, { title: 'A note is needed', plain: true, noindex: true, status: 422 }, <article class="column narrow"><h1>Please add a note</h1><p>Authors are always told why something was returned or hidden.</p><p><a href={`/moderation/${type}/${id}`}>Go back</a></p></article>);
   }
   const wasPublished = (passage?.status ?? fork?.card.status) === 'published';
   if (passage) await setPassageStatus(db, id, status, note);
@@ -135,7 +136,7 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
 
 moderation.post('/moderation/report/:id', async (c) => {
   const report = await reportById(c.env.DB, c.req.param('id'));
-  const { status } = await form(c);
+  const { status } = await readForm(c, { status: line(12) });
   if (!report || (status !== 'upheld' && status !== 'dismissed')) return notFound(c);
   await resolveReport(c.env.DB, report.id, status, '');
   await logAction(c.env.DB, c.get('user')!.id, `report ${status}`, report.type, report.targetId);
@@ -144,7 +145,7 @@ moderation.post('/moderation/report/:id', async (c) => {
 });
 
 moderation.post('/moderation/user/:id', async (c) => {
-  const { standing } = await form(c);
+  const { standing } = await readForm(c, { standing: line(12) });
   if (standing !== 'new' && standing !== 'trusted' && standing !== 'suspended') return notFound(c);
   await setStanding(c.env.DB, c.req.param('id'), standing);
   await logAction(c.env.DB, c.get('user')!.id, `marked ${standing}`, 'user', c.req.param('id'));

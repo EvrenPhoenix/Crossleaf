@@ -1,4 +1,5 @@
-import { type Context, Hono } from 'hono';
+import { Hono } from 'hono';
+import { z } from 'zod';
 import { aiCapability } from '../ai/service';
 import { DAY, RATES } from '../config';
 import type { App, Ctx } from '../context';
@@ -6,10 +7,11 @@ import { createFork, deleteFork, forkDoc, forks, junctionById, type JunctionReco
 import { allow, refund } from '../db/limits';
 import { createPassage, deletePassage, type PassageRecord, passageById, passagesByAuthor, setPassageStatus } from '../db/passages';
 import type { User } from '../db/users';
-import { requireUser } from '../guards';
+import { requireUser, spend, untilNext } from '../guards';
 import { randomId } from '../lib/crypto';
 import { envelope, forkToMarkdown, passageMeta, passageToMarkdown } from '../lib/export';
-import { DISCLOSURES, type ForkDoc, forkDocSchema, type PassageDoc } from '../lib/schema';
+import { line, readForm } from '../lib/form';
+import { DISCLOSURES, FORK_TYPES, type ForkDoc, forkDocSchema, type PassageDoc, STAMPS } from '../lib/schema';
 import { hasErrors, type Issue, validateFork } from '../lib/validator';
 import { page } from '../views/layout';
 import { notFound } from '../views/pages';
@@ -23,19 +25,21 @@ studio.get('/studio', async (c) => {
     user ? passagesByAuthor(c.env.DB, user.id) : [],
     user ? forks(c.env.DB, { authorId: user.id }) : [],
   ]);
-  return page(c, { title: 'Studio', section: 'studio', description: 'Write a Fork or a full Passage.' }, <StudioView user={user} passages={passages} forks={mine} />);
+  return page(c, { title: 'Studio', plain: true, section: 'studio', description: 'Write a Fork or a full Passage.' }, <StudioView user={user} passages={passages} forks={mine} />);
 });
 studio.use('/studio/*', requireUser);
 
-/** Takes one from the author's weekly allowance. Returns a message when there is none left. */
-export async function spendSubmission(db: D1Database, user: User, kind: 'fork' | 'passage'): Promise<string | null> {
+const WEEK = 7 * DAY;
+/** Takes one from the author's weekly allowance. Returns the reason, and how long to wait, when there is none left. */
+export async function spendSubmission(db: D1Database, user: User, kind: 'fork' | 'passage'): Promise<{ message: string; retryAfter: number } | null> {
   if (user.role === 'admin') return null;
   const limits = kind === 'fork' ? RATES.forksPerWeek : RATES.passagesPerWeek;
   const limit = user.standing === 'trusted' ? limits.trusted : limits.new;
   const key = `submit-${kind}:${user.id}`;
-  if (await allow(db, key, limit, 7 * DAY)) return null;
+  if (await allow(db, key, limit, WEEK)) return null;
   await refund(db, key);
-  return `You can submit ${limit} ${kind === 'fork' ? (limit === 1 ? 'Fork' : 'Forks') : limit === 1 ? 'Passage' : 'Passages'} a week for now. Your draft is saved, so you can send it when the week turns over.`;
+  const message = `You can submit ${limit} ${kind === 'fork' ? (limit === 1 ? 'Fork' : 'Forks') : limit === 1 ? 'Passage' : 'Passages'} a week for now. Your draft is saved, so you can send it when the week turns over.`;
+  return { message, retryAfter: untilNext(WEEK) };
 }
 
 // ---------------------------------------------------------------- Forks
@@ -44,31 +48,54 @@ const blank = (): ForkDoc => ({
   title: '', body: '', decision: '', outcome: '', domain: '', type: 'FORKS_INTO', stamp: 'LIVED REPORT', aiDisclosure: 'human-written', citations: [], choices: [], links: [],
 });
 
-function forkFromForm(body: Record<string, string>, floor: string | null): ForkDoc {
-  const s = (k: string) => (typeof body[k] === 'string' ? body[k] : '').trim();
+/** The numbered fields, such as `cite-title-0`. They are read by name, so their types are left out of the form's. */
+const slots = <T extends z.ZodType>(n: number, fields: Record<string, T>) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => Object.entries(fields).map(([name, type]) => [`${name}-${i}`, type])).flat()) as object;
+/** Every field the Fork form can send. The lengths are the form's own. */
+const FORK_FORM = {
+  from: line(64),
+  choice: line(2),
+  intent: z.enum(['save', 'submit']),
+  title: line(120),
+  body: line(2400),
+  decision: line(1200),
+  outcome: line(1600),
+  domain: line(60),
+  type: z.enum(FORK_TYPES).default('FORKS_INTO'),
+  stamp: z.enum(STAMPS).default('LIVED REPORT'),
+  disclosure: z.enum(DISCLOSURES).default('human-written'),
+  link: line(300),
+  ...slots(3, { 'cite-title': line(240), 'cite-publisher': line(120), 'cite-url': line(500), 'cite-date': line(40) }),
+  ...slots(2, { 'choice-id': line(64), 'choice-label': line(220), 'choice-outcome': line(1600) }),
+};
+type ForkForm = Awaited<ReturnType<typeof readForkForm>>;
+const readForkForm = (c: Ctx) => readForm(c, FORK_FORM);
+
+function forkFromForm(body: ForkForm, floor: string | null): { doc: ForkDoc; issues: Issue[] } {
+  const s = (k: string) => String((body as Record<string, unknown>)[k] ?? '').trim();
   const link = /\/j\/([a-z0-9_-]{1,64})/i.exec(s('link'))?.[1];
-  const wanted = DISCLOSURES.indexOf(s('disclosure') as (typeof DISCLOSURES)[number]);
   const least = floor ? DISCLOSURES.indexOf(floor as (typeof DISCLOSURES)[number]) : 0;
-  const parsed = forkDocSchema.safeParse({
+  const draft: ForkDoc = {
     title: s('title'),
     body: s('body'),
     decision: s('decision'),
     outcome: s('outcome'),
     domain: s('domain'),
-    type: s('type'),
-    stamp: s('stamp'),
-    aiDisclosure: DISCLOSURES[Math.max(wanted, least, 0)],
+    type: body.type,
+    stamp: body.stamp,
+    aiDisclosure: DISCLOSURES[Math.max(DISCLOSURES.indexOf(body.disclosure), least)]!,
     citations: [0, 1, 2]
       .map((i) => ({ title: s(`cite-title-${i}`), publisher: s(`cite-publisher-${i}`), url: s(`cite-url-${i}`), date: s(`cite-date-${i}`) }))
       .filter((c) => c.title || c.url),
     choices: [0, 1]
       .map((i) => ({ id: s(`choice-id-${i}`) || `new-${randomId(6)}`, label: s(`choice-label-${i}`), outcome: s(`choice-outcome-${i}`) }))
       .filter((c) => c.label || c.outcome),
-    links: link ? [{ to: link, type: 'REFERENCES' }] : [],
-  });
-  if (parsed.success) return parsed.data;
-  // Only reachable by bypassing the form's own limits; keep whatever text will fit.
-  return { ...blank(), title: s('title').slice(0, 120), body: s('body').slice(0, 2400), decision: s('decision').slice(0, 1200), outcome: s('outcome').slice(0, 1600) };
+    links: link ? [{ to: link, type: 'REFERENCES', title: '' }] : [],
+  };
+  const parsed = forkDocSchema.safeParse(draft);
+  if (parsed.success) return { doc: parsed.data, issues: [] };
+  // Handed back as typed, so that nothing is lost to one mistake. In practice this is a source without https://.
+  return { doc: draft, issues: parsed.error.issues.slice(0, 3).map((i) => ({ level: 'error', code: 'shape', message: `Not saved. ${i.path[0] === 'citations' ? `Source ${Number(i.path[1]) + 1}: ${i.message}` : i.message}.` })) };
 }
 
 interface ForkPage {
@@ -78,11 +105,12 @@ interface ForkPage {
   doc: ForkDoc;
   issues?: Issue[];
   notice?: string;
+  status?: 429;
 }
 const forkPage = (c: Ctx, p: ForkPage) =>
   page(
     c,
-    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Add a Fork', section: 'studio', noindex: true, status: p.issues && hasErrors(p.issues) ? 422 : 200 },
+    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Offer a different path', plain: true, section: 'studio', noindex: true, status: p.status ?? (p.issues && hasErrors(p.issues) ? 422 : 200) },
     <ForkForm
       parent={p.parent && { id: p.parent.card.id, title: p.parent.card.title, body: p.parent.card.body }}
       choiceNumber={p.choiceNumber}
@@ -112,19 +140,19 @@ studio.get('/studio/fork', async (c) => {
   return forkPage(c, { parent, choiceNumber: choiceNumber(c.req.query('choice'), parent), doc: blank() });
 });
 
-const formBody = async (c: Context) => (await c.req.parseBody()) as Record<string, string>;
-
 studio.post('/studio/fork', async (c) => {
-  const body = await formBody(c);
+  const body = await readForkForm(c);
   const parent = await openParent(c, body.from);
   if (!parent) return notFound(c);
   const n = choiceNumber(body.choice, parent);
-  const doc = forkFromForm(body, null);
+  const { doc, issues } = forkFromForm(body, null);
+  if (issues.length) return forkPage(c, { parent, choiceNumber: n, doc, issues });
   if (!doc.title && !doc.body) {
     return forkPage(c, { parent, choiceNumber: n, doc, issues: [{ level: 'error', code: 'empty', message: 'Write at least a headline before saving.' }] });
   }
   const user = c.get('user')!;
-  if (!(await allow(c.env.DB, `save:${user.id}`, RATES.save.limit, RATES.save.window))) return c.text('Please slow down a little.', 429);
+  const refused = await spend(c, `save:${user.id}`, RATES.save, 'You are saving too often. Please wait a moment.');
+  if (refused) return refused;
   const id = await createFork(c.env.DB, user.id, parent.card.id, n ? parent.choices[n - 1]!.id : null, doc);
   return afterSave(c, id, body.intent === 'submit');
 });
@@ -140,12 +168,15 @@ async function afterSave(c: Ctx, id: string, submit: boolean) {
   const record = (await ownFork(c, id))!;
   const parent = await openParent(c, record.fork!.parent?.id);
   const doc = forkDoc(record);
-  const again = (issues: Issue[]) => forkPage(c, { record, parent, choiceNumber: null, doc, issues, notice: 'Saved as a draft.' });
+  const again = (issues: Issue[], status?: 429) => forkPage(c, { record, parent, choiceNumber: null, doc, issues, status, notice: 'Saved as a draft.' });
   const issues = validateFork(doc);
   if (!record.fork!.parent) issues.unshift({ level: 'error', code: 'parent', message: 'The Junction this branched from is no longer there.' });
   if (hasErrors(issues)) return again(issues);
   const refused = await spendSubmission(c.env.DB, c.get('user')!, 'fork');
-  if (refused) return again([{ level: 'error', code: 'rate', message: refused }]);
+  if (refused) {
+    c.header('retry-after', String(refused.retryAfter));
+    return again([{ level: 'error', code: 'rate', message: refused.message }], 429);
+  }
   await setForkStatus(c.env.DB, id, 'pending');
   return c.redirect(`/studio/fork/${id}?submitted`, 303);
 }
@@ -167,11 +198,14 @@ studio.post('/studio/fork/:id', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
   if (!isEditable(record.card.status)) return c.redirect(`/studio/fork/${record.card.id}`, 303);
-  const body = await formBody(c);
+  const body = await readForkForm(c);
   const user = c.get('user')!;
-  if (!(await allow(c.env.DB, `save:${user.id}`, RATES.save.limit, RATES.save.window))) return c.text('Please slow down a little.', 429);
+  const refused = await spend(c, `save:${user.id}`, RATES.save, 'You are saving too often. Please wait a moment.');
+  if (refused) return refused;
   const parent = record.fork!.parent;
-  await saveFork(c.env.DB, record.card.id, parent?.id ?? null, parent?.choiceId ?? null, forkFromForm(body, record.fork!.aiFloor));
+  const { doc, issues } = forkFromForm(body, record.fork!.aiFloor);
+  if (issues.length) return forkPage(c, { record, parent: await openParent(c, parent?.id), choiceNumber: null, doc, issues });
+  await saveFork(c.env.DB, record.card.id, parent?.id ?? null, parent?.choiceId ?? null, doc);
   return afterSave(c, record.card.id, body.intent === 'submit');
 });
 
@@ -184,6 +218,7 @@ studio.post('/studio/fork/:id/withdraw', async (c) => {
 studio.post('/studio/fork/:id/delete', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
+  await readForm(c, {});
   await deleteFork(c.env.DB, record.card.id);
   return c.redirect('/studio', 303);
 });
@@ -223,16 +258,17 @@ export async function ownPassage(c: Ctx, id: string): Promise<PassageRecord | nu
 }
 
 studio.post('/studio/passage', async (c) => {
-  const title = ((await formBody(c)).title ?? '').trim().slice(0, 120) || 'Untitled Passage';
+  const title = (await readForm(c, { title: line(120) })).title.trim() || 'Untitled Passage';
   const user = c.get('user')!;
-  if (!(await allow(c.env.DB, `create:${user.id}`, 20, DAY))) return c.text('That is a lot of new drafts for one day. Please finish one of those first.', 429);
+  const refused = await spend(c, `create:${user.id}`, RATES.create, 'That is a lot of new drafts for one day. Please finish one of those first.');
+  if (refused) return refused;
   return c.redirect(`/studio/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
 });
 
 studio.get('/studio/passage/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
-  return page(c, { title: passage.doc.title, section: 'studio', noindex: true, wide: true, script: 'composer' }, <ComposerView passage={passage} ai={aiCapability(c.env)} />);
+  return page(c, { title: passage.doc.title, plain: true, section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} ai={aiCapability(c.env)} />);
 });
 
 studio.post('/studio/passage/:id/withdraw', async (c) => {
@@ -244,6 +280,7 @@ studio.post('/studio/passage/:id/withdraw', async (c) => {
 studio.post('/studio/passage/:id/delete', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
+  await readForm(c, {});
   await deletePassage(c.env.DB, passage.id);
   return c.redirect('/studio', 303);
 });
