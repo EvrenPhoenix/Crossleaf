@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { App, Ctx } from './context';
 import { allow, ipKey } from './db/limits';
 import { page } from './views/layout';
-import { forbidden } from './views/pages';
+import { forbidden, Message } from './views/pages';
 
 /** Sends signed-out readers to sign in, and brings them back to the page they wanted afterwards. */
 export const requireUser: MiddlewareHandler<App> = async (c, next) => {
@@ -42,11 +42,10 @@ export function tooMany(c: Ctx, message: string, seconds: number): Response | Pr
   return page(
     c,
     { title: 'Please slow down', noindex: true, status: 429 },
-    <article class="column narrow">
-      <h1>Please slow down</h1>
+    <Message title="Please slow down">
       <p>{message}</p>
-      <p><a href="/">Back to the front page</a></p>
-    </article>,
+      <p><a class="btn" href="/">Back to the front page</a></p>
+    </Message>,
   );
 }
 

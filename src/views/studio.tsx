@@ -7,7 +7,7 @@ import type { User } from '../db/users';
 import { DISCLOSURES, type Disclosure, type ForkDoc, STAMPS } from '../lib/schema';
 import { excerpt, formatDate } from '../lib/text';
 import type { Issue } from '../lib/validator';
-import { Field, Notice, Panel, Prose, STAMP_INFO, stampClass } from './parts';
+import { Art, Field, Notice, Panel, Prose, STAMP_INFO } from './parts';
 
 const STATUS: Record<string, string> = {
   draft: 'Draft',
@@ -18,34 +18,36 @@ const STATUS: Record<string, string> = {
 };
 
 export const StudioView = (p: { user: User | null; passages: PassageSummary[]; forks: Card[] }) => (
-  <div class="column">
-    <h1>Studio</h1>
+  <div class="shell page">
+    <div class="page-head"><h1>Create</h1><Art scene="desk" /></div>
     {p.user && (p.passages.length > 0 || p.forks.length > 0) && (
       <section>
         <h2>Your work</h2>
-        <ul class="plain">
+        <ul class="lines">
           {p.passages.map((x) => <li><a href={`/studio/passage/${x.id}`}>{x.title}</a><span class="meta">Passage. {STATUS[x.status]}, {formatDate(x.updatedAt)}</span></li>)}
           {p.forks.map((x) => <li><a href={`/studio/fork/${x.id}`}>{x.title || 'Untitled Fork'}</a><span class="meta">Fork. {STATUS[x.status]}, {formatDate(x.updatedAt)}</span></li>)}
         </ul>
       </section>
     )}
-    <section>
-      <h2>Write a Fork</h2>
-      <p>Your own case, attached to somebody else’s Junction where the stories part. About ten minutes and {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words. Open any Junction, make a choice, then press ‘Offer a different path’.</p>
-      <p><a class="button" href="/explore">Find a Junction</a></p>
-    </section>
-    <section>
-      <h2>Write a Passage</h2>
-      <p>A complete walk through one turning point, in {LIMITS.junctions.min} to {LIMITS.junctions.max} Junctions of {LIMITS.junctionWords.min} to {LIMITS.junctionWords.max} words each.</p>
-      {p.user ? (
-        <form method="post" action="/studio/passage">
-          <Field label="Working title" name="title" required maxlength={120} />
-          <button class="button primary">Start a Passage</button>
-        </form>
-      ) : (
-        <p class="row"><a class="button primary" href="/register?next=/studio">Create an account</a> <a class="link" href="/sign-in?next=/studio">Sign in</a></p>
-      )}
-    </section>
+    <div class="start">
+      <section>
+        <h2>Write a Passage</h2>
+        <p>A complete walk through one turning point, in {LIMITS.junctions.min} to {LIMITS.junctions.max} Junctions of {LIMITS.junctionWords.min} to {LIMITS.junctionWords.max} words each.</p>
+        {p.user ? (
+          <form method="post" action="/studio/passage">
+            <Field label="Working title" name="title" required maxlength={120} />
+            <button class="btn primary">Start writing</button>
+          </form>
+        ) : (
+          <p class="row"><a class="btn primary" href="/register?next=/studio">Create an account</a> <a class="quiet" href="/sign-in?next=/studio">Sign in</a></p>
+        )}
+      </section>
+      <section>
+        <h2>Write a Fork</h2>
+        <p>Your own case, attached to somebody else’s Junction where the stories part. About ten minutes and {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words. Open any Junction, make a choice, then press ‘Offer a different path’.</p>
+        <p><a class="btn" href="/explore">Find a Junction</a></p>
+      </section>
+    </div>
   </div>
 );
 
@@ -66,11 +68,18 @@ const FORK_TYPE_TEXT = {
   REFERENCES: ['References', 'A different field, but the same decision.'],
 } as const;
 
-const StatusLine = (p: { status: string; note: string }) => (
-  <>
-    <p class="meta">{STATUS[p.status]}</p>
-    {p.note && p.status !== 'published' && <p class="notice"><strong>From the reviewer:</strong> {p.note}</p>}
-  </>
+const ReviewNote = (p: { status: string; note: string }) =>
+  p.note && p.status !== 'published' ? <p class="notice"><strong>From the reviewer:</strong> {p.note}</p> : null;
+
+/** Both formats behind one button, so the toolbar stays the same length everywhere. */
+const Export = ({ base }: { base: string }) => (
+  <details class="drop" data-menu>
+    <summary class="btn">Export</summary>
+    <div>
+      <a href={`${base}/export.md`} download>As Markdown</a>
+      <a href={`${base}/export.json`} download>As JSON</a>
+    </div>
+  </details>
 );
 
 export const ForkForm = (p: {
@@ -90,20 +99,31 @@ export const ForkForm = (p: {
   const cites = [0, 1, 2].map((i) => doc.citations[i] ?? { title: '', publisher: '', url: '', date: '' });
   const follow = [0, 1].map((i) => doc.choices[i] ?? { id: '', label: '', outcome: '' });
   const floor = DISCLOSURES.filter((d) => !p.aiFloor || (p.aiFloor === 'translated with AI' ? d === p.aiFloor : d !== 'human-written'));
+  const words = (
+    <p class="hint" data-total data-min={LIMITS.forkWords.min} data-max={LIMITS.forkWords.max}>Aim for {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words across the three boxes.</p>
+  );
   return (
-    <div class="column">
+    <div class="shell">
+      <div class="toolbar" role="group" aria-label="Actions">
+        <p class="what"><strong>{p.id ? 'Your Fork' : 'A new Fork'}</strong><span class="meta">{p.id ? STATUS[p.status] : 'Not saved yet'}</span></p>
+        {editable && <button class="btn" form="fork" name="intent" value="save">Save draft</button>}
+        {p.id && <a class="btn" href={`/j/${p.id}`}>{p.status === 'published' ? 'Read it' : 'Preview'}</a>}
+        {p.id && <Export base={`/studio/fork/${p.id}`} />}
+        {editable && <button class="btn primary" form="fork" name="intent" value="submit">Submit for review</button>}
+      </div>
+      <div class="desk fork">
+      <div class="desk-main read">
         <h1>{p.id ? doc.title || 'Untitled Fork' : 'Offer a different path'}</h1>
         {p.parent && (
-          <details class="aside">
+          <details class="fold">
             <summary>Branching from ‘{p.parent.title}’</summary>
             <p>{excerpt(p.parent.body, 280)} <a href={`/j/${p.parent.id}`}>Read it in full</a></p>
           </details>
         )}
-        {p.id && <StatusLine status={p.status} note={p.reviewNote} />}
+        {p.id && <ReviewNote status={p.status} note={p.reviewNote} />}
         {p.notice && <Notice>{p.notice}</Notice>}
-        <IssueList issues={p.issues} />
         {editable ? (
-          <form method="post" action={p.id ? `/studio/fork/${p.id}` : '/studio/fork'} class="fork-form">
+          <form method="post" action={p.id ? `/studio/fork/${p.id}` : '/studio/fork'} id="fork">
             <input type="hidden" name="from" value={p.parent?.id ?? ''} />
             <input type="hidden" name="choice" value={p.choiceNumber ? String(p.choiceNumber) : ''} />
             <fieldset class="field">
@@ -116,12 +136,12 @@ export const ForkForm = (p: {
             <Field label="What was different" name="body" value={doc.body} rows={5} maxlength={2400} count />
             <Field label="What was decided" name="decision" value={doc.decision} rows={3} maxlength={1200} count />
             <Field label="What happened" name="outcome" value={doc.outcome} rows={4} maxlength={1600} count />
-            <p class="hint" data-total data-min={LIMITS.forkWords.min} data-max={LIMITS.forkWords.max}>Aim for {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words across the three boxes.</p>
+            {words}
 
             <fieldset class="field">
               <legend>Stamp</legend>
               {STAMPS.map((s) => (
-                <label class={`check ${stampClass(s)}`}><input type="radio" name="stamp" value={s} checked={doc.stamp === s} /> <span><strong>{s}.</strong> {STAMP_INFO[s].meaning}</span></label>
+                <label class="check"><input type="radio" name="stamp" value={s} checked={doc.stamp === s} /> <span><strong>{s}.</strong> {STAMP_INFO[s].meaning}</span></label>
               ))}
               <p class="hint">For a LIVED REPORT, leave out real names, employers and places small enough to point to someone.</p>
             </fieldset>
@@ -160,10 +180,6 @@ export const ForkForm = (p: {
               {doc.links[0]?.title && <p class="hint">Now linked to ‘{doc.links[0].title}’.</p>}
             </Panel>
             </div>
-            <div class="sticky savebar">
-              <button class="button primary" name="intent" value="submit">Submit for review</button>
-              <button class="button" name="intent" value="save">Save draft</button>
-            </div>
           </form>
         ) : (
           <>
@@ -173,37 +189,37 @@ export const ForkForm = (p: {
             {p.status !== 'hidden' && (
               <form method="post" action={`/studio/fork/${p.id}/withdraw`}>
                 <p>{p.status === 'published' ? 'To change it, take it down first. It goes back to review when you submit it again.' : 'To change it, take it out of the queue first.'}</p>
-                <button class="button">{p.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
+                <button class="btn">{p.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
               </form>
             )}
           </>
         )}
+        {p.id && <Delete base={`/studio/fork/${p.id}`} />}
+      </div>
+      <aside class="notes" aria-labelledby="notes-title">
+        <h2 id="notes-title">Notes</h2>
+        {p.issues.length ? <IssueList issues={p.issues} /> : <p class="hint">{p.id ? 'Nothing needs fixing.' : 'Save a draft and anything that needs attention will be listed here.'}</p>}
         {p.id && (
-          <section class="desk">
-            <h2>AI desk</h2>
-            <p class="hint">Save first: these read the saved draft. They ask questions and never rewrite your words.</p>
+          <>
+            <p class="hint">The AI tools read your saved draft. They ask questions and never rewrite your words.</p>
             <div class="panels">
               {['editor', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ fork: p.id! }} signedIn />)}
               <AiTool ai={p.ai} feature="crosslinks" fields={{ junction: p.id }} signedIn />
             </div>
-          </section>
+          </>
         )}
-        {p.id && <Manage base={`/studio/fork/${p.id}`} />}
+      </aside>
+      </div>
     </div>
   );
 };
 
-const Manage = ({ base }: { base: string }) => (
-  <div class="panels">
-    <Panel title="Export or delete">
-      <p class="row"><a class="link" href={`${base}/export.md`} download>Export as Markdown</a> <a class="link" href={`${base}/export.json`} download>Export as JSON</a></p>
-      <details class="aside">
-        <summary>Delete this entry</summary>
-        <p>This removes it for good, along with its place in other people’s links.</p>
-        <form method="post" action={`${base}/delete`}><button class="button danger">Delete permanently</button></form>
-      </details>
-    </Panel>
-  </div>
+const Delete = ({ base }: { base: string }) => (
+  <details class="fold danger-zone">
+    <summary>Delete this entry</summary>
+    <p>This removes it for good, along with its place in other people’s links.</p>
+    <form method="post" action={`${base}/delete`}><button class="btn danger">Delete permanently</button></form>
+  </details>
 );
 
 /** The composer itself is drawn in the browser. This provides its data, its frame and the parts that need no script. */
@@ -219,39 +235,42 @@ export const ComposerView = (p: { passage: PassageRecord; ai: AiCapability }) =>
     ai: p.ai,
   };
   const editable = passage.status === 'draft' || passage.status === 'returned';
-  return (
-    <div class="column">
-      <StatusLine status={passage.status} note={passage.reviewNote} />
-      {editable ? (
-        <>
-          <div id="composer" data-composer>
-            <h1>{passage.doc.title}</h1>
-            <noscript><p class="notice">The Passage composer needs JavaScript. Forks can be written without it.</p></noscript>
-          </div>
-          <section class="desk">
-            <h2>AI desk</h2>
-            <p class="hint">These ask questions and never rewrite your words. Any that works on your text sets the AI disclosure for you.</p>
-            <div class="panels">
-              {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage.id }} signedIn />)}
-            </div>
-          </section>
-          <script type="application/json" id="composer-data" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
-        </>
-      ) : (
-        <>
+  const base = `/studio/passage/${passage.id}`;
+  if (!editable) {
+    return (
+      <div class="shell">
+        <div class="toolbar" role="group" aria-label="Actions">
+          <p class="what"><strong>{passage.doc.title}</strong><span class="meta">{STATUS[passage.status]}</span></p>
+          <a class="btn" href={`/p/${passage.slug}`}>{passage.status === 'published' ? 'Read it' : 'Preview'}</a>
+          <Export base={base} />
+        </div>
+        <div class="desk-main">
           <h1>{passage.doc.title}</h1>
-          <p>{passage.status === 'hidden' ? 'A moderator has hidden this Passage.' : passage.status === 'published' ? 'To change it, take it down first. Forks and choices already made stay attached.' : 'To change it, take it out of the queue first.'}</p>
-          <div class="onward">
-            <a class="button" href={`/p/${passage.slug}`}>{passage.status === 'published' ? 'Read it' : 'Preview it'}</a>
-            {passage.status !== 'hidden' && (
-              <form method="post" action={`/studio/passage/${passage.id}/withdraw`} class="inline">
-                <button class="link">{passage.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
-              </form>
-            )}
-          </div>
-        </>
-      )}
-      <Manage base={`/studio/passage/${passage.id}`} />
+          <ReviewNote status={passage.status} note={passage.reviewNote} />
+          <p class="standfirst">{passage.status === 'hidden' ? 'A moderator has hidden this Passage.' : passage.status === 'published' ? 'To change it, take it down first. Forks and choices already made stay attached.' : 'To change it, take it out of the queue first.'}</p>
+          {passage.status !== 'hidden' && (
+            <form method="post" action={`${base}/withdraw`}>
+              <button class="btn">{passage.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
+            </form>
+          )}
+          <Delete base={base} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div class="shell composer-page">
+      <ReviewNote status={passage.status} note={passage.reviewNote} />
+      <div id="composer" data-composer>
+        <h1>{passage.doc.title}</h1>
+        <noscript><p class="notice">The Passage composer needs JavaScript. Forks can be written without it.</p></noscript>
+      </div>
+      {/* The composer moves these into its Notes. */}
+      <div id="notes-tools" class="panels">
+        {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage.id }} signedIn />)}
+      </div>
+      <script type="application/json" id="composer-data" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
+      <Delete base={base} />
     </div>
   );
 };
