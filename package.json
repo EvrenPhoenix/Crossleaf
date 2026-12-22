@@ -7,6 +7,8 @@
     "node": ">=22.18"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "hono": "^5.0.5",
     "preact": "^11.3.0",
     "zod": "^4.6.7"

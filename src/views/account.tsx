@@ -1,135 +1,228 @@
-import type { AuthProvider } from '../auth';
+import type { Child } from 'hono/jsx';
+import type { Passkey } from '../auth/provider';
+import type { ActiveSession } from '../auth/sessions';
 import type { User } from '../db/users';
 import { formatDate } from '../lib/text';
+import { USERNAME } from '../lib/username';
 import { Field, Notice, Problems } from './parts';
 
-const HANDLE = '[a-z0-9]([a-z0-9]|-(?=[a-z0-9])){2,23}';
-
-export const SignInView = (p: { provider: AuthProvider; next: string; error?: string; handle?: string }) => (
-  <div class="column narrow">
-    <h1>Sign in</h1>
-    <Problems errors={p.error ? [p.error] : []} />
-    {p.provider.features.external && (
-      <form method="post" action="/auth/begin">
-        <input type="hidden" name="next" value={p.next} />
-        <button class="button primary">{p.provider.features.external.label}</button>
-      </form>
-    )}
-    {p.provider.features.password && (
-      <form method="post" action="/sign-in">
-        <input type="hidden" name="next" value={p.next} />
-        <Field label="Handle" name="handle" value={p.handle} autocomplete="username" required maxlength={24} />
-        <Field label="Password" name="password" type="password" autocomplete="current-password" required maxlength={200} />
-        <button class="button primary">Sign in</button>
-      </form>
-    )}
-    {p.provider.features.register && <p>New here? <a href={`/register?next=${encodeURIComponent(p.next)}`}>Create an account</a>. You only need one to save or write.</p>}
-    {p.provider.features.recovery && <p><a href="/recover">Use a recovery code</a> if you have forgotten your password.</p>}
-  </div>
+/** Buttons stay disabled until client/auth.ts is running, since a passkey cannot be used without it. */
+const Status = () => <p class="problems" data-status role="alert" hidden></p>;
+const NeedsScript = ({ children }: { children: Child }) => <noscript><p class="notice">{children}</p></noscript>;
+const UsernameField = (p: { label: string; value?: string; hint?: Child }) => (
+  <Field label={p.label} name="username" value={p.value} autocomplete="username" required maxlength={USERNAME.max} verbatim hint={p.hint} />
 );
 
-export const RegisterView = (p: { next: string; error?: string; handle?: string; name?: string }) => (
+export const SignInView = (p: { next: string }) => (
   <div class="column narrow">
-    <h1>Create an account</h1>
-    <p>For saving entries and writing your own. No email address is needed. Anything you have read in this browser comes with you.</p>
-    <Problems errors={p.error ? [p.error] : []} />
-    <form method="post" action="/register">
-      <input type="hidden" name="next" value={p.next} />
-      <Field label="Handle" name="handle" value={p.handle} autocomplete="username" required maxlength={24} pattern={HANDLE} hint="Public. 3 to 24 lower-case letters, numbers or hyphens." />
-      <Field label="Name to show" name="name" value={p.name} autocomplete="nickname" maxlength={60} hint="Optional. A pen name is fine." />
-      <Field label="Password" name="password" type="password" autocomplete="new-password" required minlength={10} maxlength={200} hint="At least 10 characters. A few unrelated words work well." />
-      <div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input id="f-website" name="website" tabindex={-1} autocomplete="off" /></div>
-      <button class="button primary">Create account</button>
-      <p class="hint">By joining you agree to the <a href="/charter">Charter</a> and <a href="/terms">Terms</a>.</p>
+    <h1>Welcome back</h1>
+    <p>Sign in with your saved passkey. You do not need your username.</p>
+    <NeedsScript>Signing in uses a passkey, which needs JavaScript. Reading and choosing work without it.</NeedsScript>
+    <form data-auth="sign-in" data-next={p.next}>
+      <Status />
+      <button class="button primary" disabled>Sign in with passkey</button>
     </form>
+    <p class="hint">Is your passkey on another device? Your browser can use one from a phone or tablet nearby.</p>
+    <p>New here? <a href={`/register?next=${encodeURIComponent(p.next)}`}>Create an account</a>. You only need one to save or write.</p>
+    <p>Lost your passkeys? <a href="/recover">Recover your account</a>.</p>
   </div>
 );
 
-export const RecoveryCodeView = (p: { code: string; next: string; fresh: boolean }) => (
+export const RegisterView = (p: { next: string }) => (
   <div class="column narrow">
-    <h1>{p.fresh ? 'Keep this code somewhere safe' : 'Password changed. Here is your new code'}</h1>
-    <p>It is the only way back into your account if you forget your password. We store only a scrambled copy, so it will not be shown again.</p>
-    <p class="code" id="recovery-code">{p.code}</p>
-    <p><button type="button" class="button" data-copy-from="recovery-code" data-js>Copy the code</button></p>
-    <p><a class="button primary" href={p.next}>I have saved it</a></p>
+    <div data-before-key>
+      <h1>Create your account</h1>
+      <p>One username and one passkey. No password, email address or phone number. Anything you have read in this browser comes with you.</p>
+      <NeedsScript>Creating an account uses a passkey, which needs JavaScript. Reading and choosing work without it.</NeedsScript>
+      <form data-auth="register">
+        <UsernameField label="Username" hint={`Public. ${USERNAME.min} to ${USERNAME.max} English letters and numbers. Your capitals are kept.`} />
+        <p class="availability" data-availability role="status"></p>
+        <Status />
+        <button class="button primary" disabled>Create account</button>
+        <p class="hint">Your device will ask to save a passkey with your fingerprint, face or screen lock. We never see those.</p>
+        <p class="hint">By joining you agree to the <a href="/charter">Charter</a> and <a href="/terms">Terms</a>.</p>
+      </form>
+      <p>Already have an account? <a href={`/sign-in?next=${encodeURIComponent(p.next)}`}>Sign in</a>.</p>
+    </div>
+    <RecoveryKeyPanel next={p.next} />
   </div>
 );
 
-export const RecoverView = (p: { error?: string; handle?: string }) => (
+export const RecoverView = () => (
   <div class="column narrow">
-    <h1>Use a recovery code</h1>
-    <p>Enter the code you were given when you joined. You will be signed out everywhere else and given a new one.</p>
-    <Problems errors={p.error ? [p.error] : []} />
-    <form method="post" action="/recover">
-      <Field label="Handle" name="handle" value={p.handle} autocomplete="username" required maxlength={24} />
-      <Field label="Recovery code" name="code" autocomplete="off" required maxlength={40} />
-      <Field label="New password" name="password" type="password" autocomplete="new-password" required minlength={10} maxlength={200} />
-      <button class="button primary">Set new password</button>
+    <div data-before-key>
+      <h1>Recover your account</h1>
+      <p>Lost all your passkeys? Enter your username and recovery key to set up a new one.</p>
+      <NeedsScript>Recovering an account creates a passkey, which needs JavaScript.</NeedsScript>
+      <form data-auth="recover">
+        <UsernameField label="Username" />
+        <Field label="Recovery key" name="recoveryKey" autocomplete="off" required maxlength={600} rows={2} verbatim hint="32 characters. Capitals, spaces and hyphens do not matter." />
+        <p class="availability" data-key-count role="status"></p>
+        <Status />
+        <button class="button primary" disabled>Check and create new passkey</button>
+      </form>
+      <p class="hint">This removes your old passkeys, signs you out everywhere else and gives you a new recovery key. Without a passkey or a recovery key, an account cannot be recovered.</p>
+      <p><a href="/sign-in">Back to sign in</a></p>
+    </div>
+    <RecoveryKeyPanel next="/library" />
+  </div>
+);
+
+/** Filled in by the script when a key has just been made. The key itself is never part of a page. */
+const RecoveryKeyPanel = (p: { next: string }) => (
+  <section data-key-panel data-next={p.next} hidden>
+    <h1 tabindex={-1}>Protect your account</h1>
+    <p>This is your recovery key. You will need it if you lose all your passkeys. Keep it somewhere safe and never share it. We cannot look it up for you.</p>
+    <p class="code recovery-key" data-key></p>
+    <p class="row">
+      <button type="button" class="button" data-key-copy>Copy</button>
+      <button type="button" class="button" data-key-save>Save as a file</button>
+      <button type="button" class="link" data-key-hide aria-pressed="false">Hide</button>
+    </p>
+    <p class="notice">Anyone with this key could take over your account. It works once, and will not be shown again after you continue.</p>
+    <form data-key-check autocomplete="off">
+      <h2>Quick check</h2>
+      <p>To confirm that you have saved it, type these two groups from your key.</p>
+      <div class="pair">
+        <Field label="Group" name="first" maxlength={4} autocomplete="off" required verbatim />
+        <Field label="Group" name="second" maxlength={4} autocomplete="off" required verbatim />
+      </div>
+      <label class="check"><input type="checkbox" name="saved" required /> I have saved my recovery key, and I understand that it cannot be recovered for me.</label>
+      <Status />
+      <p><button class="button primary" disabled>Continue</button></p>
     </form>
-  </div>
+  </section>
 );
 
-export const AccountView = (p: { user: User; provider: AuthProvider; error?: string; notice?: string; canClaim: boolean }) => {
-  const { user, provider } = p;
+const when = (at: number | null) => (at ? formatDate(at) : 'never');
+const country = (code: string) => new Intl.DisplayNames('en-GB', { type: 'region' }).of(code) ?? code;
+
+export const AccountView = (p: {
+  user: User;
+  passkeys: Passkey[];
+  recoveryKey: { issuedAt: number; confirmed: boolean } | null;
+  sessions: ActiveSession[];
+  sessionId: string;
+  error?: string;
+  notice?: string;
+  canClaim: boolean;
+}) => {
+  const { user } = p;
   return (
     <div class="column">
-      <h1>Your account</h1>
-      <p class="meta">Joined {formatDate(user.createdAt)}{user.role === 'admin' && <> · <a href="/moderation">Moderation desk</a></>}</p>
-      {p.notice && <Notice>{p.notice}</Notice>}
-      <Problems errors={p.error ? [p.error] : []} />
-      <section>
-        <h2>Profile</h2>
-        <form method="post" action="/account/profile">
-          <Field label="Handle" name="handle" value={user.handle} required maxlength={24} pattern={HANDLE} />
-          <Field label="Name to show" name="name" value={user.name} maxlength={60} />
-          <Field label="About you" name="bio" value={user.bio} rows={3} maxlength={300} hint="Optional. Shown beside your entries." />
-          <Field label="Email address" name="email" type="email" value={user.email ?? ''} maxlength={200} autocomplete="email" hint={<>Optional and never shown. Used only for the <a href="/library#digest">weekly digest</a>.</>} />
-          <button class="button primary">Save profile</button>
-        </form>
-      </section>
-      {provider.changePassword && (
+      <div data-before-key>
+        <h1>Your account</h1>
+        <p class="meta">Joined {formatDate(user.createdAt)}{user.role === 'admin' && <> · <a href="/moderation">Moderation desk</a></>}</p>
+        {p.notice && <Notice>{p.notice}</Notice>}
+        <Problems errors={p.error ? [p.error] : []} />
+        {!p.recoveryKey?.confirmed && (
+          <p class="notice">You have not confirmed that your recovery key is saved. If you do not have it, <a href="#recovery-key">create a new one</a>.</p>
+        )}
         <section>
-          <h2>Password</h2>
-          <form method="post" action="/account/password">
-            <Field label="Current password" name="current" type="password" autocomplete="current-password" required maxlength={200} />
-            <Field label="New password" name="next" type="password" autocomplete="new-password" required minlength={10} maxlength={200} />
-            <button class="button">Change password</button>
+          <h2>Profile</h2>
+          <form method="post" action="/account/profile">
+            <Field label="Name to show" name="name" value={user.name} maxlength={60} hint="A pen name is fine." />
+            <Field label="About you" name="bio" value={user.bio} rows={3} maxlength={300} hint="Optional. Shown beside your entries." />
+            <Field label="Email address" name="email" type="email" value={user.email ?? ''} maxlength={200} autocomplete="email" hint={<>Optional and never shown. Used only for the <a href="/library#digest">weekly digest</a>.</>} />
+            <button class="button primary">Save profile</button>
           </form>
         </section>
-      )}
-      <section>
-        <h2>Your data</h2>
-        <p>Everything you have written and everything we hold about you, in formats other software can read.</p>
-        <p class="row"><a class="button" href="/account/export.json" download>Export as JSON</a> <a class="button" href="/account/export.md" download>Export writing as Markdown</a></p>
-      </section>
-      <section>
-        <h2>Sessions</h2>
-        <div class="row">
-          <form method="post" action="/sign-out"><button class="button">Sign out</button></form>
-          <form method="post" action="/sign-out"><input type="hidden" name="everywhere" value="1" /><button class="link">Sign out everywhere</button></form>
-        </div>
-      </section>
-      {p.canClaim && (
         <section>
-          <h2>First administrator</h2>
-          <p>This site has no administrator yet. <a href="/account/admin">Enter the bootstrap token</a> to take the role.</p>
-        </section>
-      )}
-      <section class="manage">
-        <details>
-          <summary>Delete this account</summary>
-          <p>Your profile, reading history and choices go at once and cannot be brought back. Export first if you want a copy.</p>
-          <form method="post" action="/account/delete">
-            <fieldset class="field">
-              <legend>What should happen to your published writing?</legend>
-              <label class="check"><input type="radio" name="writing" value="delete" checked /> Delete it as well</label>
-              <label class="check"><input type="radio" name="writing" value="keep" /> Leave it up, credited to ‘A departed author’</label>
-            </fieldset>
-            {provider.confirm && <Field label="Your password, to confirm" name="password" type="password" autocomplete="current-password" required maxlength={200} />}
-            <button class="button danger">Delete my account</button>
+          <h2>Username</h2>
+          <NeedsScript>Changes to your username, passkeys and recovery key need JavaScript.</NeedsScript>
+          <form data-auth="rename" data-current={user.handle}>
+            <UsernameField label="Username" value={user.handle} hint="Links to your old profile address will stop working." />
+            <p class="availability" data-availability role="status"></p>
+            <Status />
+            <button class="button" disabled>Change username</button>
           </form>
-        </details>
-      </section>
+        </section>
+        <section>
+          <h2>Passkeys</h2>
+          <ul class="items">
+            {p.passkeys.map((k) => (
+              <li>
+                <div>
+                  <strong>{k.label}</strong>
+                  <p class="meta">{k.synced ? 'Synced passkey' : 'Kept on one device'} · added {when(k.createdAt)} · last used {when(k.lastUsedAt)}</p>
+                </div>
+                {p.passkeys.length > 1 && (
+                  <form data-auth="remove-passkey" data-id={k.id}>
+                    <button class="link" disabled aria-label={`Remove the passkey ${k.label}, added ${when(k.createdAt)}`}>Remove</button>
+                    <Status />
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          <form data-auth="add-passkey">
+            <Status />
+            <button class="button" disabled>Add a passkey</button>
+          </form>
+        </section>
+        <section id="recovery-key">
+          <h2>Recovery key</h2>
+          <p>
+            {p.recoveryKey ? `Your current key was made on ${formatDate(p.recoveryKey.issuedAt)}${p.recoveryKey.confirmed ? ' and you have confirmed that it is saved' : ''}. ` : 'You have no recovery key. '}
+            Making a new one stops the old one working.
+          </p>
+          <form data-auth="regenerate">
+            <Status />
+            <button class="button" disabled>Create a new recovery key</button>
+          </form>
+        </section>
+        <section>
+          <h2>Signed in on</h2>
+          <ul class="items">
+            {p.sessions.map((s) => (
+              <li>
+                <div>
+                  <strong>{s.device}</strong>
+                  <p class="meta">
+                    {s.id === p.sessionId ? 'This browser' : `Last used ${when(s.lastUsedAt)}`}{s.country && ` · ${country(s.country)}`} · since {when(s.createdAt)}
+                  </p>
+                </div>
+                {s.id === p.sessionId ? (
+                  <form method="post" action="/sign-out"><button class="link">Sign out</button></form>
+                ) : (
+                  <form method="post" action="/account/sessions/end">
+                    <input type="hidden" name="id" value={s.id} />
+                    <button class="link" aria-label={`Sign out ${s.device}, last used ${when(s.lastUsedAt)}`}>Sign out</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          {p.sessions.length > 1 && <form method="post" action="/account/sessions/end"><button class="button">Sign out everywhere else</button></form>}
+        </section>
+        <section>
+          <h2>Your data</h2>
+          <p>Everything you have written and everything we hold about you, in formats other software can read.</p>
+          <p class="row"><a class="button" href="/account/export.json" download>Export as JSON</a> <a class="button" href="/account/export.md" download>Export writing as Markdown</a></p>
+        </section>
+        {p.canClaim && (
+          <section>
+            <h2>First administrator</h2>
+            <p>This site has no administrator yet. <a href="/account/admin">Enter the bootstrap token</a> to take the role.</p>
+          </section>
+        )}
+        <section class="manage">
+          <details>
+            <summary>Delete this account</summary>
+            <p>Your profile, reading history and choices go at once and cannot be brought back. Export first if you want a copy.</p>
+            <form data-auth="delete">
+              <fieldset class="field">
+                <legend>What should happen to your published writing?</legend>
+                <label class="check"><input type="radio" name="writing" value="delete" checked /> Delete it as well</label>
+                <label class="check"><input type="radio" name="writing" value="keep" /> Leave it up, credited to ‘A departed author’</label>
+              </fieldset>
+              <Status />
+              <button class="button danger" disabled>Confirm with passkey and delete</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <RecoveryKeyPanel next="/account" />
     </div>
   );
 };

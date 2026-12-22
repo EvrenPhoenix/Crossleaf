@@ -35,15 +35,15 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 | --- | --- |
 | `src/config.ts` | Limits, rates and subjects. The name and address are the `APP_NAME` and `APP_BASE_URL` vars, read in `src/context.ts` |
 | `src/lib/` | Pure code shared by server and browser: state engine, validator, Markdown, schemas, exports |
-| `src/db/` | The only place with SQL |
+| `src/db/` | Database queries, apart from the sign-in ones kept in `src/auth/` |
 | `src/auth/`, `src/ai/` | Two swappable seams, described below |
 | `src/routes/`, `src/views/` | Pages and their markup |
-| `client/` | Reader script (about 5 kB), composer (about 39 kB, loaded only there), styles |
+| `client/` | Reader script (about 5 kB), composer (39 kB) and passkeys (16 kB), each loaded only where used, and styles |
 | `seed/content/` | Launch Passages and Forks as typed data |
 
 The decisions that shaped it:
 
-- **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer requires JavaScript.
+- **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
 - **A walk is a list of choices.** State is replayed from that list each time, so Rewind is just a shorter list. Effects and conditions are data picked from fixed operations; nothing an author writes is ever evaluated.
 - **A first pick is a database key.** `first_picks` is keyed on reader and Junction, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.
@@ -51,18 +51,27 @@ The decisions that shaped it:
 - **Edges are rows.** `LEADS_TO`, `FORKS_INTO`, `CONTRADICTS` and `REFERENCES` share one table indexed on both ends, which is what makes backlinks cheap.
 - **Reading sets no cookie.** One appears with the first committed choice. There is no analytics script. The moderation desk shows a week's totals of readers, walks and new accounts, counted from the database.
 
-### Sign-in, and Rank Zero
+### Sign-in
 
-The brief was to match the sign-in used by `rank-zero`. **That repository was not accessible while this was built, so nothing here is copied from it or assumes how it works.** Crossleaf has a self-contained provider instead: a handle, a password (PBKDF2-SHA-256, 100,000 rounds, the most Workers allows) and a one-time recovery code, so no email is needed. Session tokens are random, stored only as SHA-256 digests and sent in `HttpOnly; SameSite=Lax` cookies, with `Secure` and the `__Host-` prefix on HTTPS. Every request that changes something must come from the site's own origin.
+The flow is Rank Zero's, rebuilt for browsers. It needs no password, email address or third party.
 
-To swap in Rank Zero later:
+- **Username.** 3 to 20 English letters and digits, checked as you type. Capitals are kept, but `Ledger` and `LEDGER` are the same name. It is held only once the passkey exists.
+- **Passkeys.** Signing in asks for no username. The device must verify the person. Each challenge works once and lasts five minutes. An account can hold ten passkeys, and the last cannot be removed.
+- **Recovery key.** 32 characters, shown once, with a check that it was saved. Only a salted PBKDF2 verifier is stored. Using it replaces every passkey, ends every session and issues a new key. Five wrong keys lock recovery for 15 minutes.
+- **Fresh checks.** Changing the username, passkeys or recovery key, or deleting the account, needs the passkey again. Each check allows one action.
+- **Sessions.** 60 days from the last visit, listed with browser and country, and ended at once from the account page.
 
-1. Write an adapter for the `AuthProvider` interface in `src/auth/provider.ts`. It answers one question: which user is this?
-2. For a redirect-based sign-in, implement `begin` and `complete`. The routes `/auth/begin` and `/auth/callback` already call them. Verify `state` in `complete`.
-3. Map the outside identity to a row in `users`, adding a small migration for the external ID.
-4. Return the adapter from `getAuthProvider` in `src/auth/index.ts`.
+Where Crossleaf differs, and why:
 
-Sessions, CSRF checks and the merging of reading history stay as they are.
+| Rank Zero | Crossleaf |
+| --- | --- |
+| Access and refresh tokens, held by the app | One `HttpOnly; SameSite=Lax` cookie, which page scripts cannot read. Its token is still replaced every 15 minutes or so, and a used one coming back ends the session |
+| Deleted accounts are erased within 30 days | Erased at once, as the Privacy page promises |
+| Needs a signing secret | Needs none. `RECOVERY_PEPPER` is optional |
+| Recovery key can be saved as a QR code | Copy, or save as a text file |
+| Android origins and `assetlinks.json` | Not needed |
+
+`src/auth/provider.ts` is the seam: implement `AuthProvider` and return it from `src/auth/index.ts` to use something else. Cookies, CSRF checks and the merging of reading history stay as they are.
 
 ## Deploy to Cloudflare
 
@@ -104,10 +113,10 @@ npx wrangler secret put ADMIN_BOOTSTRAP_TOKEN   # paste it when asked
 and enter it at `/account/admin`. It works once, only while there is no administrator. Remove it with `npx wrangler secret delete ADMIN_BOOTSTRAP_TOKEN`. Or skip the secret:
 
 ```sh
-npx wrangler d1 execute DB --remote --command "UPDATE users SET role = 'admin' WHERE handle = 'your-handle'"
+npx wrangler d1 execute DB --remote --command "UPDATE users SET role = 'admin' WHERE handle = 'YourUsername'"
 ```
 
-**Plan.** A password hash took about 20 ms on the build machine, and the Workers Free plan allows 10 ms of CPU a request. Reading should fit; registering and signing in may not. Use Workers Paid for a public launch.
+**Plan.** Hashing a recovery key took about 20 ms on the build machine, and the Workers Free plan allows 10 ms of CPU a request. Reading and signing in should fit; registering and recovering may not. Use Workers Paid for a public launch.
 
 **Backups.** `wrangler d1 export` refuses databases with FTS5 tables, which this has. Use D1 Time Travel to restore, and the site's own JSON exports for portable copies.
 
@@ -139,6 +148,8 @@ Before switching it on:
 
 ## Adding a custom domain later
 
+**Do this before inviting people if you can.** A passkey works only at the hostname where it was made. After a move, each account has to go through 'Recover your account' with its recovery key, which makes a new passkey at the new address.
+
 1. Add the domain to your Cloudflare account, then add a route to `wrangler.jsonc`:
    ```jsonc
    "routes": [{ "pattern": "example.org", "custom_domain": true }]
@@ -146,7 +157,7 @@ Before switching it on:
 2. Set `"APP_BASE_URL": "https://example.org"` under `vars`, and `"workers_dev": false` if the old address should close.
 3. `npm run deploy`.
 
-Permalinks, canonical links, the sitemap, `robots.txt`, the feed, cookie flags and the permitted origin all follow `APP_BASE_URL`. While it is blank they follow the address of the request. People signed in at the old address will need to sign in again. `APP_NAME` renames the site.
+Permalinks, canonical links, the sitemap, `robots.txt`, the feed, cookie flags and the permitted origin all follow `APP_BASE_URL`. While it is blank they follow the address of the request. The sign-in pages redirect there too. `APP_NAME` renames the site.
 
 ## The seed
 
@@ -165,10 +176,11 @@ Five Passages of six Junctions each, and ten Forks, across *Unseen Jobs & Trades
 ## Security in a public repository
 
 - `.gitignore` covers `.dev.vars*`, `.env*`, `.wrangler/`, SQLite files and generated output. Only the blank `.dev.vars.example` is committed.
-- Everything named `AI_*` or `ADMIN_*` is a secret. Never add one to `vars`. There are no default passwords.
+- Everything named `AI_*`, `ADMIN_*` or `RECOVERY_*` is a secret. Never add one to `vars`. There are no default passwords.
 - Turn on GitHub secret scanning and push protection. If a secret is ever committed, rotate it; deleting the commit is not enough.
 - The content security policy allows no inline script or style and no third-party origin. Author text goes through a small Markdown renderer that escapes everything first.
-- Network addresses are used only for rate limits, and are stored as salted hashes.
+- Network addresses are used only for rate limits. Any that are stored are salted hashes, and the salt changes daily.
+- `RECOVERY_PEPPER` is optional: 32 or more random characters mixed into recovery key verifiers. If you want it, set it before launch. Changing or removing it stops every key issued while it was set.
 
 ## Before launch
 
