@@ -44,7 +44,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
     </section>
     <section>
       <h2>People</h2>
-      <form method="get" action="/moderation" class="row"><label>Find a handle <input name="q" value={p.q} maxlength={24} /></label><button class="button">Find</button></form>
+      <form method="get" action="/moderation" class="row"><label>Find a username <input name="q" value={p.q} maxlength={24} /></label><button class="button">Find</button></form>
       <ul class="plain">
         {p.users.map((u) => (
           <li>

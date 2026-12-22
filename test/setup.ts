@@ -11,7 +11,7 @@ beforeEach(async () => {
   await env.DB.batch(
     [
       'DELETE FROM users WHERE is_seed = 0', 'DELETE FROM first_picks', 'DELETE FROM runs', 'DELETE FROM visitors', 'DELETE FROM rate_limits',
-      'DELETE FROM reports', 'DELETE FROM moderation_log', 'DELETE FROM ai_cache', 'DELETE FROM ai_usage',
+      'DELETE FROM reports', 'DELETE FROM moderation_log', 'DELETE FROM ai_cache', 'DELETE FROM ai_usage', 'DELETE FROM auth_challenges',
     ].map((q) => env.DB.prepare(q)),
   );
 });

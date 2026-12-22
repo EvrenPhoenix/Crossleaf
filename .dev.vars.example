@@ -15,3 +15,8 @@ AI_DAILY_TOKEN_CAP=""
 # --- First administrator -----------------------------------------------------
 # A long random string. Enter it once at /account/admin while signed in, then delete it.
 ADMIN_BOOTSTRAP_TOKEN=""
+
+# --- Recovery keys -----------------------------------------------------------
+# Optional pepper of 32 or more random characters, mixed into recovery key verifiers. If you want it, set it before
+# launch. Changing or removing it later stops every recovery key issued while it was set.
+RECOVERY_PEPPER=""

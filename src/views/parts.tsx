@@ -223,6 +223,8 @@ export const Field = (p: {
   pattern?: string;
   count?: boolean;
   placeholder?: string;
+  /** For names and codes, which a phone should not correct or capitalise. */
+  verbatim?: boolean;
 }) => {
   const id = `f-${p.name}`;
   const shared = {
@@ -233,6 +235,7 @@ export const Field = (p: {
     minlength: p.minlength,
     placeholder: p.placeholder,
     'aria-describedby': p.hint ? `${id}-hint` : undefined,
+    ...(p.verbatim && { spellcheck: false, autocapitalize: 'none' as const, autocorrect: 'off' }),
   };
   return (
     <div class="field">

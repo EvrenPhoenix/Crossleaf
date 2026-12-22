@@ -1,11 +1,8 @@
-import { localProvider } from './local';
+import { passkeyProvider } from './passkeys';
 import type { AuthProvider } from './provider';
 
-/**
- * The single place that decides which provider is live. See 'Swapping the sign-in' in README.md for how a
- * Rank Zero adapter would slot in here.
- */
+/** The single place that decides which provider is live. */
 export function getAuthProvider(_env: Env): AuthProvider {
-  return localProvider;
+  return passkeyProvider;
 }
-export type { AuthProvider } from './provider';
+export { AuthError, type AuthContext, type AuthProvider } from './provider';

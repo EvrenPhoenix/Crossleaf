@@ -15,7 +15,7 @@ export interface PageOptions {
   /** Leaves the scroll position alone after an in-page transition. */
   keepScroll?: boolean;
   wide?: boolean;
-  script?: 'composer';
+  script?: 'auth' | 'composer';
   status?: 200 | 400 | 403 | 404 | 409 | 422 | 429 | 500;
 }
 
@@ -62,7 +62,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <link rel="preload" href={assets.serif} as="font" type="font/woff2" crossorigin="anonymous" />
         <link rel="stylesheet" href={assets.css} />
         <script type="module" src={assets.app}></script>
-        {o.script === 'composer' && <script type="module" src={assets.composer}></script>}
+        {o.script && <script type="module" src={assets[o.script]}></script>}
       </head>
       <body>
         <a class="skip" href="#main">Skip to the text</a>
