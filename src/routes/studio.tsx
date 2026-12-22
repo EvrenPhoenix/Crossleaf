@@ -1,0 +1,259 @@
+import { type Context, Hono } from 'hono';
+import { aiCapability } from '../ai/service';
+import { DAY, RATES } from '../config';
+import type { App, Ctx } from '../context';
+import { createFork, deleteFork, forkDoc, forks, junctionById, type JunctionRecord, saveFork, setForkStatus } from '../db/junctions';
+import { allow, refund } from '../db/limits';
+import { createPassage, deletePassage, type PassageRecord, passageById, passagesByAuthor, setPassageStatus } from '../db/passages';
+import type { User } from '../db/users';
+import { requireUser } from '../guards';
+import { randomId } from '../lib/crypto';
+import { envelope, forkToMarkdown, passageMeta, passageToMarkdown } from '../lib/export';
+import { DISCLOSURES, type ForkDoc, forkDocSchema, type PassageDoc } from '../lib/schema';
+import { hasErrors, type Issue, validateFork } from '../lib/validator';
+import { page } from '../views/layout';
+import { notFound } from '../views/pages';
+import { ComposerView, ForkForm, StudioView } from '../views/studio';
+
+export const studio = new Hono<App>();
+
+studio.get('/studio', async (c) => {
+  const user = c.get('user');
+  const [passages, mine] = await Promise.all([
+    user ? passagesByAuthor(c.env.DB, user.id) : [],
+    user ? forks(c.env.DB, { authorId: user.id }) : [],
+  ]);
+  return page(c, { title: 'Studio', section: 'studio', description: 'Write a Fork or a full Passage.' }, <StudioView user={user} passages={passages} forks={mine} />);
+});
+studio.use('/studio/*', requireUser);
+
+/** Takes one from the author's weekly allowance. Returns a message when there is none left. */
+export async function spendSubmission(db: D1Database, user: User, kind: 'fork' | 'passage'): Promise<string | null> {
+  if (user.role === 'admin') return null;
+  const limits = kind === 'fork' ? RATES.forksPerWeek : RATES.passagesPerWeek;
+  const limit = user.standing === 'trusted' ? limits.trusted : limits.new;
+  const key = `submit-${kind}:${user.id}`;
+  if (await allow(db, key, limit, 7 * DAY)) return null;
+  await refund(db, key);
+  return `You can submit ${limit} ${kind === 'fork' ? (limit === 1 ? 'Fork' : 'Forks') : limit === 1 ? 'Passage' : 'Passages'} a week for now. Your draft is saved, so you can send it when the week turns over.`;
+}
+
+// ---------------------------------------------------------------- Forks
+
+const blank = (): ForkDoc => ({
+  title: '', body: '', decision: '', outcome: '', domain: '', type: 'FORKS_INTO', stamp: 'LIVED REPORT', aiDisclosure: 'human-written', citations: [], choices: [], links: [],
+});
+
+function forkFromForm(body: Record<string, string>, floor: string | null): ForkDoc {
+  const s = (k: string) => (typeof body[k] === 'string' ? body[k] : '').trim();
+  const link = /\/j\/([a-z0-9_-]{1,64})/i.exec(s('link'))?.[1];
+  const wanted = DISCLOSURES.indexOf(s('disclosure') as (typeof DISCLOSURES)[number]);
+  const least = floor ? DISCLOSURES.indexOf(floor as (typeof DISCLOSURES)[number]) : 0;
+  const parsed = forkDocSchema.safeParse({
+    title: s('title'),
+    body: s('body'),
+    decision: s('decision'),
+    outcome: s('outcome'),
+    domain: s('domain'),
+    type: s('type'),
+    stamp: s('stamp'),
+    aiDisclosure: DISCLOSURES[Math.max(wanted, least, 0)],
+    citations: [0, 1, 2]
+      .map((i) => ({ title: s(`cite-title-${i}`), publisher: s(`cite-publisher-${i}`), url: s(`cite-url-${i}`), date: s(`cite-date-${i}`) }))
+      .filter((c) => c.title || c.url),
+    choices: [0, 1]
+      .map((i) => ({ id: s(`choice-id-${i}`) || `new-${randomId(6)}`, label: s(`choice-label-${i}`), outcome: s(`choice-outcome-${i}`) }))
+      .filter((c) => c.label || c.outcome),
+    links: link ? [{ to: link, type: 'REFERENCES' }] : [],
+  });
+  if (parsed.success) return parsed.data;
+  // Only reachable by bypassing the form's own limits; keep whatever text will fit.
+  return { ...blank(), title: s('title').slice(0, 120), body: s('body').slice(0, 2400), decision: s('decision').slice(0, 1200), outcome: s('outcome').slice(0, 1600) };
+}
+
+interface ForkPage {
+  record?: JunctionRecord;
+  parent: JunctionRecord | null;
+  choiceNumber: number | null;
+  doc: ForkDoc;
+  issues?: Issue[];
+  notice?: string;
+}
+const forkPage = (c: Ctx, p: ForkPage) =>
+  page(
+    c,
+    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Add a Fork', section: 'studio', noindex: true, status: p.issues && hasErrors(p.issues) ? 422 : 200 },
+    <ForkForm
+      parent={p.parent && { id: p.parent.card.id, title: p.parent.card.title, body: p.parent.card.body }}
+      choiceNumber={p.choiceNumber}
+      doc={p.doc}
+      id={p.record?.card.id ?? null}
+      status={p.record?.card.status ?? 'draft'}
+      reviewNote={p.record?.fork?.reviewNote ?? ''}
+      aiFloor={p.record?.fork?.aiFloor ?? null}
+      issues={p.issues ?? []}
+      notice={p.notice}
+      ai={aiCapability(c.env)}
+    />,
+  );
+
+async function openParent(c: Ctx, id: string | undefined): Promise<JunctionRecord | null> {
+  const parent = id ? await junctionById(c.env.DB, id) : null;
+  return parent?.card.status === 'published' ? parent : null;
+}
+const choiceNumber = (raw: string | undefined, parent: JunctionRecord | null) => {
+  const n = Number(raw);
+  return parent && Number.isInteger(n) && parent.choices[n - 1] ? n : null;
+};
+
+studio.get('/studio/fork', async (c) => {
+  const parent = await openParent(c, c.req.query('from'));
+  if (!parent) return c.redirect('/explore');
+  return forkPage(c, { parent, choiceNumber: choiceNumber(c.req.query('choice'), parent), doc: blank() });
+});
+
+const formBody = async (c: Context) => (await c.req.parseBody()) as Record<string, string>;
+
+studio.post('/studio/fork', async (c) => {
+  const body = await formBody(c);
+  const parent = await openParent(c, body.from);
+  if (!parent) return notFound(c);
+  const n = choiceNumber(body.choice, parent);
+  const doc = forkFromForm(body, null);
+  if (!doc.title && !doc.body) {
+    return forkPage(c, { parent, choiceNumber: n, doc, issues: [{ level: 'error', code: 'empty', message: 'Write at least a headline before saving.' }] });
+  }
+  const user = c.get('user')!;
+  if (!(await allow(c.env.DB, `save:${user.id}`, RATES.save.limit, RATES.save.window))) return c.text('Please slow down a little.', 429);
+  const id = await createFork(c.env.DB, user.id, parent.card.id, n ? parent.choices[n - 1]!.id : null, doc);
+  return afterSave(c, id, body.intent === 'submit');
+});
+
+async function ownFork(c: Ctx, id: string): Promise<JunctionRecord | null> {
+  const r = await junctionById(c.env.DB, id);
+  return r?.fork && r.card.author.id === c.get('user')!.id ? r : null;
+}
+const isEditable = (status: string) => status === 'draft' || status === 'returned';
+
+async function afterSave(c: Ctx, id: string, submit: boolean) {
+  if (!submit) return c.redirect(`/studio/fork/${id}?saved`, 303);
+  const record = (await ownFork(c, id))!;
+  const parent = await openParent(c, record.fork!.parent?.id);
+  const doc = forkDoc(record);
+  const again = (issues: Issue[]) => forkPage(c, { record, parent, choiceNumber: null, doc, issues, notice: 'Saved as a draft.' });
+  const issues = validateFork(doc);
+  if (!record.fork!.parent) issues.unshift({ level: 'error', code: 'parent', message: 'The Junction this branched from is no longer there.' });
+  if (hasErrors(issues)) return again(issues);
+  const refused = await spendSubmission(c.env.DB, c.get('user')!, 'fork');
+  if (refused) return again([{ level: 'error', code: 'rate', message: refused }]);
+  await setForkStatus(c.env.DB, id, 'pending');
+  return c.redirect(`/studio/fork/${id}?submitted`, 303);
+}
+
+studio.get('/studio/fork/:id', async (c) => {
+  const record = await ownFork(c, c.req.param('id'));
+  if (!record) return notFound(c);
+  const parent = record.fork!.parent ? await junctionById(c.env.DB, record.fork!.parent.id) : null;
+  const n = parent ? parent.choices.findIndex((x) => x.id === record.fork!.parent!.choiceId) + 1 || null : null;
+  const doc = forkDoc(record);
+  const saved = c.req.query('saved') !== undefined;
+  const notice = c.req.query('submitted') !== undefined ? 'Sent for review. A person will read it, and you will find the decision in your Library.' : saved ? 'Saved as a draft.' : undefined;
+  // Problems are shown as advice until the author actually tries to submit.
+  const issues = saved ? validateFork(doc).map((i) => ({ ...i, level: 'warning' as const })) : [];
+  return forkPage(c, { record, parent, choiceNumber: n, doc, notice, issues });
+});
+
+studio.post('/studio/fork/:id', async (c) => {
+  const record = await ownFork(c, c.req.param('id'));
+  if (!record) return notFound(c);
+  if (!isEditable(record.card.status)) return c.redirect(`/studio/fork/${record.card.id}`, 303);
+  const body = await formBody(c);
+  const user = c.get('user')!;
+  if (!(await allow(c.env.DB, `save:${user.id}`, RATES.save.limit, RATES.save.window))) return c.text('Please slow down a little.', 429);
+  const parent = record.fork!.parent;
+  await saveFork(c.env.DB, record.card.id, parent?.id ?? null, parent?.choiceId ?? null, forkFromForm(body, record.fork!.aiFloor));
+  return afterSave(c, record.card.id, body.intent === 'submit');
+});
+
+studio.post('/studio/fork/:id/withdraw', async (c) => {
+  const record = await ownFork(c, c.req.param('id'));
+  if (!record) return notFound(c);
+  if (['pending', 'published'].includes(record.card.status)) await setForkStatus(c.env.DB, record.card.id, 'draft');
+  return c.redirect(`/studio/fork/${record.card.id}`, 303);
+});
+studio.post('/studio/fork/:id/delete', async (c) => {
+  const record = await ownFork(c, c.req.param('id'));
+  if (!record) return notFound(c);
+  await deleteFork(c.env.DB, record.card.id);
+  return c.redirect('/studio', 303);
+});
+
+const download = (c: Ctx, body: string, type: string, filename: string) =>
+  c.body(body, 200, { 'content-type': `${type}; charset=utf-8`, 'content-disposition': `attachment; filename="${filename}"` });
+
+studio.get('/studio/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
+  const record = await ownFork(c, c.req.param('id'));
+  if (!record) return notFound(c);
+  const { card } = record;
+  const { origin } = c.get('site');
+  const doc = forkDoc(record);
+  if (c.req.param('file').endsWith('.json')) {
+    const content = { id: card.id, status: card.status, attachedTo: record.fork!.parent, document: doc };
+    return download(c, JSON.stringify(envelope('fork', origin, content), null, 2), 'application/json', `${card.id}.json`);
+  }
+  const meta = { author: `${card.author.name} (@${card.author.handle})`, status: card.status, publishedAt: card.publishedAt, url: `${origin}/j/${card.id}` };
+  return download(c, forkToMarkdown(doc, meta, record.fork!.parent?.title), 'text/markdown', `${card.id}.md`);
+});
+
+// ------------------------------------------------------------- Passages
+
+/** A new Passage opens with one Junction and two empty choices, so the outliner is never a blank page. */
+export function starterPassage(title: string): PassageDoc {
+  const start = `jn_${randomId()}`;
+  const choice = () => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [] });
+  return {
+    title, standfirst: '', pillar: 'trades', domain: '', setting: '', stamp: 'SCENARIO', aiDisclosure: 'human-written', state: [], start, citations: [],
+    junctions: [{ id: start, title: '', body: '', choices: [choice(), choice()], links: [] }],
+  };
+}
+
+export async function ownPassage(c: Ctx, id: string): Promise<PassageRecord | null> {
+  const p = await passageById(c.env.DB, id);
+  return p?.author.id === c.get('user')!.id ? p : null;
+}
+
+studio.post('/studio/passage', async (c) => {
+  const title = ((await formBody(c)).title ?? '').trim().slice(0, 120) || 'Untitled Passage';
+  const user = c.get('user')!;
+  if (!(await allow(c.env.DB, `create:${user.id}`, 20, DAY))) return c.text('That is a lot of new drafts for one day. Please finish one of those first.', 429);
+  return c.redirect(`/studio/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
+});
+
+studio.get('/studio/passage/:id', async (c) => {
+  const passage = await ownPassage(c, c.req.param('id'));
+  if (!passage) return notFound(c);
+  return page(c, { title: passage.doc.title, section: 'studio', noindex: true, wide: true, script: 'composer' }, <ComposerView passage={passage} ai={aiCapability(c.env)} />);
+});
+
+studio.post('/studio/passage/:id/withdraw', async (c) => {
+  const passage = await ownPassage(c, c.req.param('id'));
+  if (!passage) return notFound(c);
+  if (['pending', 'published'].includes(passage.status)) await setPassageStatus(c.env.DB, passage.id, 'draft');
+  return c.redirect(`/studio/passage/${passage.id}`, 303);
+});
+studio.post('/studio/passage/:id/delete', async (c) => {
+  const passage = await ownPassage(c, c.req.param('id'));
+  if (!passage) return notFound(c);
+  await deletePassage(c.env.DB, passage.id);
+  return c.redirect('/studio', 303);
+});
+studio.get('/studio/passage/:id/:file{export\\.(?:json|md)}', async (c) => {
+  const passage = await ownPassage(c, c.req.param('id'));
+  if (!passage) return notFound(c);
+  const { origin } = c.get('site');
+  if (c.req.param('file').endsWith('.json')) {
+    const content = { id: passage.id, status: passage.status, publishedAt: passage.publishedAt, document: passage.doc };
+    return download(c, JSON.stringify(envelope('passage', origin, content), null, 2), 'application/json', `${passage.slug}.json`);
+  }
+  return download(c, passageToMarkdown(passage.doc, passageMeta(passage, origin)), 'text/markdown', `${passage.slug}.md`);
+});

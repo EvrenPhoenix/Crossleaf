@@ -1,0 +1,41 @@
+{
+  "name": "crossleaf",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "hono": "^5.0.5",
+    "preact": "^11.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "node scripts/build.mjs",
+    "types": "wrangler types --strict-vars=false --env-file .dev.vars.example",
+    "typecheck": "npm run -s types && npm run -s build && tsc && tsc -p client",
+    "test": "npm run -s build && vitest run",
+    "smoke": "node scripts/smoke.ts",
+    "check": "npm run -s typecheck && npm test && wrangler deploy --dry-run --outdir dist/worker",
+    "seed:compile": "node scripts/seed.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:seed:local": "npm run -s seed:compile && wrangler d1 execute DB --local --yes --file seed/generated/seed.sql",
+    "db:seed:remote": "npm run -s seed:compile && wrangler d1 execute DB --remote --yes --file seed/generated/seed.sql",
+    "setup": "npm run -s db:migrate:local && npm run -s db:seed:local",
+    "deploy": "wrangler deploy"
+  }
+}

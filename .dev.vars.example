@@ -1,0 +1,17 @@
+# Copy to .dev.vars for local development. Every value is optional and blank by default.
+# In production set these with `npx wrangler secret put NAME`. Never commit real values.
+
+# --- AI desk (dormant until AI_API_KEY is set) -------------------------------
+AI_API_KEY=""
+# anthropic | openai | workers-ai | openai-compatible. Inferred from the key when blank.
+AI_PROVIDER=""
+# Required for openai-compatible and workers-ai; optional override elsewhere.
+AI_BASE_URL=""
+# Overrides the provider's default model.
+AI_MODEL=""
+# Site-wide daily ceiling on input + output tokens. Defaults to 500000 when blank.
+AI_DAILY_TOKEN_CAP=""
+
+# --- First administrator -----------------------------------------------------
+# A long random string. Enter it once at /account/admin while signed in, then delete it.
+ADMIN_BOOTSTRAP_TOKEN=""
