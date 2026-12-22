@@ -6,7 +6,7 @@ import type { Run, ShelfItem, Split } from '../db/runs';
 import { describeCondition, diffState, initialState, isOpen, type Replay, type State, type Step } from '../lib/engine';
 import { citationMarks } from '../lib/markdown';
 import type { Choice, JunctionDoc, Stamp, StateVar } from '../lib/schema';
-import { formatDate, formatDay, plural } from '../lib/text';
+import { formatDate, formatDay, plural, stampText } from '../lib/text';
 import { AiTool } from './ai';
 import { Byline, Connections, CopyText, PassageRow, placeOf, Prose, Provenance, shareOf, outOf, Sources, Splits, stampClass, StampMark, StateList } from './parts';
 
@@ -274,7 +274,7 @@ export const EndView = (p: {
             <h2>Detours along the way you came</h2>
             <ul class="plain">
               {p.links.map((l) => (
-                <li><a href={`/j/${l.card.id}`} data-drawer>{l.card.title}</a> <span class="meta">{l.card.stamp}, {placeOf(l.card)}</span></li>
+                <li><a href={`/j/${l.card.id}`} data-drawer>{l.card.title}</a> <span class="meta">{stampText(l.card)}, {placeOf(l.card)}</span></li>
               ))}
             </ul>
           </section>
@@ -329,7 +329,7 @@ export const JunctionPage = (p: {
         {card.status !== 'published' && <p class="notice">This entry is not public. Status: {card.status}.</p>}
         <h1 tabindex={-1} data-focus>{card.title}</h1>
         <p class="meta">
-          {fork ? <>Fork by <Byline author={card.author} />{card.domain && `, ${card.domain}`}</> : <>From <a href={`/p/${card.passage!.slug}`}>{card.passage!.title}</a>, by <Byline author={card.author} /></>} · <StampMark stamp={card.stamp} />
+          {fork ? <>Fork by <Byline author={card.author} />{card.domain && `, ${card.domain}`}</> : <>From <a href={`/p/${card.passage!.slug}`}>{card.passage!.title}</a>, by <Byline author={card.author} /></>} · <StampMark stamp={card.stamp} isSeed={card.isSeed} />
         </p>
         {fork?.parent && (
           <p class="lineage">
@@ -430,7 +430,7 @@ export const HomeView = (p: {
           </article>
           <aside>
             <StateList vars={today.doc.state} state={walk.state} />
-            <StampMark stamp={today.doc.stamp} />
+            <StampMark stamp={today.doc.stamp} isSeed={today.isSeed} />
           </aside>
         </div>
       ) : (
@@ -455,7 +455,7 @@ export const HomeView = (p: {
           <section>
             <h2>New Forks</h2>
             <ul class="plain">
-              {p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{f.stamp}, {f.domain}</span></li>)}
+              {p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {f.domain}</span></li>)}
             </ul>
           </section>
         )}

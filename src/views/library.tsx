@@ -3,7 +3,7 @@ import type { PassageSummary } from '../db/passages';
 import type { HistoryEntry, PastPick } from '../db/runs';
 import type { Notice as NoticeRow } from '../db/social';
 import type { User } from '../db/users';
-import { formatDate, plural } from '../lib/text';
+import { formatDate, plural, stampText } from '../lib/text';
 import { PassageRow, placeOf } from './parts';
 
 export const LibraryView = (p: {
@@ -73,7 +73,7 @@ export const LibraryView = (p: {
             {p.saved.passages.length + p.saved.cards.length ? (
               <>
                 <ul class="entries">{p.saved.passages.map((s) => <PassageRow p={s} />)}</ul>
-                <ul class="plain">{p.saved.cards.map((s) => <li><a href={`/j/${s.id}`}>{s.title}</a><span class="meta">{s.stamp}, {placeOf(s)}</span></li>)}</ul>
+                <ul class="plain">{p.saved.cards.map((s) => <li><a href={`/j/${s.id}`}>{s.title}</a><span class="meta">{stampText(s)}, {placeOf(s)}</span></li>)}</ul>
               </>
             ) : (
               <p>Nothing saved. Look for ‘Save to your Library’ on any entry.</p>

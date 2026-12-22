@@ -1,7 +1,7 @@
 import type { HistoryEntry } from '../db/runs';
 import type { PassageSummary } from '../db/passages';
 import type { Card } from '../db/junctions';
-import { formatDate } from './text';
+import { formatDate, stampText } from './text';
 
 /**
  * Email is optional and not wired to a provider yet. `renderDigest` produces the finished plain-text message;
@@ -19,8 +19,8 @@ export function renderDigest(d: { site: { name: string; origin: string }; name: 
     '',
     `Here is the week at ${name}, from ${formatDate(d.since)}.`,
     '',
-    ...section('NEW PASSAGES', d.passages.flatMap((p) => [`${p.title} (${p.stamp})`, p.standfirst, `${origin}/p/${p.slug}`, ''])),
-    ...section('NEW FORKS', d.forks.flatMap((f) => [`${f.title} (${f.stamp})`, `${origin}/j/${f.id}`, ''])),
+    ...section('NEW PASSAGES', d.passages.flatMap((p) => [`${p.title} (${stampText(p)})`, p.standfirst, `${origin}/p/${p.slug}`, ''])),
+    ...section('NEW FORKS', d.forks.flatMap((f) => [`${f.title} (${stampText(f)})`, `${origin}/j/${f.id}`, ''])),
     ...section('WHERE YOU LEFT OFF', d.unfinished.map((u) => `${u.title}: ${origin}/p/${u.slug}`)),
     ...(d.passages.length || d.forks.length ? [] : ['Nothing new was published this week.', '']),
     `You asked for this digest. To stop it, visit ${origin}/library#digest.`,

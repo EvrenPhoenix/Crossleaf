@@ -6,7 +6,7 @@ import { minutes, type PassageSummary } from '../db/passages';
 import { type Change, formatValue, type State } from '../lib/engine';
 import { renderMarkdown } from '../lib/markdown';
 import type { Choice, Citation, Disclosure, EdgeType, Stamp, StateVar } from '../lib/schema';
-import { excerpt, percentages } from '../lib/text';
+import { excerpt, percentages, stampText } from '../lib/text';
 
 export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
   DOCUMENTED: { slug: 'documented', meaning: 'Rests on public records, archives or reporting, with sources cited.' },
@@ -16,8 +16,8 @@ export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
 export const stampClass = (s: Stamp) => `line-${STAMP_INFO[s].slug}`;
 
 /** The three stamps differ by line as well as by word: solid, dashed or dotted, here and wherever an entry is drawn. */
-export const StampMark = ({ stamp }: { stamp: Stamp }) => (
-  <span class={`stamp ${stampClass(stamp)}`} title={STAMP_INFO[stamp].meaning}>{stamp}</span>
+export const StampMark = ({ stamp, isSeed = false }: { stamp: Stamp; isSeed?: boolean }) => (
+  <span class={`stamp ${stampClass(stamp)}`} title={STAMP_INFO[stamp].meaning}>{stampText({ stamp, isSeed })}</span>
 );
 
 export const Byline = ({ author }: { author: Author }) => <a href={`/u/${author.handle}`}>{author.name}</a>;
@@ -29,7 +29,7 @@ export const Prose = ({ md, citations = 0, prefix = '', class: cls = 'prose' }: 
 /** Seed entries say plainly what they are; everything else carries its author's own disclosure. */
 export const Provenance = (p: { stamp: Stamp; disclosure: Disclosure; isSeed: boolean }) => (
   <p class="provenance">
-    <StampMark stamp={p.stamp} /> <span>{STAMP_INFO[p.stamp].meaning}</span>{' '}
+    <StampMark stamp={p.stamp} isSeed={p.isSeed} /> <span>{STAMP_INFO[p.stamp].meaning}</span>{' '}
     {p.isSeed ? (
       <span>
         <strong>Launch seed.</strong> Drafted with AI to show the form
@@ -149,7 +149,7 @@ const LinkCard = ({ link, drawer }: { link: Backlink; drawer?: boolean }) => (
     <h3><a href={`/j/${link.card.id}`} data-drawer={drawer}>{link.card.title}</a></h3>
     <p>{excerpt(link.card.body, 130)}</p>
     <p class="meta">
-      {link.card.stamp} · {link.card.kind === 'fork' ? <Byline author={link.card.author} /> : placeOf(link.card)}
+      {stampText(link.card)} · {link.card.kind === 'fork' ? <Byline author={link.card.author} /> : placeOf(link.card)}
       {link.card.kind === 'fork' && link.card.domain ? `, ${link.card.domain}` : ''}
     </p>
   </li>
@@ -187,7 +187,7 @@ export const PassageRow = ({ p, note }: { p: PassageSummary; note?: Child }) => 
     <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
     <p>{p.standfirst}</p>
     <p class="meta">
-      <StampMark stamp={p.stamp} /> {p.domain} · {p.junctions} Junctions · {minutes(p)} minutes{note && <> · {note}</>}
+      <StampMark {...p} /> {p.domain} · {p.junctions} Junctions · {minutes(p)} minutes{note && <> · {note}</>}
     </p>
   </li>
 );
