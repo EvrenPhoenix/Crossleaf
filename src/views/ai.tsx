@@ -25,7 +25,7 @@ export const AiTool = (p: {
   const f = featureById(p.feature)!;
   const live = p.ai.enabled && p.signedIn;
   return (
-    <Panel title={f.name} note={p.ai.enabled ? 'AI' : 'AI, inactive'} open={p.open}>
+    <Panel title={f.name} note={p.ai.enabled ? 'AI' : 'Inactive'} open={p.open}>
       <div data-ai-state={p.ai.enabled ? 'active' : 'dormant'}>
         {p.cached ? (
           <AiResult feature={p.feature} answer={p.cached} />

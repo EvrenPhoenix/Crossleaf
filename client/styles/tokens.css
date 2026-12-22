@@ -17,7 +17,10 @@
     --on-accent: #ffffff;
     --wash: #e9edf4;
     --alert: #8c2f25;
-    /* The six flat colours of the pixel prints: two shared ends and two middles for each plate. */
+    /* The dots beside each step while writing: finished, and still to do. */
+    --good: #3f7a55;
+    --wait: #b3741a;
+    /* The six flat colours of the front page illustration, and used by nothing else. */
     --print-dark: #181715;
     --print-grey-1: #5b564e;
     --print-grey-2: #b9b2a4;
@@ -26,16 +29,17 @@
     --print-light: #fbfaf6;
     --night: 0;
 
-    --display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+    /* One serif with an optical size axis: drawn finely for headings and sturdily for reading, so both stay sharp. */
     --serif: 'Source Serif', 'Iowan Old Style', Georgia, serif;
     --sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
     --mono: 'Plex Mono', ui-monospace, Menlo, monospace;
+    --figures: 'Figures', var(--sans);
     --reading: var(--serif);
 
-    --t-hero: clamp(2.875rem, 1.65rem + 4.4vw, 4.75rem);
-    --t-1: clamp(2.25rem, 1.75rem + 2vw, 3.25rem);
-    --t-2: clamp(1.625rem, 1.45rem + 0.7vw, 2rem);
-    --t-3: 1.375rem;
+    --t-hero: clamp(2.625rem, 1.7rem + 3.7vw, 4.25rem);
+    --t-1: clamp(1.875rem, 1.55rem + 1.4vw, 2.625rem);
+    --t-2: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
+    --t-3: 1.25rem;
     --t-prose: 1.1875rem;
     --t-ui: 0.9375rem;
     --t-small: 0.8125rem;
@@ -68,6 +72,8 @@
     --on-accent: #111110;
     --wash: #1f2530;
     --alert: #e79a8c;
+    --good: #7fbf97;
+    --wait: #dba654;
     --print-dark: #0c0c0b;
     --print-grey-1: #38352f;
     --print-grey-2: #8d877c;
@@ -90,6 +96,8 @@
       --on-accent: #111110;
       --wash: #1f2530;
       --alert: #e79a8c;
+      --good: #7fbf97;
+      --wait: #dba654;
       --print-dark: #0c0c0b;
       --print-grey-1: #38352f;
       --print-grey-2: #8d877c;

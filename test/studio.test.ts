@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { broadStreet } from '../seed/content/broad-street';
 import { createFork } from '../src/db/junctions';
+import { passageById } from '../src/db/passages';
 import { passageToMarkdown } from '../src/lib/export';
 import { renderMarkdown } from '../src/lib/markdown';
 import { forkDocSchema, passageDocSchema } from '../src/lib/schema';
@@ -40,9 +41,9 @@ describe('Quick Fork', () => {
     expect(await count('SELECT COUNT(*) AS n FROM moderation_log')).toBe(1);
   });
   it('keeps a draft and says what is missing', async () => {
-    const res = await author.post('/studio/fork', { ...FORK, body: 'Too short.', decision: '', intent: 'submit' });
+    const res = await author.post('/studio/fork', { ...FORK, body: 'Too short.', decision: '', outcome: '', intent: 'submit' });
     expect(res.status).toBe(422);
-    expect(await res.text()).toContain('Say what was decided.');
+    expect(await res.text()).toContain('words long');
     expect(await count(`SELECT COUNT(*) AS n FROM junctions WHERE kind = 'fork' AND status = 'draft'`)).toBe(1);
   });
   it('gives a reason when returned, and refuses to return without one', async () => {
@@ -60,7 +61,7 @@ describe('Quick Fork', () => {
     await env.DB.prepare(`UPDATE users SET standing = 'trusted' WHERE handle = 'author'`).run();
     expect((await author.post('/studio/fork', { ...FORK, title: 'Now trusted', intent: 'submit' })).status).toBe(303);
   });
-  it('tells the author of the Junction that was forked', async () => {
+  it('tells the author of the step that was forked', async () => {
     const parent = last(await author.post('/studio/fork', { ...FORK, intent: 'submit' }));
     await admin.post(`/moderation/junction/${parent}`, { decision: 'publish' });
     const other = new Browser();
@@ -88,6 +89,27 @@ describe('Passage composer', () => {
     expect(await new Browser().text('/explore')).toContain('The Kettle by the Window');
     expect(await count(`SELECT COUNT(*) AS n FROM junction_edges WHERE type = 'LEADS_TO' AND from_id LIKE 'jn_one_%'`)).toBe(6);
   });
+  it('creates a draft on its first save, and names the steps left without a name', async () => {
+    const doc = samplePassage('new');
+    doc.junctions[1]!.title = '';
+    const { status, body } = await author.json<{ id: string; slug: string }>('/api/passages', doc);
+    expect(status).toBe(201);
+    const { id, slug } = body;
+    const saved = (await passageById(env.DB, id))!;
+    expect(saved.slug).toBe(slug);
+    expect(saved.doc.junctions[1]!.title).not.toBe('');
+    // Nobody else can save over it, and its steps cannot be claimed by another draft.
+    expect((await admin.put(`/api/passages/${id}`, doc)).status).toBe(404);
+    expect((await admin.post('/api/passages')).status).toBe(422);
+    expect((await new Browser().post('/api/passages')).status).toBe(401);
+  });
+  it('lets an author play a draft, with a way back to writing', async () => {
+    const id = await start();
+    await author.put(`/api/passages/${id}`, samplePassage('play'));
+    const { slug } = (await passageById(env.DB, id))!;
+    expect(await author.text(`/p/${slug}`)).toContain('Back to writing');
+    expect((await new Browser().get(`/p/${slug}`)).status).toBe(404);
+  });
   it('does not count walks through an unpublished draft', async () => {
     const id = await start();
     await author.put(`/api/passages/${id}`, samplePassage('two'));
@@ -96,7 +118,7 @@ describe('Passage composer', () => {
     expect(await author.text(`/p/${slug}/1`)).toContain('The cup is poured');
     expect(await count('SELECT COUNT(*) AS n FROM first_picks')).toBe(0);
   });
-  it('keeps Forks and splits attached when a Junction is edited, and drops what was removed', async () => {
+  it('keeps Forks and splits attached when a step is edited, and drops what was removed', async () => {
     const id = await start();
     const doc = samplePassage('three');
     await author.put(`/api/passages/${id}`, doc);
@@ -158,7 +180,7 @@ describe('exports', () => {
   it('writes Markdown with constraints, choices, routes, dates and sources', () => {
     const md = passageToMarkdown(broadStreet.doc, { author: 'Record Office', status: 'published', publishedAt: Date.UTC(2026, 11, 11), url: 'https://atlas.test/p/x' });
     expect(md).toMatch(/^# Broad Street, September 1854\n/);
-    for (const part of ['- Stamp: DOCUMENTED', 'published, 11 December 2026', '- The pump: In use', '### Choice 2: Set the water aside', 'Leads to ‘Eighty-three doors’', 'On record', '[^1]: On the Mode of Communication of Cholera']) {
+    for (const part of ['- Type of story: Documented', 'published, 11 December 2026', '- The pump: In use', '### Choice 2: Set the water aside', 'Leads to ‘Eighty-three doors’', 'On record', '[^1]: On the Mode of Communication of Cholera']) {
       expect(md).toContain(part);
     }
     expect(md).not.toMatch(/undefined|\[object|NaN/);

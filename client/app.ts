@@ -100,7 +100,10 @@ document.addEventListener('click', (e) => {
   // A citation points into a panel that may be closed.
   if (el instanceof HTMLAnchorElement && el.hash && el.pathname === location.pathname) reveal(el.hash);
   if (el instanceof HTMLAnchorElement && plain(e)) {
-    if ('swap' in el.dataset || (el.closest('#drawer') && el.pathname.startsWith('/j/') && el.origin === location.origin)) {
+    if ('to' in el.dataset) {
+      e.preventDefault();
+      void pick(el.href, false);
+    } else if ('swap' in el.dataset || (el.closest('#drawer') && el.pathname.startsWith('/j/') && el.origin === location.origin)) {
       e.preventDefault();
       void go(el.href, undefined, el, () => location.assign(el.href));
     } else if ('drawer' in el.dataset) {
@@ -139,7 +142,11 @@ document.addEventListener('submit', (e) => {
   const form = e.target as HTMLFormElement;
   const data = new FormData(form, (e as SubmitEvent).submitter);
   const body = new URLSearchParams([...data].map(([k, v]) => [k, String(v)] as [string, string]));
-  if ('swap' in form.dataset) {
+  if (form.closest('[data-pick]')) {
+    e.preventDefault();
+    clearTimeout(typing);
+    void pick(`/studio/fork?${body}`, true);
+  } else if ('swap' in form.dataset) {
     e.preventDefault();
     const name = (e as SubmitEvent).submitter as HTMLButtonElement | null;
     void go(form.action, { method: 'POST', body }, form, () => {
@@ -149,11 +156,11 @@ document.addEventListener('submit', (e) => {
     }, name);
   } else if ('ai' in form.dataset) {
     e.preventDefault();
-    void askAi(form, body);
+    void askAi(form);
   }
 });
 
-async function askAi(form: HTMLFormElement, body: URLSearchParams) {
+async function askAi(form: HTMLFormElement) {
   const button = $<HTMLButtonElement>('button', form)!;
   const out = $<HTMLElement>('[data-ai-output]', form)!;
   const label = button.textContent;
@@ -166,6 +173,8 @@ async function askAi(form: HTMLFormElement, body: URLSearchParams) {
   document.dispatchEvent(new CustomEvent('cl:before-ai', { detail: waits }));
   try {
     await Promise.all(waits);
+    // Read only now, because saving a new Passage is what gives it an ID.
+    const body = new URLSearchParams([...new FormData(form)].map(([k, v]) => [k, String(v)] as [string, string]));
     const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json', ...tokenHeader() } });
     const reply = (await res.json()) as { ok: boolean; html?: string; message?: string; aiDisclosure?: string };
     if (reply.ok && reply.html) {
@@ -235,6 +244,39 @@ document.addEventListener('focusin', (e) => {
   }
 });
 
+/**
+ * Choosing what a Fork branches from, without leaving the page or losing what is already written. The server draws
+ * the same section either way, so this only fetches it and puts it in place.
+ */
+let picking = 0;
+async function pick(url: string, keepBox: boolean) {
+  const turn = ++picking;
+  const now = $<HTMLElement>('[data-pick]')!;
+  try {
+    const next = (await load(url)).doc.querySelector<HTMLElement>('[data-pick]')!;
+    if (turn !== picking) return;
+    if (keepBox) {
+      const [from, to] = [now.querySelector('.targets, form + .hint')!, next.querySelector('.targets, form + .hint')!];
+      from.replaceWith(document.adoptNode(to));
+      announce(`${$('[data-pick]')!.querySelectorAll('.targets li').length} found`);
+    } else {
+      now.replaceWith(document.adoptNode(next));
+      history.replaceState(null, '', url);
+      ($<HTMLElement>('input[type=search]', next) ?? next).focus({ preventScroll: true });
+      announce($('.picked strong', next)?.textContent ?? 'Choose a story');
+    }
+  } catch {
+    if (!keepBox) location.assign(url);
+  }
+}
+let typing = 0;
+document.addEventListener('input', (e) => {
+  const box = e.target as HTMLInputElement;
+  if (!box.matches('[data-pick] input[type=search]')) return;
+  clearTimeout(typing);
+  typing = window.setTimeout(() => void pick(`/studio/fork?q=${encodeURIComponent(box.value.trim())}`, true), 250);
+});
+
 /** Things that need setting up each time new HTML arrives. */
 function prepare(root: ParentNode) {
   hangArt(root);
@@ -245,7 +287,7 @@ function prepare(root: ParentNode) {
     if (!total) return;
     const n = counted.reduce((sum, t) => sum + words(t.value), 0);
     const { min, max } = total.dataset;
-    total.textContent = n ? `${n} words so far. Aim for ${min} to ${max} across the three boxes.` : `Aim for ${min} to ${max} words across the three boxes.`;
+    total.textContent = n ? `${n} ${n === 1 ? 'word' : 'words'}${n > Number(max) ? `. Around ${max} is plenty.` : n < Number(min) ? '' : '. That is a good length.'}` : '';
   };
   for (const t of counted) t.addEventListener('input', recount);
   recount();

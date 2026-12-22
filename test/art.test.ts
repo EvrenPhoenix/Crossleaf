@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { develop, Field, type Plates } from '../client/art/field';
 import { HERO, paintHero, stirHero } from '../client/art/hero';
-import { SMALL, VIGNETTES } from '../client/art/vignettes';
-import { emblemPath } from '../src/lib/emblem';
-import { sceneOf } from '../src/views/parts';
 import { Browser } from './helpers';
 
 const plates: Plates = {
@@ -15,33 +12,23 @@ const printed = (f: Field) => {
   develop(f, plates, out);
   return out;
 };
-const small = (name: string, night: boolean) => {
-  const f = new Field(SMALL.w, SMALL.h);
-  VIGNETTES[name]!(f, night);
-  return printed(f);
-};
 
-describe('pixel prints', () => {
-  it('uses only the six colours it is given, opaque throughout', () => {
-    for (const name of Object.keys(VIGNETTES)) {
-      for (const night of [false, true]) {
-        const px = small(name, night);
-        const colours = new Set<number>();
-        for (let i = 0; i < px.length; i += 4) {
-          colours.add(px[i]!);
-          expect(px[i + 3]).toBe(255);
-        }
-        expect(colours.size, name).toBeGreaterThan(3);
-        expect(Math.max(...colours), name).toBeLessThanOrEqual(6);
+describe('the front page illustration', () => {
+  const drawn = (night: boolean) => {
+    const f = new Field(HERO.w, HERO.h);
+    paintHero(f, night);
+    return printed(f);
+  };
+  it('uses only the six colours it is given, and is another print of the same scene in Ink', () => {
+    for (const night of [false, true]) {
+      const px = drawn(night);
+      for (let i = 0; i < px.length; i += 4) {
+        expect(px[i]).toBeLessThanOrEqual(6);
+        expect(px[i + 3]).toBe(255);
       }
+      expect(drawn(night)).toEqual(px);
     }
-  });
-
-  it('draws the same scene every time, and a different one for Ink', () => {
-    for (const name of Object.keys(VIGNETTES)) {
-      expect(small(name, false)).toEqual(small(name, false));
-      expect(small(name, false)).not.toEqual(small(name, true));
-    }
+    expect(drawn(false)).not.toEqual(drawn(true));
   });
 
   it('moves a little in the front page scene and never touches the original', () => {
@@ -61,24 +48,19 @@ describe('pixel prints', () => {
     expect(changed / (HERO.w * HERO.h)).toBeLessThan(0.05);
     expect(printed(still)).toEqual(before);
   });
-
-  it('has a scene for every entry and a mark in two inks', () => {
-    for (const slug of ['the-listening-stick', 'broad-street-september-1854', 'the-last-sailing', 'words-in-the-room', 'the-sixty-day-clock', 'anything-else']) {
-      expect(VIGNETTES).toHaveProperty(sceneOf(slug));
-    }
-    for (const mark of ['a', '#'] as const) expect(emblemPath(mark)).toMatch(/^(M\d+ \d+h\d+v1h-\d+z)+$/);
-  });
 });
 
-describe('the new interface', () => {
-  it('never offers more than one primary button, and draws only scenes that exist', async () => {
+describe('every page', () => {
+  it('never offers more than one primary button, and keeps pixel artwork to the front page', async () => {
     const b = new Browser();
     for (const path of ['/', '/explore', '/explore?q=zzzz', '/p/the-listening-stick', '/p/the-listening-stick/1', '/j/fk_seed_metre', '/library', '/studio', '/sign-in', '/register', '/recover', '/charter', '/nowhere']) {
       // The recovery key step takes the place of the form before it, and is hidden until then.
       const html = (await b.text(path)).replace(/<section data-key-panel[\s\S]*?<\/section>/, '');
       expect((html.match(/class="btn primary"/g) ?? []).length, path).toBeLessThanOrEqual(1);
-      for (const [, scene] of html.matchAll(/data-art="([^"]+)"/g)) if (scene !== 'hero') expect(VIGNETTES, path).toHaveProperty(scene!);
-      expect(html, path).not.toContain('<img');
+      expect((html.match(/<canvas/g) ?? []).length, path).toBe(path === '/' ? 1 : 0);
+      expect(html, path).not.toMatch(/<img|crispEdges|pixelated/);
+      // Words from inside the machinery have no place on a page.
+      expect(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' '), path).not.toMatch(/\bJunctions?\b|\bLIVED REPORT\b|\bDOCUMENTED\b|\bSCENARIO\b|\bstandfirst\b/);
     }
   });
 
@@ -88,12 +70,16 @@ describe('the new interface', () => {
     for (const hook of ['data-site', 'data-key-panel', 'data-key-save', 'data-key-check', 'data-availability', 'data-before-key', 'id="live"', 'id="drawer"', 'data-drawer-body', 'data-prefs', 'data-menu']) expect(html, hook).toContain(hook);
   });
 
-  it('opens on the hero and lets anyone start today’s reading', async () => {
+  it('lets a visitor decide something real from the front page, without signing in', async () => {
     const b = new Browser();
     const html = await b.text('/');
-    for (const text of ['Start exploring', 'Today’s Crossroads', 'data-art="hero"']) expect(html).toContain(text);
-    const start = html.match(/href="(\/p\/[a-z0-9-]+\/1)">Start reading/)?.[1];
-    expect(start).toBeDefined();
-    expect(await b.text(start!)).toContain('data-key="1"');
+    for (const text of ['Start reading', 'Today’s Crossroads', 'data-art="hero"']) expect(html).toContain(text);
+    const [, action] = html.match(/action="(\/p\/[a-z0-9-]+\/choose)"/)!;
+    const [, choice] = html.match(/name="choice" value="([^"]+)"/)!;
+    const res = await b.post(action!, { step: '1', choice: choice! });
+    expect(res.status).toBe(303);
+    expect(await b.text(res.headers.get('location')!)).toContain('Your choice');
+    // Coming back finds the place again.
+    expect(await b.text('/')).toContain('Carry on reading');
   });
 });

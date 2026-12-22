@@ -3,14 +3,14 @@ import { defineFeature, HOUSE, webRefs } from '../feature';
 
 /** Tools that sit beside the author. They ask questions and point things out; none rewrites the text. */
 
-const where = z.string().describe('The Junction title or field this concerns');
+const where = z.string().describe('The step title or field this concerns');
 
 export const editor = defineFeature({
   id: 'editor',
   version: 1,
-  name: 'Editor & Stress-Tester',
+  name: 'Ask an editor',
   blurb: 'Reads your draft as a sceptical editor would: lopsided choices, missing trade-offs, pacing and length. It asks questions and leaves your wording alone.',
-  action: 'Stress-test this draft',
+  action: 'Ask about this draft',
   audience: 'author',
   maxTokens: 6000,
   effort: 'medium',
@@ -27,10 +27,10 @@ export const editor = defineFeature({
         question: z.string().describe('A question that helps the author fix it in their own words'),
       }),
     ),
-    strongest: z.string().describe('The title of the Junction that works best, and why in a few words'),
+    strongest: z.string().describe('The title of the step that works best, and why in a few words'),
   }),
   system: `${HOUSE}
-Your task: stress-test a draft before publication. For each Junction ask whether a sensible person could defend every option before knowing the outcome.
+Your task: stress-test a draft before publication. For each step ask whether a sensible person could defend every option before knowing the outcome.
 Flag choices whose wording gives the answer away, costs that are never mentioned, outcomes that moralise, and passages that drag.
 Give at most eight notes, most important first. Do not rewrite sentences.`,
 });
@@ -38,8 +38,8 @@ Give at most eight notes, most important first. Do not rewrite sentences.`,
 export const consistency = defineFeature({
   id: 'consistency',
   version: 2,
-  name: 'Logic & Consistency Reviewer',
-  blurb: 'The validator already proves there are no dead ends. This reads for sense: constraints that contradict the prose, consequences that do not follow, people who know things too early.',
+  name: 'Look for contradictions',
+  blurb: '‘Check draft’ already finds missing links. This reads for sense: constraints that contradict the prose, consequences that do not follow, people who know things too early.',
   action: 'Check the logic',
   audience: 'author',
   maxTokens: 6000,
@@ -48,7 +48,7 @@ export const consistency = defineFeature({
   cacheDays: 30,
   floor: 'human-edited with AI assistance',
   schema: z.object({
-    timeline: z.array(z.string()).describe('Working, done first: for each Junction, one line on when it happens, who knows what, and any object or fact that has changed since the last'),
+    timeline: z.array(z.string()).describe('Working, done first: for each step, one line on when it happens, who knows what, and any object or fact that has changed since the last'),
     summary: z.string(),
     findings: z.array(
       z.object({
@@ -62,16 +62,16 @@ export const consistency = defineFeature({
   system: `${HOUSE}
 Your task: follow every path through the draft and find places where the story contradicts itself.
 Fill in the timeline first, then compare its lines with one another: a person cannot use what they have not yet learned, and a thing that has gone cannot still be in use.
-Compare the numeric and named constraints, and how each choice changes them, with what the text says. Check order of events, who knows what, and whether each Junction still makes sense from every route that reaches it.
+Compare the numeric and named constraints, and how each choice changes them, with what the text says. Check order of events, who knows what, and whether each step still makes sense from every route that reaches it.
 Structural dead ends and loops are checked elsewhere; leave them out.`,
 });
 
 export const privacy = defineFeature({
   id: 'privacy',
   version: 1,
-  name: 'Privacy & Defamation Screener',
+  name: 'Look for private details',
   blurb: 'Looks for private names, identifiable employers, contact details and risky medical, legal or financial claims before anyone else sees them.',
-  action: 'Screen for risk',
+  action: 'Look through my draft',
   audience: 'author',
   maxTokens: 5000,
   effort: 'low',
@@ -98,8 +98,8 @@ You are not giving legal advice. Suggest removing, generalising or sourcing.`,
 export const citations = defineFeature({
   id: 'citations',
   version: 2,
-  name: 'Citation & Epistemic Checker',
-  blurb: 'Matches each factual claim to the sources you have listed, looks for the rest on the web and questions the stamp if the text does not earn it. A LIVED REPORT is never searched for.',
+  name: 'Check my sources',
+  blurb: 'Matches each factual claim to the sources you have listed, looks for the rest on the web and questions the type of story if the text does not earn it. A Lived Report is never searched for.',
   action: 'Check the sources',
   audience: 'author',
   maxTokens: 7000,
@@ -132,8 +132,8 @@ const translatedChoice = z.object({ id: z.string(), label: z.string(), outcome: 
 export const translate = defineFeature({
   id: 'translate',
   version: 1,
-  name: 'Translation Drafting',
-  blurb: 'Drafts a British English version of a Junction you wrote in another language, for you to correct. Applying it marks the entry ‘translated with AI’.',
+  name: 'Translate into English',
+  blurb: 'Drafts a British English version of a step you wrote in another language, for you to correct. Applying it marks the entry ‘translated with AI’.',
   action: 'Draft a translation',
   audience: 'author',
   maxTokens: 6000,
@@ -148,16 +148,16 @@ export const translate = defineFeature({
     notes: z.array(z.string()).describe('Terms or idioms the author should check'),
   }),
   system: `${HOUSE}
-Your task: translate one Junction into British English. Keep the author's tone, sentence rhythm, Markdown and citation marks such as [^1] exactly. Do not add, soften or explain.
+Your task: translate one step into British English. Keep the author's tone, sentence rhythm, Markdown and citation marks such as [^1] exactly. Do not add, soften or explain.
 Put anything uncertain in the notes. If the text is already in English, return it unchanged and say so in the notes.`,
 });
 
 export const crosslinks = defineFeature({
   id: 'crosslinks',
   version: 1,
-  name: 'Cross-Linker',
-  blurb: 'Finds Junctions elsewhere in the atlas that this one echoes or argues with, often from an unrelated field, and says why.',
-  action: 'Find connections',
+  name: 'Find similar stories',
+  blurb: 'Finds steps in other stories that this one echoes or argues with, often from an unrelated field, and says why.',
+  action: 'Find similar stories',
   audience: 'reader',
   maxTokens: 4000,
   effort: 'low',

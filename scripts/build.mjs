@@ -2,13 +2,12 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build, transform } from 'esbuild';
-import { emblemPath } from '../src/lib/emblem.ts';
+import { MARK } from '../src/lib/mark.ts';
 
 const root = new URL('..', import.meta.url).pathname;
 const out = `${root}dist/client`;
 const fonts = {
-  'instrument-serif.woff2': '@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2',
-  'source-serif.woff2': '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2',
+  'source-serif.woff2': '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2',
   'source-serif-italic.woff2': '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2',
   'schibsted.woff2': '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2',
   'plex-mono.woff2': '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
@@ -26,8 +25,8 @@ await rm(out, { recursive: true, force: true });
 await mkdir(`${out}/assets`, { recursive: true });
 await cp(`${root}client/static`, out, { recursive: true });
 
-// The favicon is the same 16 by 16 mark as the one in the header, in the same two inks.
-const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><style>.a{fill:#2f4a78}.b{fill:#181715}@media(prefers-color-scheme:dark){.a{fill:#9db5dd}.b{fill:#f2efe9}}</style><path class="a" d="${emblemPath('a')}"/><path class="b" d="${emblemPath('#')}"/></svg>`;
+// The favicon is the same mark as the one in the header, in the same two inks.
+const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.a{fill:#2f4a78}.b{fill:#181715}@media(prefers-color-scheme:dark){.a{fill:#9db5dd}.b{fill:#f2efe9}}</style><path class="a" d="${MARK.leaf}"/><path class="b" d="${MARK.stem}"/></svg>`;
 await writeFile(`${out}/favicon.svg`, mark);
 
 const urls = {};
@@ -56,7 +55,7 @@ for (const file of scripts.outputFiles) {
   js[name] = await emit(name, file.contents);
 }
 
-const manifest = { css: await emit('app.css', css), app: js['app.js'], auth: js['auth.js'], composer: js['composer.js'], display: urls['instrument-serif.woff2'], serif: urls['source-serif.woff2'] };
+const manifest = { css: await emit('app.css', css), app: js['app.js'], auth: js['auth.js'], composer: js['composer.js'], serif: urls['source-serif.woff2'], sans: urls['schibsted.woff2'] };
 await mkdir(`${root}src/generated`, { recursive: true });
 const text = `// Written by scripts/build.mjs. Do not edit.\nexport const assets = ${JSON.stringify(manifest, null, 2)} as const;\n`;
 const target = `${root}src/generated/assets.ts`;

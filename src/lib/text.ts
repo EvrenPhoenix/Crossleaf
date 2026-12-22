@@ -1,3 +1,6 @@
+import { STAMP_LABEL } from './labels';
+import type { Stamp } from './schema';
+
 /** Small text helpers. All human-facing formatting is en-GB. */
 
 export function countWords(...parts: (string | undefined)[]): number {
@@ -64,5 +67,5 @@ export const stripMarkdown = (md: string) =>
     .replace(/^\s*(>|[-*]|\d+\.)\s+/gm, '');
 
 /** A stamp in words. Sample testimony supplied at launch is never shown as though somebody had lived it. */
-export const stampText = (x: { stamp: string; isSeed: boolean }) =>
-  x.isSeed && x.stamp === 'LIVED REPORT' ? `${x.stamp} (illustrative)` : x.stamp;
+export const stampText = (x: { stamp: Stamp; isSeed: boolean }) =>
+  `${STAMP_LABEL[x.stamp]}${x.isSeed && x.stamp === 'LIVED REPORT' ? ' (illustrative)' : ''}`;

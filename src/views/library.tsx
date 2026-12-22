@@ -4,7 +4,7 @@ import type { HistoryEntry, PastPick } from '../db/runs';
 import type { Notice as NoticeRow } from '../db/social';
 import type { User } from '../db/users';
 import { formatDate, plural, stampText } from '../lib/text';
-import { Art, Panel, placeOf } from './parts';
+import { Panel, placeOf } from './parts';
 
 export const LibraryView = (p: {
   user: User | null;
@@ -18,7 +18,7 @@ export const LibraryView = (p: {
   const saved = p.saved.passages.length + p.saved.cards.length;
   return (
     <div class="column page">
-      <div class="page-head"><h1>Your Library</h1><Art scene="library" /></div>
+      <div class="page-head"><h1>Your Library</h1></div>
       {!p.user && (
         <p class="standfirst intro">
           {p.history.length ? 'This browser remembers where you have been. ' : 'Your path will appear here once you have made a choice. '}

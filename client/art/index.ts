@@ -1,11 +1,10 @@
 /**
- * Paints every `canvas[data-art]`. Colours come from the --print tokens in the stylesheet, so a print always matches
- * the page around it. The front page's scene moves a little, and only while it can be seen, motion is welcome and
- * nobody has paused it.
+ * Paints the one illustration on the site, in its frame on the front page. Its colours come from the --print tokens in
+ * the stylesheet, so it always matches the page around it. It moves a little, and only while it can be seen, motion is
+ * welcome and nobody has paused it.
  */
 import { develop, Field, type Plates } from './field';
 import { HERO, paintHero, stirHero } from './hero';
-import { SMALL, VIGNETTES } from './vignettes';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const darkSystem = matchMedia('(prefers-color-scheme: dark)');
@@ -86,20 +85,10 @@ function hangHero(canvas: HTMLCanvasElement) {
   sync();
 }
 
+/** Paints the front page's illustration, if this is the front page. */
 export function hangArt(root: ParentNode) {
-  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-art]')) {
-    const scene = canvas.dataset.art!;
-    if (scene === 'hero') {
-      hangHero(canvas);
-      continue;
-    }
-    const paint = VIGNETTES[scene];
-    if (!paint) continue;
-    const { plates, night } = palette(canvas);
-    const f = new Field(SMALL.w, SMALL.h);
-    paint(f, night);
-    print(canvas, f, plates);
-  }
+  const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-art]');
+  if (canvas) hangHero(canvas);
 }
 
 // Paper and Ink are different prints of the same scene.
