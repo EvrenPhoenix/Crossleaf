@@ -14,8 +14,8 @@
   },
   "d1_databases": [
     {
-      // No database_id is committed. Wrangler either provisions the database on first deploy
-      // or records the ID here when you run `wrangler d1 create` (see README).
+      // No database_id is committed. Wrangler finds the database by name, or creates it on
+      // first deploy if it does not exist (see README).
       "binding": "DB",
       "database_name": "crossleaf",
       "migrations_dir": "migrations"
