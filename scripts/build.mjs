@@ -33,7 +33,7 @@ for (const [name, url] of Object.entries(urls)) css = css.replaceAll(`url("${nam
 css = (await transform(css, { loader: 'css', minify: true, target: ['chrome111', 'safari16.4', 'firefox115'] })).code;
 
 const scripts = await build({
-  entryPoints: { app: `${root}client/app.ts`, composer: `${root}client/composer.tsx` },
+  entryPoints: { app: `${root}client/app.ts`, auth: `${root}client/auth.ts`, composer: `${root}client/composer.tsx` },
   bundle: true,
   minify: true,
   format: 'esm',
@@ -49,7 +49,7 @@ for (const file of scripts.outputFiles) {
   js[name] = await emit(name, file.contents);
 }
 
-const manifest = { css: await emit('app.css', css), app: js['app.js'], composer: js['composer.js'], serif: urls['newsreader.woff2'] };
+const manifest = { css: await emit('app.css', css), app: js['app.js'], auth: js['auth.js'], composer: js['composer.js'], serif: urls['newsreader.woff2'] };
 await mkdir(`${root}src/generated`, { recursive: true });
 const text = `// Written by scripts/build.mjs. Do not edit.\nexport const assets = ${JSON.stringify(manifest, null, 2)} as const;\n`;
 const target = `${root}src/generated/assets.ts`;

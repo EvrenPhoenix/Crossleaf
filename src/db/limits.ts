@@ -34,6 +34,9 @@ export async function ipKey(db: DB, ip: string): Promise<string> {
       db.prepare(`DELETE FROM meta WHERE key LIKE 'ip-salt:%' AND key < ?`).bind(name),
       db.prepare(`DELETE FROM rate_limits WHERE window_start < ?`).bind(Date.now() - 8 * 86_400_000),
       db.prepare(`DELETE FROM sessions WHERE expires_at < ?`).bind(Date.now()),
+      db.prepare(`DELETE FROM retired_tokens WHERE retired_at < ?`).bind(Date.now() - 7 * 86_400_000),
+      db.prepare(`DELETE FROM auth_challenges WHERE expires_at < ?`).bind(Date.now()),
+      db.prepare(`DELETE FROM reauth_grants WHERE expires_at < ?`).bind(Date.now()),
       // The anonymous cookie has expired by now, so the walk behind it can no longer be reached by anyone.
       db.prepare(`DELETE FROM runs WHERE reader_key LIKE 'v:%' AND updated_at < ?`).bind(Date.now() - VISITOR_TTL),
       db.prepare(`DELETE FROM visitors WHERE created_at < ?`).bind(Date.now() - VISITOR_TTL),

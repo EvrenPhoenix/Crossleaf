@@ -6,8 +6,11 @@
  *
  * It makes one account and deletes it at the end, and clears its own choices, so the splits end as they began.
  */
+import { Authenticator } from './authenticator.ts';
+
 const base = (process.argv[2] ?? 'http://localhost:8787').replace(/\/$/, '');
 const jar = new Map<string, string>();
+const device = new Authenticator(new URL(base).origin);
 let failures = 0;
 
 async function call(path: string, body?: Record<string, string> | string, method = body === undefined ? 'GET' : 'POST') {
@@ -29,6 +32,14 @@ async function call(path: string, body?: Record<string, string> | string, method
   }
   return { status: res.status, location: res.headers.get('location') ?? '', type: res.headers.get('content-type') ?? '', text: await res.text() };
 }
+/** Both halves of a passkey ceremony, answered by a software device. */
+async function passkey(kind: 'create' | 'get', path: string, input: object = {}, extra: object = {}) {
+  const start = await call(`${path}/start`, JSON.stringify(input), 'POST');
+  if (start.status !== 200) return { status: start.status, body: {} as Record<string, string> };
+  const { challengeId, options } = JSON.parse(start.text);
+  const finish = await call(`${path}/finish`, JSON.stringify({ challengeId, response: await device[kind](options), ...extra }), 'POST');
+  return { status: finish.status, body: JSON.parse(finish.text) as Record<string, string> };
+}
 function check(what: string, ok: boolean, detail = '') {
   if (!ok) failures++;
   console.log(`${ok ? '  ok ' : 'FAIL '} ${what}${ok || !detail ? '' : ` (${detail})`}`);
@@ -37,7 +48,7 @@ const total = (html: string) => Number(/n = ([\d,]+) first visits/.exec(html)?.[
 
 console.log(`Crossleaf at ${base}\n\nReading`);
 const passage = '/p/the-listening-stick';
-for (const path of ['/', '/explore', passage, '/j/ls-1', '/library', '/studio', '/charter', '/sign-in', '/register', '/robots.txt', '/sitemap.xml', '/feed.xml', '/favicon.svg']) {
+for (const path of ['/', '/explore', passage, '/j/ls-1', '/library', '/studio', '/charter', '/sign-in', '/register', '/recover', '/robots.txt', '/sitemap.xml', '/feed.xml', '/favicon.svg']) {
   const { status } = await call(path);
   check(`GET ${path}`, status === 200, String(status));
 }
@@ -62,16 +73,18 @@ check('a Junction lists its Fork', (await call('/j/ls-5')).text.includes('/j/fk_
 check('the Fork links back', (await call('/j/fk_seed_metre')).text.includes('/j/ls-5'));
 
 console.log('\nAccount');
-const handle = `smoke-${crypto.randomUUID().slice(0, 8)}`;
-const password = crypto.randomUUID();
-const joined = await call('/register', { handle, name: 'Smoke test', password });
-check('registering shows a recovery code', /id="recovery-code">\w{5}(-\w{5}){3}</.test(joined.text), String(joined.status));
+const username = `Smoke${crypto.randomUUID().slice(0, 8)}`;
+const free = async () => JSON.parse((await call(`/api/auth/username-available?username=${username}`)).text).available as boolean;
+check('a new username is free', await free());
+const joined = await passkey('create', '/api/auth/register', { username });
+check('registering with a passkey gives a recovery key', joined.status === 201 && /^[A-Z2-9]{4}(-[A-Z2-9]{4}){7}$/.test(joined.body.recoveryKey ?? ''), String(joined.status));
+check('and then the username is taken', !(await free()));
 check('the anonymous walk came along', (await call(`${passage}/end`)).status === 200);
 check('and was not counted twice', total((await call(`${passage}/1`)).text) === before);
 await call('/sign-out', {});
 check('signing out closes the account page', (await call('/account')).status === 303);
-await call('/sign-in', { handle, password });
-check('signing in opens it again', (await call('/account')).status === 200);
+await passkey('get', '/api/auth/login');
+check('signing in with the passkey opens it again', (await call('/account')).status === 200);
 await call('/prefs', { theme: 'ink', size: 'l', face: 'sans' });
 check('the theme is remembered', (await call('/')).text.includes('data-theme="ink"'));
 
@@ -99,13 +112,12 @@ if (!ai.enabled) check('inactive tools say so plainly', (await call(`/studio/pas
 
 console.log('\nLeaving');
 check('personal data exports', JSON.parse((await call('/account/export.json')).text).format === 'crossleaf-export');
-check('the account deletes', (await call('/account/delete', { password, writing: 'erase' })).status === 303);
+const { reauthToken } = (await passkey('get', '/api/me/reauth', {}, { scope: 'delete_account' })).body;
+check('the account deletes', (await call('/api/me/delete', JSON.stringify({ reauthToken, keepWriting: false }), 'POST')).status === 200);
 await call(`${passage}/choose`, { step: '1', choice: 'ls-1-b' });
 check('its choices left the splits', total((await call(`${passage}/1`)).text) === before);
 await call('/library/clear', {});
-check('the old sign-in no longer works', (await call('/sign-in', { handle, password })).status === 422);
+check('the old passkey no longer works', (await passkey('get', '/api/auth/login')).status === 401);
 
 console.log(failures ? `\n${failures} failed` : '\nAll well');
 process.exitCode = failures ? 1 : 0;
-
-export {};

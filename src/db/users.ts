@@ -1,4 +1,3 @@
-import { randomId } from '../lib/crypto';
 import { all, type DB, first } from './core';
 
 export interface User {
@@ -42,37 +41,23 @@ const one = async (q: D1PreparedStatement) => {
 export const userById = (db: DB, id: string) => one(db.prepare('SELECT * FROM users WHERE id = ?').bind(id));
 export const userByHandle = (db: DB, handle: string) => one(db.prepare('SELECT * FROM users WHERE handle = ?').bind(handle));
 
-export interface NewUser {
-  handle: string;
-  name: string;
-}
-/** Returns null when the handle is taken. */
-export async function createUser(db: DB, u: NewUser, also: (id: string) => D1PreparedStatement[]): Promise<string | null> {
-  const id = `us_${randomId()}`;
-  try {
-    await db.batch([
-      db.prepare(`INSERT INTO users (id, handle, display_name, created_at) VALUES (?, ?, ?, ?)`).bind(id, u.handle, u.name, Date.now()),
-      ...also(id),
-    ]);
-    return id;
-  } catch (e) {
-    if (String(e).includes('UNIQUE constraint failed: users.handle')) return null;
-    throw e;
-  }
-}
+/** The rest of a new account is written in the same batch, by the auth provider. */
+export const newUserRows = (db: DB, id: string, handle: string) =>
+  db.prepare(`INSERT INTO users (id, handle, display_name, created_at) VALUES (?1, ?2, ?2, ?3)`).bind(id, handle, Date.now());
 
-export async function updateProfile(db: DB, id: string, p: { handle: string; name: string; bio: string; email: string | null }): Promise<boolean> {
+/** Returns false when the name is taken. A display name that simply repeated the old username follows it. */
+export async function renameUser(db: DB, id: string, handle: string): Promise<boolean> {
   try {
-    await db
-      .prepare(`UPDATE users SET handle = ?2, display_name = ?3, bio = ?4, email = ?5 WHERE id = ?1`)
-      .bind(id, p.handle, p.name, p.bio, p.email)
-      .run();
+    await db.prepare(`UPDATE users SET display_name = IIF(display_name = handle, ?2, display_name), handle = ?2 WHERE id = ?1`).bind(id, handle).run();
     return true;
   } catch (e) {
     if (String(e).includes('UNIQUE constraint failed')) return false;
     throw e;
   }
 }
+
+export const updateProfile = (db: DB, id: string, p: { name: string; bio: string; email: string | null }) =>
+  db.prepare(`UPDATE users SET display_name = ?2, bio = ?3, email = ?4 WHERE id = ?1`).bind(id, p.name, p.bio, p.email).run();
 export const setDigest = (db: DB, id: string, on: boolean) =>
   db.prepare(`UPDATE users SET digest = ? WHERE id = ?`).bind(on ? 1 : 0, id).run();
 
@@ -131,7 +116,7 @@ export async function deleteUser(db: DB, id: string, keepWriting: boolean): Prom
 /** Everything held about a person other than their writing, for the personal data export. */
 export async function personalData(db: DB, id: string) {
   const reader = `u:${id}`;
-  const [runs, picks, bookmarks, notices, reports, ai, sessions] = await db.batch([
+  const [runs, picks, bookmarks, notices, reports, ai, sessions, passkeys, keys] = await db.batch([
     db
       .prepare(`SELECT p.title, p.slug, r.path, r.rewinds, r.started_at, r.updated_at, r.completed_at FROM runs r JOIN passages p ON p.id = r.passage_id WHERE r.reader_key = ? ORDER BY r.started_at`)
       .bind(reader),
@@ -142,7 +127,9 @@ export async function personalData(db: DB, id: string) {
     db.prepare(`SELECT kind, message, href, created_at, read_at FROM notifications WHERE user_id = ? ORDER BY created_at`).bind(id),
     db.prepare(`SELECT target_type, target_id, reason, detail, status, created_at FROM reports WHERE reporter_id = ?`).bind(id),
     db.prepare(`SELECT day, feature, calls, input_tokens, output_tokens FROM ai_usage WHERE user_id = ? ORDER BY day`).bind(id),
-    db.prepare(`SELECT created_at, expires_at FROM sessions WHERE user_id = ?`).bind(id),
+    db.prepare(`SELECT device_name, country, created_at, last_used_at, expires_at FROM sessions WHERE user_id = ?`).bind(id),
+    db.prepare(`SELECT label, device_type, backed_up, created_at, last_used_at FROM passkeys WHERE user_id = ?`).bind(id),
+    db.prepare(`SELECT status, issued_at, confirmed_at, ended_at FROM recovery_keys WHERE user_id = ? ORDER BY issued_at`).bind(id),
   ]);
   return {
     walks: runs!.results,
@@ -152,5 +139,7 @@ export async function personalData(db: DB, id: string) {
     reportsMade: reports!.results,
     aiUsage: ai!.results,
     sessions: sessions!.results,
+    passkeys: passkeys!.results,
+    recoveryKeys: keys!.results,
   };
 }

@@ -1,169 +1,90 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { getAuthProvider } from '../auth';
-import { checkHandle } from '../auth/local';
-import { endAllSessions, endSession, startSession } from '../auth/sessions';
+import { endOtherSessions, endSession, sessionsOf } from '../auth/sessions';
 import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { first } from '../db/core';
 import { forkDoc, forks, junctionById } from '../db/junctions';
-import { allow, ipKey, refund } from '../db/limits';
+import { allow, ipKey } from '../db/limits';
 import { passageById, passagesByAuthor } from '../db/passages';
-import { claimAdmin, deleteUser, personalData, updateProfile } from '../db/users';
+import { claimAdmin, personalData, updateProfile } from '../db/users';
 import { requireUser, safeNext } from '../guards';
 import { safeEqual } from '../lib/crypto';
 import { envelope, forkToMarkdown, passageMeta, passageToMarkdown } from '../lib/export';
-import { AccountView, ClaimAdminView, RecoverView, RecoveryCodeView, RegisterView, SignInView } from '../views/account';
+import { AccountView, ClaimAdminView, RecoverView, RegisterView, SignInView } from '../views/account';
 import { page } from '../views/layout';
+import { authContext, passkeyOrigin } from './auth';
 
 export const account = new Hono<App>();
 
 const form = async (c: Ctx) => (await c.req.parseBody()) as Record<string, string | undefined>;
 const clientKey = (c: Ctx) => ipKey(c.env.DB, c.req.header('cf-connecting-ip') ?? 'local');
-const ctx = (c: Ctx) => ({ db: c.env.DB, env: c.env });
-const SLOW_DOWN = 'Too many attempts. Please wait a quarter of an hour and try again.';
+const SLOW_DOWN = 'Too many attempts. Please wait and try again later.';
 
-const signInPage = (c: Ctx, next: string, error?: string, handle?: string) =>
-  page(c, { title: 'Sign in', section: 'account', noindex: true, status: error ? 422 : 200 }, <SignInView provider={getAuthProvider(c.env)} next={next} error={error} handle={handle} />);
+/** A passkey only works at the site's own address, so anyone who arrived by another one is sent there first. */
+const atHome: MiddlewareHandler<App> = async (c, next) => {
+  const url = new URL(c.req.url);
+  const home = passkeyOrigin(c);
+  return url.origin === home ? next() : c.redirect(home + url.pathname + url.search);
+};
 
-account.get('/sign-in', (c) => {
+account.get('/sign-in', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : signInPage(c, next);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Sign in', section: 'account', noindex: true, script: 'auth' }, <SignInView next={next} />);
 });
-
-account.post('/sign-in', async (c) => {
-  const body = await form(c);
-  const next = safeNext(body.next);
-  const handle = (body.handle ?? '').trim().toLowerCase().replace(/^@/, '').slice(0, 24);
-  const provider = getAuthProvider(c.env);
-  if (!provider.signIn) return c.notFound();
-  const { signInByIp, signInByHandle } = RATES;
-  const byHandle = `signin:h:${handle}`;
-  const permitted =
-    (await allow(c.env.DB, `signin:ip:${await clientKey(c)}`, signInByIp.limit, signInByIp.window)) &&
-    (await allow(c.env.DB, byHandle, signInByHandle.limit, signInByHandle.window));
-  if (!permitted) return signInPage(c, next, SLOW_DOWN, handle);
-  const result = await provider.signIn(ctx(c), { handle, password: body.password ?? '' });
-  if (!result.ok) return signInPage(c, next, result.error, handle);
-  await refund(c.env.DB, byHandle);
-  await startSession(c, result.userId);
-  return c.redirect(next, 303);
-});
-
-const registerPage = (c: Ctx, next: string, p: { error?: string; handle?: string; name?: string } = {}) =>
-  page(c, { title: 'Create an account', section: 'account', noindex: true, status: p.error ? 422 : 200 }, <RegisterView next={next} {...p} />);
-
-account.get('/register', (c) => {
+account.get('/register', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : registerPage(c, next);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Create an account', section: 'account', noindex: true, script: 'auth' }, <RegisterView next={next} />);
 });
-
-account.post('/register', async (c) => {
-  const body = await form(c);
-  const next = safeNext(body.next);
-  const handle = (body.handle ?? '').trim().toLowerCase();
-  const name = (body.name ?? '').trim().slice(0, 60);
-  const provider = getAuthProvider(c.env);
-  if (!provider.register) return c.notFound();
-  // The hidden field is invisible to people; anything that fills it in is a script.
-  if (body.website) return registerPage(c, next, { error: 'That did not work. Please try again.', handle, name });
-  const key = `register:${await clientKey(c)}`;
-  if (!(await allow(c.env.DB, key, RATES.register.limit, RATES.register.window))) {
-    return registerPage(c, next, { error: 'Too many accounts have been made from this connection today.', handle, name });
-  }
-  const result = await provider.register(ctx(c), { handle, name, password: body.password ?? '' });
-  if (!result.ok) {
-    await refund(c.env.DB, key);
-    return registerPage(c, next, { error: result.error, handle, name });
-  }
-  await startSession(c, result.userId);
-  if (!result.recoveryCode) return c.redirect(next, 303);
-  c.header('cache-control', 'no-store');
-  return page(c, { title: 'Your recovery code', section: 'account', noindex: true }, <RecoveryCodeView code={result.recoveryCode} next={next} fresh />);
-});
-
-account.get('/recover', (c) => page(c, { title: 'Use a recovery code', section: 'account', noindex: true }, <RecoverView />));
-account.post('/recover', async (c) => {
-  const body = await form(c);
-  const handle = (body.handle ?? '').trim().toLowerCase();
-  const provider = getAuthProvider(c.env);
-  if (!provider.recover) return c.notFound();
-  const again = (error: string) => page(c, { title: 'Use a recovery code', section: 'account', noindex: true, status: 422 }, <RecoverView error={error} handle={handle} />);
-  const permitted =
-    (await allow(c.env.DB, `recover:ip:${await clientKey(c)}`, RATES.recover.limit * 2, RATES.recover.window)) &&
-    (await allow(c.env.DB, `recover:h:${handle}`, RATES.recover.limit, RATES.recover.window));
-  if (!permitted) return again('Too many attempts. Please wait an hour and try again.');
-  const result = await provider.recover(ctx(c), { handle, code: body.code ?? '', password: body.password ?? '' });
-  if (!result.ok) return again(result.error);
-  await startSession(c, result.userId);
-  c.header('cache-control', 'no-store');
-  return page(c, { title: 'Your new recovery code', section: 'account', noindex: true }, <RecoveryCodeView code={result.recoveryCode ?? ''} next="/library" fresh={false} />);
-});
-
-/** Redirect-based providers. Unused by the built-in one, but wired so an adapter can be dropped in. */
-account.post('/auth/begin', (c) => {
-  const provider = getAuthProvider(c.env);
-  return provider.begin ? provider.begin(ctx(c), `${c.get('site').origin}/auth/callback`) : c.notFound();
-});
-account.get('/auth/callback', async (c) => {
-  const provider = getAuthProvider(c.env);
-  if (!provider.complete) return c.notFound();
-  const result = await provider.complete(ctx(c), c.req.raw);
-  if (!result.ok) return signInPage(c, '/library', result.error);
-  await startSession(c, result.userId);
-  return c.redirect('/library', 303);
-});
+account.get('/recover', atHome, (c) => page(c, { title: 'Recover your account', section: 'account', noindex: true, script: 'auth' }, <RecoverView />));
 
 account.post('/sign-out', async (c) => {
-  const user = c.get('user');
-  if (user && (await form(c)).everywhere) await endAllSessions(c.env.DB, user.id);
   await endSession(c);
   return c.redirect('/', 303);
 });
 
 const noAdminYet = async (c: Ctx) => !(await first(c.env.DB.prepare(`SELECT 1 FROM users WHERE role = 'admin'`)));
 
+const NOTICES: Record<string, string> = {
+  saved: 'Saved.',
+  renamed: 'Username changed.',
+  added: 'New passkey added.',
+  removed: 'Passkey removed.',
+  ended: 'Signed out there.',
+};
 async function accountPage(c: Ctx, p: { error?: string; notice?: string } = {}) {
   const user = c.get('user')!;
-  const canClaim = !!c.env.ADMIN_BOOTSTRAP_TOKEN && user.role !== 'admin' && (await noAdminYet(c));
+  const provider = getAuthProvider(c.env);
+  const ctx = authContext(c);
+  const [canClaim, passkeys, recoveryKey, sessions] = await Promise.all([
+    !!c.env.ADMIN_BOOTSTRAP_TOKEN && user.role !== 'admin' && noAdminYet(c),
+    provider.passkeys.list(ctx, user.id),
+    provider.recoveryKey.status(ctx, user.id),
+    sessionsOf(c.env.DB, user.id),
+  ]);
   return page(
     c,
-    { title: 'Your account', section: 'account', noindex: true, status: p.error ? 422 : 200 },
-    <AccountView user={user} provider={getAuthProvider(c.env)} canClaim={canClaim} {...p} />,
+    { title: 'Your account', section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
+    <AccountView user={user} passkeys={passkeys} recoveryKey={recoveryKey} sessions={sessions} sessionId={c.get('sessionId')!} canClaim={canClaim} {...p} />,
   );
 }
 account.use('/account', requireUser);
 account.use('/account/*', requireUser);
-account.get('/account', (c) => accountPage(c, { notice: c.req.query('saved') !== undefined ? 'Saved.' : undefined }));
+account.get('/account', (c) => accountPage(c, { notice: NOTICES[c.req.query('done') ?? ''] }));
 
 account.post('/account/profile', async (c) => {
   const body = await form(c);
   const user = c.get('user')!;
-  const handle = (body.handle ?? '').trim().toLowerCase();
   const email = (body.email ?? '').trim().slice(0, 200) || null;
-  const problem = handle === user.handle ? null : checkHandle(handle);
-  if (problem) return accountPage(c, { error: problem });
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return accountPage(c, { error: 'That email address does not look right.' });
-  const ok = await updateProfile(c.env.DB, user.id, {
-    handle,
-    name: (body.name ?? '').trim().slice(0, 60) || handle,
-    bio: (body.bio ?? '').trim().slice(0, 300),
-    email,
-  });
-  return ok ? c.redirect('/account?saved', 303) : accountPage(c, { error: 'That handle is already taken.' });
+  await updateProfile(c.env.DB, user.id, { name: (body.name ?? '').trim().slice(0, 60) || user.handle, bio: (body.bio ?? '').trim().slice(0, 300), email });
+  return c.redirect('/account?done=saved', 303);
 });
 
-account.post('/account/password', async (c) => {
-  const body = await form(c);
-  const user = c.get('user')!;
-  const provider = getAuthProvider(c.env);
-  if (!provider.changePassword) return c.notFound();
-  const { limit, window } = RATES.signInByHandle;
-  if (!(await allow(c.env.DB, `password:${user.id}`, limit, window))) return accountPage(c, { error: SLOW_DOWN });
-  const result = await provider.changePassword(ctx(c), user.id, body.current ?? '', body.next ?? '');
-  if (!result.ok) return accountPage(c, { error: result.error });
-  // Every other session has been ended; this one is replaced.
-  await startSession(c, user.id);
-  return accountPage(c, { notice: 'Password changed. You have been signed out everywhere else.' });
+account.post('/account/sessions/end', async (c) => {
+  const { id } = await form(c);
+  await endOtherSessions(c.env.DB, c.get('user')!.id, c.get('sessionId')!, id || null);
+  return c.redirect('/account?done=ended', 303);
 });
 
 async function ownWork(c: Ctx) {
@@ -209,20 +130,6 @@ account.get('/account/export.md', async (c) => {
     'content-type': 'text/markdown; charset=utf-8',
     'content-disposition': `attachment; filename="${user.handle}-writing.md"`,
   });
-});
-
-account.post('/account/delete', async (c) => {
-  const body = await form(c);
-  const user = c.get('user')!;
-  const provider = getAuthProvider(c.env);
-  const { limit, window } = RATES.signInByHandle;
-  if (!(await allow(c.env.DB, `password:${user.id}`, limit, window))) return accountPage(c, { error: SLOW_DOWN });
-  if (provider.confirm && !(await provider.confirm(ctx(c), user.id, body.password ?? ''))) {
-    return accountPage(c, { error: 'That password was not right, so nothing has been deleted.' });
-  }
-  await endSession(c);
-  await deleteUser(c.env.DB, user.id, body.writing === 'keep');
-  return c.redirect('/', 303);
 });
 
 account.get('/account/admin', async (c) => {

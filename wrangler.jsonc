@@ -21,7 +21,13 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Plain-text settings only. Anything prefixed AI_ or ADMIN_ is a secret and must never
+  // Per-address limits on sign-in and on username checks. If you also run another Worker that uses these
+  // namespace numbers on the same account, change them: Workers with the same number share a count.
+  "ratelimits": [
+    { "name": "RL_AUTH", "namespace_id": "7401", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_USERNAME", "namespace_id": "7402", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Plain-text settings only. Anything prefixed AI_, ADMIN_ or RECOVERY_ is a secret and must never
   // be listed here: one name may not be both a var and a secret.
   "vars": {
     "APP_NAME": "Crossleaf",

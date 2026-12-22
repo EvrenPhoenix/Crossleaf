@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { Browser, count, PASSWORD, seed } from './helpers';
+import { Browser, count, seed } from './helpers';
 
 const SLUG = 'the-listening-stick';
 const stats = (choice: string) => count('SELECT n FROM choice_stats WHERE choice_id = ?', choice);
@@ -103,15 +103,15 @@ describe('merging an anonymous reader into an account', () => {
 
   it('keeps the earlier pick where both have chosen, and removes the later from the splits', async () => {
     const first = new Browser();
-    await first.register('twice-over');
+    await first.register('TwiceOver');
     await first.choose(SLUG, 1, 'ls-1-a');
     await env.DB.prepare('UPDATE first_picks SET created_at = created_at - 5000').run();
 
-    const second = new Browser();
+    const second = first.sibling();
     await second.choose(SLUG, 1, 'ls-1-b');
     await second.choose(SLUG, 2, 'ls-3-a');
     expect(await total()).toBe(3);
-    expect((await second.post('/sign-in', { handle: 'twice-over', password: PASSWORD })).status).toBe(303);
+    expect((await second.signIn()).status).toBe(200);
     expect(await stats('ls-1-a')).toBe(1);
     expect(await stats('ls-1-b')).toBe(0);
     expect(await stats('ls-3-a')).toBe(1);
@@ -122,10 +122,10 @@ describe('merging an anonymous reader into an account', () => {
     const anonymous = new Browser();
     await anonymous.choose(SLUG, 1, 'ls-1-c');
     await env.DB.prepare('UPDATE first_picks SET created_at = created_at - 5000').run();
-    const other = new Browser();
-    await other.register('later-on');
+    const other = anonymous.sibling();
+    await other.register('LaterOn');
     await other.choose(SLUG, 1, 'ls-1-a');
-    await anonymous.post('/sign-in', { handle: 'later-on', password: PASSWORD });
+    await anonymous.signIn();
     expect([await stats('ls-1-c'), await stats('ls-1-a')]).toEqual([1, 0]);
   });
 });

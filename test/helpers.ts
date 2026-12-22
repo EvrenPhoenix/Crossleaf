@@ -1,10 +1,11 @@
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { Authenticator, type Tamper } from '../scripts/authenticator';
 import app from '../src/index';
+import type { Scope } from '../src/auth/provider';
 import type { PassageDoc } from '../src/lib/schema';
 
 export const ORIGIN = 'https://atlas.test';
-export const PASSWORD = 'harbour lantern biscuit';
 
 export async function seed() {
   await env.DB.batch(env.TEST_SEED.map((q) => env.DB.prepare(q)));
@@ -12,17 +13,23 @@ export async function seed() {
 export const count = async (sql: string, ...args: unknown[]) =>
   Number(await env.DB.prepare(sql).bind(...args).first<number>('n'));
 
-/** A browser in miniature: keeps cookies, sends Origin and does not follow redirects. */
+let visitors = 0;
+/** A browser in miniature: keeps cookies and passkeys, sends Origin and does not follow redirects. Each has its own address. */
 export class Browser {
   jar = new Map<string, string>();
   setCookies: string[] = [];
+  device: Authenticator;
+  ip = `192.0.2.${++visitors}`;
   constructor(
     private overrides: Partial<Env> = {},
     private origin = ORIGIN,
-  ) {}
+  ) {
+    this.device = new Authenticator(origin);
+  }
 
   async send(path: string, init: RequestInit & { origin?: string | null } = {}): Promise<Response> {
     const headers = new Headers(init.headers);
+    headers.set('cf-connecting-ip', this.ip);
     if (this.jar.size) headers.set('cookie', [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '));
     const origin = init.origin === undefined ? this.origin : init.origin;
     if (init.method && init.method !== 'GET' && origin) headers.set('origin', origin);
@@ -46,13 +53,36 @@ export class Browser {
   put = (path: string, body: unknown) =>
     this.send(path, { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
-  async register(handle: string): Promise<string> {
-    const res = await this.post('/register', { handle, name: handle, password: PASSWORD });
-    const html = await res.text();
-    if (res.status !== 200) throw new Error(`register failed: ${res.status}`);
-    const code = /[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){3}/.exec(html)?.[0];
-    if (!code) throw new Error('no recovery code shown');
-    return code;
+  async json<T = Record<string, never>>(path: string, body: unknown = {}, init: RequestInit & { origin?: string | null } = {}) {
+    const res = await this.send(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, ...init });
+    return { status: res.status, body: (await res.json()) as T & { ok?: boolean; message?: string } };
+  }
+  /** Runs both halves of a ceremony. */
+  async ceremony<T = Record<string, never>>(kind: 'create' | 'get', path: string, input: object = {}, extra: object = {}, tamper: Tamper = {}) {
+    const start = await this.json<{ challengeId: string; options: never }>(`${path}/start`, input);
+    if (start.status !== 200) return start as unknown as Awaited<ReturnType<typeof this.json<T>>>;
+    const { challengeId, options } = start.body;
+    return this.json<T>(`${path}/finish`, { challengeId, response: await this.device[kind](options, tamper), ...extra });
+  }
+
+  /** Returns the recovery key. */
+  async register(username: string): Promise<string> {
+    const { status, body } = await this.ceremony<{ recoveryKey: string }>('create', '/api/auth/register', { username });
+    if (status !== 201) throw new Error(`register failed: ${status} ${body.message}`);
+    return body.recoveryKey;
+  }
+  signIn = (extra: object = {}, tamper: Tamper = {}) => this.ceremony<{ next: string }>('get', '/api/auth/login', {}, extra, tamper);
+  recover = (username: string, recoveryKey: string) => this.ceremony<{ recoveryKey: string }>('create', '/api/auth/recover', { username, recoveryKey });
+  async confirm(scope: Scope): Promise<string> {
+    const { status, body } = await this.ceremony<{ reauthToken: string }>('get', '/api/me/reauth', {}, { scope });
+    if (status !== 200) throw new Error(`confirm failed: ${status} ${body.message}`);
+    return body.reauthToken;
+  }
+  /** Another browser holding the same synced passkeys. */
+  sibling(): Browser {
+    const other = new Browser(this.overrides, this.origin);
+    other.device = this.device;
+    return other;
   }
   choose = (slug: string, step: number, choice: string) => this.post(`/p/${slug}/choose`, { step: String(step), choice });
 }
