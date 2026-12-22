@@ -204,6 +204,20 @@ export async function cardsByIds(db: DB, ids: string[]): Promise<Card[]> {
   ).map(toCard);
 }
 
+/** The first step of published stories: the newest, or those asked for. */
+export async function openingSteps(db: DB, limit: number, passageIds?: string[]): Promise<Card[]> {
+  return (
+    await all<CardRow>(
+      db
+        .prepare(
+          `SELECT k.* FROM passages p JOIN junction_cards k ON k.id = p.start_id
+           WHERE p.status = 'published' AND (?2 IS NULL OR p.id IN (SELECT value FROM json_each(?2))) ORDER BY p.published_at DESC, p.seq LIMIT ?1`,
+        )
+        .bind(limit, passageIds ? JSON.stringify(passageIds) : null),
+    )
+  ).map(toCard);
+}
+
 export async function createFork(db: DB, authorId: string, parentId: string, choiceId: string | null, doc: ForkDoc): Promise<string> {
   const id = `fk_${randomId()}`;
   const now = Date.now();

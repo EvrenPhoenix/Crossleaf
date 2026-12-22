@@ -30,7 +30,7 @@ export const glossary = defineFeature({
   id: 'glossary',
   version: 2,
   name: 'Reading Notes',
-  blurb: 'Plain-English notes on the trade terms and background in this Junction, kept to a few lines.',
+  blurb: 'Plain-English notes on the trade terms and background in this step, kept to a few lines.',
   action: 'Explain the terms',
   audience: 'reader',
   maxTokens: 3000,
@@ -43,7 +43,7 @@ export const glossary = defineFeature({
     context: z.string().describe('One or two sentences of background, or an empty string'),
   }),
   system: `${HOUSE}
-Your task: explain up to six terms in this Junction that a general reader may not know. One plain sentence each.
+Your task: explain up to six terms in this step that a general reader may not know. One plain sentence each.
 If a term is a rule, body or practice that may have changed, or one you are not sure of, search the web once or twice first. Common words need no search.
 Explain the words, not the story: say nothing about what is really going on here, which choice is better or what happens next. Leave out anything you are not sure of.`,
 });
@@ -68,7 +68,7 @@ export const triage = defineFeature({
   id: 'triage',
   version: 1,
   name: 'Moderation Triage',
-  blurb: 'Summarises a submission for a human reviewer and points to signs of bulk machine text, abuse or a wrong stamp. It never approves or rejects.',
+  blurb: 'Summarises a submission for a human reviewer and points to signs of bulk machine text, abuse or the wrong type of story. It never approves or rejects.',
   action: 'Summarise for review',
   audience: 'admin',
   maxTokens: 4000,
@@ -80,7 +80,7 @@ export const triage = defineFeature({
     priority: z.enum(['routine', 'look closely', 'urgent']),
     signals: z.array(
       z.object({
-        kind: z.enum(['likely unedited AI text', 'abuse', 'privacy', 'defamation', 'wrong stamp', 'spam', 'illegal content']),
+        kind: z.enum(['likely unedited AI text', 'abuse', 'privacy', 'defamation', 'wrong type of story', 'spam', 'illegal content']),
         evidence: z.string().describe('The words that prompted this'),
         confidence: z.enum(['low', 'medium', 'high']),
       }),

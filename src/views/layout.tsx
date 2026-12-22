@@ -3,7 +3,7 @@ import type { Ctx } from '../context';
 import { csrfToken, withTokens } from '../csrf';
 import { REPOSITORY, TAGLINE } from '../config';
 import { assets } from '../generated/assets';
-import { emblemPath } from '../lib/emblem';
+import { MARK } from '../lib/mark';
 
 export interface PageOptions {
   title?: string;
@@ -20,11 +20,10 @@ export interface PageOptions {
   status?: 200 | 400 | 403 | 404 | 409 | 422 | 429 | 500;
 }
 
-const [LEAF, STEM] = [emblemPath('a'), emblemPath('#')];
-const Emblem = () => (
-  <svg class="emblem" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <path class="leaf" d={LEAF} />
-    <path class="stem" d={STEM} />
+const Mark = () => (
+  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+    <path class="leaf" d={MARK.leaf} />
+    <path class="stem" d={MARK.stem} />
   </svg>
 );
 
@@ -63,7 +62,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <meta name="twitter:card" content="summary" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="alternate" type="application/atom+xml" title={`${name}: new Passages`} href="/feed.xml" />
-        {[assets.display, assets.serif].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="anonymous" />)}
+        {[assets.serif, assets.sans].map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="anonymous" />)}
         <meta name="csrf-token" content={token} />
         <link rel="stylesheet" href={assets.css} nonce={nonce} />
         <script type="module" src={assets.app} nonce={nonce}></script>
@@ -73,7 +72,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <a class="skip" href="#main">Skip to the text</a>
         <header class="bar">
           <div class="shell">
-            <a class="brand" href="/" data-site><Emblem />{name}</a>
+            <a class="brand" href="/" data-site><Mark />{name}</a>
             <nav aria-label="Main" class="links">
               <a href="/#today">Today</a>
               <a href="/explore" aria-current={current('explore')}>Explore</a>
@@ -133,7 +132,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <dialog id="help" class="sheet" aria-labelledby="help-title">
           <h2 id="help-title">Keyboard shortcuts</h2>
           <dl>
-            <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Take a choice</dd>
+            <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Pick a choice</dd>
             <dt><kbd>→</kbd></dt><dd>Continue</dd>
             <dt><kbd>R</kbd></dt><dd>Rewind one step</dd>
             <dt><kbd>/</kbd></dt><dd>Search</dd>

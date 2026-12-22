@@ -10,13 +10,14 @@ import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { backlinks, cardsByIds, forks, junctionById } from '../db/junctions';
 import { openReports } from '../db/moderation';
-import { ownsIds, passageById, passageBySlug, raiseAiFloor, savePassage, setPassageStatus } from '../db/passages';
+import { createPassage, ownsIds, passageById, passageBySlug, raiseAiFloor, savePassage, setPassageStatus, settleSlug } from '../db/passages';
 import { latestRun } from '../db/runs';
 import { search } from '../db/search';
 import { limited, requireUser, spend, tooMany } from '../guards';
 import { line, readForm } from '../lib/form';
 import { replay } from '../lib/engine';
-import { DISCLOSURES, passageDocSchema } from '../lib/schema';
+import { nameSteps } from '../lib/naming';
+import { DISCLOSURES, type PassageDoc, passageDocSchema } from '../lib/schema';
 import { hasErrors, validatePassage } from '../lib/validator';
 import { AiResult } from '../views/ai';
 import { page } from '../views/layout';
@@ -31,22 +32,40 @@ api.get('/api/capabilities', (c) => c.json({ name: c.get('site').name, ai: aiCap
 
 api.use('/api/*', requireUser);
 
+/** Reads a Passage sent by the writing page, giving a name to any step without one. */
+async function readPassage(c: Ctx, id: string): Promise<{ doc: PassageDoc } | { refused: Response }> {
+  const parsed = passageDocSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { refused: bad(c, `Could not save. ${issue?.path[0] === 'citations' ? `Source ${Number(issue.path[1]) + 1}: ${issue.message}` : 'Something on this page is too long or out of place'}.`, 422) };
+  }
+  if (!(await ownsIds(c.env.DB, id, parsed.data))) return { refused: bad(c, 'Those IDs belong to another entry.', 409) };
+  return { doc: nameSteps(parsed.data) };
+}
+
 const bad = (c: Ctx, message: string, status: 400 | 404 | 409 | 422 = 400) => c.json({ ok: false as const, message }, status);
+
+/** Called the first time a new Passage is saved. */
+api.post('/api/passages', async (c) => {
+  const user = c.get('user')!;
+  const refused = await spend(c, `create:${user.id}`, RATES.create, 'That is a lot of new drafts for one day. Please finish one of those first.');
+  if (refused) return refused;
+  const read = await readPassage(c, '');
+  if ('refused' in read) return read.refused;
+  const id = await createPassage(c.env.DB, user.id, read.doc);
+  return c.json({ ok: true as const, id, slug: (await passageById(c.env.DB, id))!.slug }, 201);
+});
 
 api.put('/api/passages/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return bad(c, 'That Passage is not yours, or no longer exists.', 404);
-  if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'Withdraw it before editing.', 409);
+  if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'Take it back before editing.', 409);
   const user = c.get('user')!;
   const tooOften = await spend(c, `save:${user.id}`, RATES.save, 'Saving too often. Wait a moment.');
   if (tooOften) return tooOften;
-  const parsed = passageDocSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return bad(c, `Could not save: ${issue?.path.join(' › ') || 'document'}, ${issue?.message ?? 'invalid'}.`, 422);
-  }
-  const doc = parsed.data;
-  if (!(await ownsIds(c.env.DB, passage.id, doc))) return bad(c, 'Those IDs belong to another entry.', 409);
+  const read = await readPassage(c, passage.id);
+  if ('refused' in read) return read.refused;
+  const { doc } = read;
   // The disclosure can be raised by the author but never taken below what the AI tools have already done.
   const least = passage.aiFloor ? DISCLOSURES.indexOf(passage.aiFloor) : 0;
   doc.aiDisclosure = DISCLOSURES[Math.max(DISCLOSURES.indexOf(doc.aiDisclosure), least)]!;
@@ -60,9 +79,10 @@ api.post('/api/passages/:id/submit', async (c) => {
   if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'It has already been submitted.', 409);
   // Judged on what is stored, not on anything the browser claims.
   const issues = validatePassage(passage.doc);
-  if (hasErrors(issues)) return c.json({ ok: false as const, message: 'There are still problems to fix.', issues }, 422);
+  if (hasErrors(issues)) return c.json({ ok: false as const, message: 'There are still a few things to fix.', issues }, 422);
   const refused = await spendSubmission(c.env.DB, c.get('user')!, 'passage');
   if (refused) return tooMany(c, refused.message, refused.retryAfter);
+  await settleSlug(c.env.DB, passage);
   await setPassageStatus(c.env.DB, passage.id, 'pending');
   return c.json({ ok: true as const });
 });

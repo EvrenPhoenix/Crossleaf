@@ -1,90 +1,186 @@
 import { AiTool } from './ai';
+import type { Child } from 'hono/jsx';
 import type { AiCapability } from '../ai/service';
 import { LIMITS, PILLARS } from '../config';
-import type { Card } from '../db/junctions';
-import type { PassageRecord, PassageSummary } from '../db/passages';
-import type { User } from '../db/users';
-import { DISCLOSURES, type Disclosure, type ForkDoc, STAMPS } from '../lib/schema';
+import type { PassageRecord } from '../db/passages';
+import { DISCLOSURE_LABEL, STAMP_LABEL } from '../lib/labels';
+import { forkParts, isAutoTitle } from '../lib/naming';
+import { type Disclosure, DISCLOSURES, type ForkDoc, type PassageDoc, STAMPS } from '../lib/schema';
 import { excerpt, formatDate } from '../lib/text';
 import type { Issue } from '../lib/validator';
-import { Art, Field, Notice, Panel, Prose, STAMP_INFO } from './parts';
+import { Field, Notice, Panel, Prose, Select, STAMP_INFO } from './parts';
 
 const STATUS: Record<string, string> = {
   draft: 'Draft',
-  pending: 'Waiting for review',
+  pending: 'Waiting to be read',
   published: 'Published',
-  returned: 'Returned with a note',
+  returned: 'Sent back with a note',
   hidden: 'Hidden by a moderator',
 };
 
-export const StudioView = (p: { user: User | null; passages: PassageSummary[]; forks: Card[] }) => (
-  <div class="shell page">
-    <div class="page-head"><h1>Create</h1><Art scene="desk" /></div>
-    {p.user && (p.passages.length > 0 || p.forks.length > 0) && (
-      <section>
-        <h2>Your work</h2>
-        <ul class="lines">
-          {p.passages.map((x) => <li><a href={`/studio/passage/${x.id}`}>{x.title}</a><span class="meta">Passage. {STATUS[x.status]}, {formatDate(x.updatedAt)}</span></li>)}
-          {p.forks.map((x) => <li><a href={`/studio/fork/${x.id}`}>{x.title || 'Untitled Fork'}</a><span class="meta">Fork. {STATUS[x.status]}, {formatDate(x.updatedAt)}</span></li>)}
-        </ul>
-      </section>
-    )}
-    <div class="start">
-      <section>
-        <h2>Write a Passage</h2>
-        <p>A complete walk through one turning point, in {LIMITS.junctions.min} to {LIMITS.junctions.max} Junctions of {LIMITS.junctionWords.min} to {LIMITS.junctionWords.max} words each.</p>
-        {p.user ? (
-          <form method="post" action="/studio/passage">
-            <Field label="Working title" name="title" required maxlength={120} />
-            <button class="btn primary">Start writing</button>
-          </form>
-        ) : (
-          <p class="row"><a class="btn primary" href="/register?next=/studio">Create an account</a> <a class="quiet" href="/sign-in?next=/studio">Sign in</a></p>
-        )}
-      </section>
-      <section>
-        <h2>Write a Fork</h2>
-        <p>Your own case, attached to somebody else’s Junction where the stories part. About ten minutes and {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words. Open any Junction, make a choice, then press ‘Offer a different path’.</p>
-        <p><a class="btn" href="/explore">Find a Junction</a></p>
-      </section>
+export interface Work {
+  href: string;
+  title: string;
+  kind: 'Passage' | 'Fork';
+  status: string;
+  updatedAt: number;
+}
+
+/** The two things a person can write, and what each one asks of them. */
+const MODES = {
+  passage: { href: '/studio', name: 'Write a Passage', about: 'A short story in a few steps. Each step stops at a choice, until the story ends.' },
+  fork: { href: '/studio/fork', name: 'Add a quick Fork', about: 'Did it go differently for you? Add your own branch to a story that is already here. It takes about three minutes.' },
+} as const;
+type Mode = keyof typeof MODES;
+
+const ModeSwitch = ({ mode }: { mode: Mode }) => (
+  <>
+    <nav class="modes" aria-label="What to write">
+      {(Object.keys(MODES) as Mode[]).map((m) => <a href={MODES[m].href} aria-current={m === mode ? 'page' : undefined}>{MODES[m].name}</a>)}
+    </nav>
+    <p class="hint about">{MODES[mode].about}</p>
+  </>
+);
+
+/** Work already begun, folded away so that it never competes with the page being written. */
+const YourWork = ({ work }: { work: Work[] }) =>
+  work.length ? (
+    <details class="fold your-work">
+      <summary>Carry on with something you have started ({work.length})</summary>
+      <ul class="lines">
+        {work.map((w) => <li><a href={w.href}>{w.title || 'Untitled'}</a><span class="meta">{w.kind}. {STATUS[w.status]}, {formatDate(w.updatedAt)}</span></li>)}
+      </ul>
+    </details>
+  ) : null;
+
+/** For visitors who are not signed in: what they could write, and the one thing to press. */
+export const StudioDoor = ({ mode }: { mode: Mode }) => (
+  <div class="studio">
+    <h1>Write your own</h1>
+    <ModeSwitch mode={mode} />
+    <div class="door">
+      <p class="row">
+        <a class="btn primary" href={`/register?next=${encodeURIComponent(MODES[mode].href)}`}>Create an account</a>
+        <a class="quiet" href={`/sign-in?next=${encodeURIComponent(MODES[mode].href)}`}>Sign in</a>
+      </p>
+      <p class="hint">An account needs only a username. No email address and no password.</p>
     </div>
   </div>
 );
 
-export const IssueList = ({ issues }: { issues: Issue[] }) => {
+const SUMMARY_TARGET: Record<string, string> = { body: 'f-body', length: 'f-body', 'citation-missing': 'f-body', parent: 'pick', 'no-sources': 'add-sources', 'source-title': 'add-sources', choice: 'more-options', shape: 'add-sources' };
+export const IssueList = ({ issues, linked }: { issues: Issue[]; linked?: boolean }) => {
   const errors = issues.filter((i) => i.level === 'error');
   const warnings = issues.filter((i) => i.level === 'warning');
+  const item = (i: Issue) => <li>{linked && SUMMARY_TARGET[i.code] ? <a href={`#${SUMMARY_TARGET[i.code]}`}>{i.message}</a> : i.message}</li>;
   return (
     <>
-      {errors.length > 0 && <div class="problems" role="alert"><p>Before this can be submitted:</p><ul>{errors.map((i) => <li>{i.message}</li>)}</ul></div>}
-      {warnings.length > 0 && <div class="advice"><p>Worth a look:</p><ul>{warnings.map((i) => <li>{i.message}</li>)}</ul></div>}
+      {errors.length > 0 && <div class="problems" role="alert"><p>{linked ? 'Before you can publish' : 'Still to fix'}</p><ul>{errors.map(item)}</ul></div>}
+      {warnings.length > 0 && <div class="advice"><p>Worth a look</p><ul>{warnings.map(item)}</ul></div>}
     </>
   );
 };
 
-const FORK_TYPE_TEXT = {
-  FORKS_INTO: ['Forks into', 'Same situation, and mine went another way.'],
-  CONTRADICTS: ['Contradicts', 'My case argues against this outcome.'],
-  REFERENCES: ['References', 'A different field, but the same decision.'],
-} as const;
+const RELATION = [
+  ['FORKS_INTO', 'It started the same way, then went differently'],
+  ['CONTRADICTS', 'It shows the opposite'],
+  ['REFERENCES', 'A different setting, but the same decision'],
+] as [string, string][];
 
 const ReviewNote = (p: { status: string; note: string }) =>
-  p.note && p.status !== 'published' ? <p class="notice"><strong>From the reviewer:</strong> {p.note}</p> : null;
+  p.note && p.status !== 'published' ? <p class="notice"><strong>From the person who read it:</strong> {p.note}</p> : null;
 
-/** Both formats behind one button, so the toolbar stays the same length everywhere. */
-const Export = ({ base }: { base: string }) => (
-  <details class="drop" data-menu>
-    <summary class="btn">Export</summary>
-    <div>
-      <a href={`${base}/export.md`} download>As Markdown</a>
-      <a href={`${base}/export.json`} download>As JSON</a>
-    </div>
+const Keep = ({ base }: { base: string }) => (
+  <details class="fold keep">
+    <summary>Export or delete</summary>
+    <p class="row">
+      <a class="quiet" href={`${base}/export.md`} download>Export as Markdown</a>
+      <a class="quiet" href={`${base}/export.json`} download>Export as JSON</a>
+    </p>
+    <form method="post" action={`${base}/delete`}>
+      <p class="hint">Deleting removes this for good, along with any links to it.</p>
+      <button class="btn danger">Delete permanently</button>
+    </form>
   </details>
 );
 
+/** What an author sees once a piece has left their desk. */
+const Resting = (p: { status: string; note: string; title: string; base: string; read: string; children?: Child }) => (
+  <div class="studio">
+    <p class="meta">{STATUS[p.status]}</p>
+    <h1>{p.title || 'Untitled'}</h1>
+    {p.status === 'pending' && <Notice>Sent. A person reads everything before it goes live, and you will find the answer in your <a href="/library">Library</a>.</Notice>}
+    <ReviewNote status={p.status} note={p.note} />
+    <p class="row">
+      <a class="btn" href={p.read}>{p.status === 'published' ? 'Read it' : 'Preview'}</a>
+    </p>
+    {p.children}
+    {p.status !== 'hidden' && (
+      <form method="post" action={`${p.base}/withdraw`} class="withdraw">
+        <p class="hint">{p.status === 'published' ? 'To change it, take it down first. Choices and Forks already made stay attached.' : 'To change it, take it back first.'}</p>
+        <button class="btn">{p.status === 'published' ? 'Take it down to edit' : 'Take it back to edit'}</button>
+      </form>
+    )}
+    <Keep base={p.base} />
+  </div>
+);
+
+/** Something a Fork can branch from. */
+export interface Target {
+  id: string;
+  title: string;
+  from: string;
+  text: string;
+  /** The other steps of the same story, for someone who wants to join it later on. */
+  steps?: [string, string][];
+}
+/**
+ * The first of the three questions. Plain links and a search form, so it works without scripts. With them, client/app.ts
+ * swaps this section in place, and nothing already typed below is lost.
+ */
+const Pick = (p: { parent: Target | null; choice: { number: number; label: string } | null; q: string; targets: Target[]; fixed: boolean }) => {
+  const pickStep = !p.fixed && !p.choice && (p.parent?.steps?.length ?? 0) > 1;
+  return (
+    <section class="pick" id="pick" data-pick tabindex={-1} aria-labelledby="pick-title">
+      <h2 id="pick-title">Which story are you branching from?</h2>
+      {p.parent ? (
+        <div class="picked">
+          {!pickStep && <input type="hidden" name="from" value={p.parent.id} form="fork" />}
+          <input type="hidden" name="choice" value={p.choice ? String(p.choice.number) : ''} form="fork" />
+          <p><strong>{p.parent.from}</strong>{!pickStep && <span class="meta">{p.parent.title}</span>}</p>
+          {pickStep && (
+            <label class="which">At which step?
+              <select name="from" form="fork">{p.parent.steps!.map(([id, name]) => <option value={id} selected={id === p.parent!.id}>{name}</option>)}</select>
+            </label>
+          )}
+          {!pickStep && <p class="hint">{excerpt(p.parent.text, 160)}</p>}
+          {p.choice && <p class="hint">From the choice ‘{p.choice.label}’</p>}
+          {!p.fixed && <a class="quiet" href="/studio/fork" data-to>Choose another</a>}
+        </div>
+      ) : (
+        <>
+          <form method="get" action="/studio/fork" role="search" class="search-line">
+            <input type="search" name="q" value={p.q} maxlength={200} aria-label="Find a story" placeholder="Search by title, place or subject" autocomplete="off" />
+            <button class="btn">Find</button>
+          </form>
+          {p.targets.length ? (
+            <ul class="targets" aria-label={p.q ? 'Stories found' : 'Some places to begin'}>
+              {p.targets.map((t) => <li><a href={`/studio/fork?from=${t.id}`} data-to><span>{t.from}</span> <span class="meta">{t.title}</span></a></li>)}
+            </ul>
+          ) : (
+            <p class="hint">Nothing found for ‘{p.q}’. Try a single word.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
 export const ForkForm = (p: {
-  parent: { id: string; title: string; body: string } | null;
-  choiceNumber: number | null;
+  parent: Target | null;
+  choice: { number: number; label: string } | null;
+  q: string;
+  targets: Target[];
   doc: ForkDoc;
   id: string | null;
   status: string;
@@ -93,184 +189,118 @@ export const ForkForm = (p: {
   issues: Issue[];
   notice?: string;
   ai: AiCapability;
+  work: Work[];
 }) => {
-  const { doc } = p;
-  const editable = p.status === 'draft' || p.status === 'returned';
+  const { doc, id } = p;
+  const base = `/studio/fork/${id}`;
+  if (p.status !== 'draft' && p.status !== 'returned') {
+    return (
+      <Resting status={p.status} note={p.reviewNote} title={doc.title} base={base} read={`/j/${id}`}>
+        <div class="resting">{forkParts(doc).map((x) => <>{x.heading && <h2>{x.heading}</h2>}<Prose md={x.text} citations={doc.citations.length} /></>)}</div>
+      </Resting>
+    );
+  }
+  // Older Forks kept the decision and the result apart. They are joined here, so nothing is lost when one is edited.
+  const old = doc.decision.trim() !== '';
+  const account = old ? forkParts(doc).map((x) => x.text.trim()).join('\n\n') : doc.body;
   const cites = [0, 1, 2].map((i) => doc.citations[i] ?? { title: '', publisher: '', url: '', date: '' });
   const follow = [0, 1].map((i) => doc.choices[i] ?? { id: '', label: '', outcome: '' });
   const floor = DISCLOSURES.filter((d) => !p.aiFloor || (p.aiFloor === 'translated with AI' ? d === p.aiFloor : d !== 'human-written'));
-  const words = (
-    <p class="hint" data-total data-min={LIMITS.forkWords.min} data-max={LIMITS.forkWords.max}>Aim for {LIMITS.forkWords.min} to {LIMITS.forkWords.max} words across the three boxes.</p>
-  );
+  const advice = p.issues.filter((i) => i.level === 'warning');
+  const errors = p.issues.filter((i) => i.level === 'error');
   return (
-    <div class="shell">
-      <div class="toolbar" role="group" aria-label="Actions">
-        <p class="what"><strong>{p.id ? 'Your Fork' : 'A new Fork'}</strong><span class="meta">{p.id ? STATUS[p.status] : 'Not saved yet'}</span></p>
-        {editable && <button class="btn" form="fork" name="intent" value="save">Save draft</button>}
-        {p.id && <a class="btn" href={`/j/${p.id}`}>{p.status === 'published' ? 'Read it' : 'Preview'}</a>}
-        {p.id && <Export base={`/studio/fork/${p.id}`} />}
-        {editable && <button class="btn primary" form="fork" name="intent" value="submit">Submit for review</button>}
-      </div>
-      <div class="desk fork">
-      <div class="desk-main read">
-        <h1>{p.id ? doc.title || 'Untitled Fork' : 'Offer a different path'}</h1>
-        {p.parent && (
-          <details class="fold">
-            <summary>Branching from ‘{p.parent.title}’</summary>
-            <p>{excerpt(p.parent.body, 280)} <a href={`/j/${p.parent.id}`}>Read it in full</a></p>
-          </details>
-        )}
-        {p.id && <ReviewNote status={p.status} note={p.reviewNote} />}
-        {p.notice && <Notice>{p.notice}</Notice>}
-        {editable ? (
-          <form method="post" action={p.id ? `/studio/fork/${p.id}` : '/studio/fork'} id="fork">
-            <input type="hidden" name="from" value={p.parent?.id ?? ''} />
-            <input type="hidden" name="choice" value={p.choiceNumber ? String(p.choiceNumber) : ''} />
+    <div class="studio">
+      <h1 class="sr">{id ? 'Your Fork' : 'Add a quick Fork'}</h1>
+      {id ? <p class="back"><a href="/studio/fork">Back to Create</a></p> : <><ModeSwitch mode="fork" /><YourWork work={p.work} /></>}
+      <ReviewNote status={p.status} note={p.reviewNote} />
+      {p.notice && !errors.length && <Notice>{p.notice}</Notice>}
+      {errors.length > 0 && <IssueList issues={errors} linked />}
+      <Pick parent={p.parent} choice={p.choice} q={p.q} targets={p.targets} fixed={!!id} />
+      <form method="post" action={id ? base : '/studio/fork'} id="fork">
+        <Field label="What happened in your case?" name="body" value={account} rows={7} maxlength={4000} count hint="A few sentences is plenty. Leave out real names." />
+        <p class="hint" data-total data-min={LIMITS.forkWords.min} data-max={LIMITS.forkWords.max}></p>
+        <Field label="What would you tell someone facing the same choice?" optional name="outcome" value={old ? '' : doc.outcome} rows={3} maxlength={1600} />
+        <div class="panels">
+          <Panel title="Add sources" id="add-sources" note={doc.citations.length || 'Optional'} open={doc.citations.length > 0 || errors.some((i) => SUMMARY_TARGET[i.code] === 'add-sources')}>
+            <p class="hint">Anything readers could check for themselves. To point to one in your text, write [^1], [^2] or [^3].</p>
+            {cites.map((c, i) => (
+              <fieldset class="field cite-row">
+                <legend>Source {i + 1}</legend>
+                <label>Title <input name={`cite-title-${i}`} value={c.title} maxlength={240} /></label>
+                <label>Web address <input name={`cite-url-${i}`} value={c.url} type="url" pattern="https://.*" title="An address starting https://" placeholder="https://" maxlength={500} /></label>
+                <label>Who published it <input name={`cite-publisher-${i}`} value={c.publisher} maxlength={120} /></label>
+                <label>Date <input name={`cite-date-${i}`} value={c.date} maxlength={40} placeholder="8 September 1854" /></label>
+              </fieldset>
+            ))}
+          </Panel>
+          <Panel title="More options" id="more-options" note={STAMP_LABEL[doc.stamp]} open={errors.some((i) => i.code === 'choice')}>
             <fieldset class="field">
-              <legend>How does it join?</legend>
-              {Object.entries(FORK_TYPE_TEXT).map(([value, [label, text]]) => (
-                <label class="check"><input type="radio" name="type" value={value} checked={doc.type === value} /> <span><strong>{label}.</strong> {text}</span></label>
-              ))}
-            </fieldset>
-            <Field label="Headline" name="title" value={doc.title} maxlength={120} hint="What was different, in a line." />
-            <Field label="What was different" name="body" value={doc.body} rows={5} maxlength={2400} count />
-            <Field label="What was decided" name="decision" value={doc.decision} rows={3} maxlength={1200} count />
-            <Field label="What happened" name="outcome" value={doc.outcome} rows={4} maxlength={1600} count />
-            {words}
-
-            <fieldset class="field">
-              <legend>Stamp</legend>
+              <legend>Type of story</legend>
               {STAMPS.map((s) => (
-                <label class="check"><input type="radio" name="stamp" value={s} checked={doc.stamp === s} /> <span><strong>{s}.</strong> {STAMP_INFO[s].meaning}</span></label>
+                <label class="check"><input type="radio" name="stamp" value={s} checked={doc.stamp === s} /> <span><strong>{STAMP_LABEL[s]}.</strong> {STAMP_INFO[s].meaning}</span></label>
               ))}
-              <p class="hint">For a LIVED REPORT, leave out real names, employers and places small enough to point to someone.</p>
             </fieldset>
-            <Field label="Field or trade" name="domain" value={doc.domain} maxlength={60} placeholder="District nursing" />
-            <div class="field">
-              <label for="f-disclosure">AI disclosure</label>
-              <select id="f-disclosure" name="disclosure">{floor.map((d) => <option selected={d === doc.aiDisclosure}>{d}</option>)}</select>
-              {p.aiFloor && <p class="hint">An AI tool has worked on this draft, so the disclosure starts at ‘{p.aiFloor}’.</p>}
-            </div>
-            <div class="panels">
-            <Panel title="Sources" note={doc.citations.length || 'Optional'} open={doc.citations.length > 0}>
-              <p class="hint">Needed for DOCUMENTED. Refer to them in the text as [^1], [^2] and [^3].</p>
-              {cites.map((c, i) => (
-                <fieldset class="field cite-row">
-                  <legend>Source {i + 1}</legend>
-                  <label>Title <input name={`cite-title-${i}`} value={c.title} maxlength={240} /></label>
-                  <label>Publisher <input name={`cite-publisher-${i}`} value={c.publisher} maxlength={120} /></label>
-                  <label>Address <input name={`cite-url-${i}`} value={c.url} type="url" pattern="https://.*" title="An address starting https://" placeholder="https://" maxlength={500} /></label>
-                  <label>Date <input name={`cite-date-${i}`} value={c.date} maxlength={40} placeholder="8 September 1854" /></label>
-                </fieldset>
-              ))}
-            </Panel>
-            <Panel title="Follow-up choices" note={doc.choices.length || 'Optional'} open={doc.choices.length > 0}>
-              <p class="hint">If your case turned on a second decision, give readers both options and what came of each.</p>
+            <Field label="Title" optional name="title" value={isAutoTitle(doc.title, doc.body) ? '' : doc.title} maxlength={120} hint="Left blank, your first sentence is used." />
+            <Select label="How does it relate to that story?" name="type" value={doc.type} options={RELATION} />
+            <Field label="Trade or topic" optional name="domain" value={doc.domain} maxlength={60} placeholder="District nursing" />
+            <Select label="How it was written" name="disclosure" value={doc.aiDisclosure} options={floor.map((d) => [d, DISCLOSURE_LABEL[d]])} hint={p.aiFloor ? 'One of the AI tools has worked on this draft, so that stays on the label.' : undefined} />
+            <fieldset class="field">
+              <legend>A next choice for readers</legend>
+              <p class="hint">If your case turned on a second decision, give both options and what came of each.</p>
               {follow.map((c, i) => (
-                <fieldset class="field">
-                  <legend>Choice {i + 1}</legend>
+                <div class="next-choice">
                   <input type="hidden" name={`choice-id-${i}`} value={c.id} />
-                  <label>Wording <input name={`choice-label-${i}`} value={c.label} maxlength={220} /></label>
-                  <label>Outcome <textarea name={`choice-outcome-${i}`} rows={3} maxlength={1600} data-grow>{c.outcome}</textarea></label>
-                </fieldset>
+                  <label>Choice {i + 1} <input name={`choice-label-${i}`} value={c.label} maxlength={220} /></label>
+                  <label>What came of it <textarea name={`choice-outcome-${i}`} rows={2} maxlength={1600} data-grow>{c.outcome}</textarea></label>
+                </div>
               ))}
-            </Panel>
-            <Panel title="Link to another Junction" note={doc.links.length || 'Optional'} open={doc.links.length > 0}>
-              <label>Its address on this site <input name="link" value={doc.links[0] ? `/j/${doc.links[0].to}` : ''} maxlength={300} placeholder="/j/…" /></label>
-              {doc.links[0]?.title && <p class="hint">Now linked to ‘{doc.links[0].title}’.</p>}
-            </Panel>
-            </div>
-          </form>
-        ) : (
-          <>
-            <Prose md={doc.body} citations={doc.citations.length} />
-            <Prose md={doc.decision} citations={doc.citations.length} />
-            <Prose md={doc.outcome} citations={doc.citations.length} />
-            {p.status !== 'hidden' && (
-              <form method="post" action={`/studio/fork/${p.id}/withdraw`}>
-                <p>{p.status === 'published' ? 'To change it, take it down first. It goes back to review when you submit it again.' : 'To change it, take it out of the queue first.'}</p>
-                <button class="btn">{p.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
-              </form>
-            )}
-          </>
-        )}
-        {p.id && <Delete base={`/studio/fork/${p.id}`} />}
-      </div>
-      <aside class="notes" aria-labelledby="notes-title">
-        <h2 id="notes-title">Notes</h2>
-        {p.issues.length ? <IssueList issues={p.issues} /> : <p class="hint">{p.id ? 'Nothing needs fixing.' : 'Save a draft and anything that needs attention will be listed here.'}</p>}
-        {p.id && (
-          <>
-            <p class="hint">The AI tools read your saved draft. They ask questions and never rewrite your words.</p>
+            </fieldset>
+            <Field label="Link to another story here" optional name="link" value={doc.links[0] ? `/j/${doc.links[0].to}` : ''} maxlength={300} placeholder="/j/…" hint={doc.links[0]?.title ? `Now linked to ‘${doc.links[0].title}’.` : 'Paste its address.'} />
+          </Panel>
+        </div>
+      </form>
+      {id && (
+        <div class="panels after">
+          <Panel title="Check draft" id="check" note={advice.length ? `${advice.length} worth a look` : undefined} open={advice.length > 0}>
+            {advice.length ? <IssueList issues={advice} linked /> : <p>Nothing needs fixing that we can see.</p>}
+            <p class="hint">The tools below ask questions about your saved draft. They never rewrite your words.</p>
             <div class="panels">
-              {['editor', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ fork: p.id! }} signedIn />)}
-              <AiTool ai={p.ai} feature="crosslinks" fields={{ junction: p.id }} signedIn />
+              {['editor', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ fork: id }} signedIn />)}
+              <AiTool ai={p.ai} feature="crosslinks" fields={{ junction: id }} signedIn />
             </div>
-          </>
-        )}
-      </aside>
+          </Panel>
+        </div>
+      )}
+      {id && <Keep base={base} />}
+      <div class="actions" role="group" aria-label="Actions">
+        <p class="meta">{id ? 'Saved as a draft' : 'A person reads every Fork before it goes live.'}</p>
+        <button class="quiet" form="fork" name="intent" value="save">Save draft</button>
+        <button class="btn" form="fork" name="intent" value="preview">Preview</button>
+        <button class="btn primary" form="fork" name="intent" value="submit">Publish</button>
       </div>
     </div>
   );
 };
 
-const Delete = ({ base }: { base: string }) => (
-  <details class="fold danger-zone">
-    <summary>Delete this entry</summary>
-    <p>This removes it for good, along with its place in other people’s links.</p>
-    <form method="post" action={`${base}/delete`}><button class="btn danger">Delete permanently</button></form>
-  </details>
-);
-
-/** The composer itself is drawn in the browser. This provides its data, its frame and the parts that need no script. */
-export const ComposerView = (p: { passage: PassageRecord; ai: AiCapability }) => {
-  const { passage } = p;
-  const data = {
-    id: passage.id,
-    slug: passage.slug,
-    status: passage.status,
-    aiFloor: passage.aiFloor,
-    doc: passage.doc,
-    pillars: PILLARS,
-    ai: p.ai,
-  };
-  const editable = passage.status === 'draft' || passage.status === 'returned';
-  const base = `/studio/passage/${passage.id}`;
-  if (!editable) {
-    return (
-      <div class="shell">
-        <div class="toolbar" role="group" aria-label="Actions">
-          <p class="what"><strong>{passage.doc.title}</strong><span class="meta">{STATUS[passage.status]}</span></p>
-          <a class="btn" href={`/p/${passage.slug}`}>{passage.status === 'published' ? 'Read it' : 'Preview'}</a>
-          <Export base={base} />
-        </div>
-        <div class="desk-main">
-          <h1>{passage.doc.title}</h1>
-          <ReviewNote status={passage.status} note={passage.reviewNote} />
-          <p class="standfirst">{passage.status === 'hidden' ? 'A moderator has hidden this Passage.' : passage.status === 'published' ? 'To change it, take it down first. Forks and choices already made stay attached.' : 'To change it, take it out of the queue first.'}</p>
-          {passage.status !== 'hidden' && (
-            <form method="post" action={`${base}/withdraw`}>
-              <button class="btn">{passage.status === 'published' ? 'Take it down to edit' : 'Withdraw to edit'}</button>
-            </form>
-          )}
-          <Delete base={base} />
-        </div>
-      </div>
-    );
+/** The writing page itself is drawn in the browser. This provides its data, its frame and the parts that need no script. */
+export const ComposerView = (p: { passage: PassageRecord | null; doc: PassageDoc; ai: AiCapability; work: Work[] }) => {
+  const { passage, doc } = p;
+  if (passage && passage.status !== 'draft' && passage.status !== 'returned') {
+    return <Resting status={passage.status} note={passage.reviewNote} title={doc.title} base={`/studio/passage/${passage.id}`} read={`/p/${passage.slug}`} />;
   }
+  const data = { id: passage?.id ?? null, slug: passage?.slug ?? null, aiFloor: passage?.aiFloor ?? null, doc, pillars: PILLARS, ai: { enabled: p.ai.enabled } };
   return (
-    <div class="shell composer-page">
-      <ReviewNote status={passage.status} note={passage.reviewNote} />
-      <div id="composer" data-composer>
-        <h1>{passage.doc.title}</h1>
-        <noscript><p class="notice">The Passage composer needs JavaScript. Forks can be written without it.</p></noscript>
-      </div>
-      {/* The composer moves these into its Notes. */}
-      <div id="notes-tools" class="panels">
-        {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage.id }} signedIn />)}
+    <div class="studio">
+      <h1 class="sr">{passage ? doc.title || 'Untitled Passage' : 'Write a Passage'}</h1>
+      {passage ? <p class="back"><a href="/studio">Back to Create</a></p> : <><ModeSwitch mode="passage" /><YourWork work={p.work} /></>}
+      {passage && <ReviewNote status={passage.status} note={passage.reviewNote} />}
+      <noscript><p class="notice">Writing a Passage needs JavaScript. A <a href="/studio/fork">quick Fork</a> can be written without it.</p></noscript>
+      <div id="composer" class="composer" data-composer></div>
+      {/* The composer moves these into ‘Check draft’. */}
+      <div id="notes-tools" class="panels" hidden>
+        {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage?.id ?? '' }} signedIn />)}
       </div>
       <script type="application/json" id="composer-data" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
-      <Delete base={base} />
     </div>
   );
 };

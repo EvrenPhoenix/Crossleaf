@@ -8,7 +8,7 @@ import type { Hit } from '../db/search';
 import { escapeHtml } from '../lib/markdown';
 import { type EdgeType, type Stamp } from '../lib/schema';
 import { plural, stampText } from '../lib/text';
-import { Art, EDGE_LABEL, Panel, PassageRow, placeOf, shareOf, StampMark } from './parts';
+import { EDGE_LABEL, Panel, PassageRow, placeOf, shareOf, StampMark } from './parts';
 
 const mark = (snippet: string) =>
   escapeHtml(snippet.replace(/\*\*|\[\^\d+\]/g, '')).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
@@ -38,7 +38,7 @@ export const ExploreView = (p: {
     <div class="shell page">
       <div class="page-head"><h1>Explore</h1></div>
       <form method="get" action="/explore" role="search" class="finder">
-        <label for="q" class="sr">Search Passages, Junctions and Forks</label>
+        <label for="q" class="sr">Search every story, step and Fork</label>
         <div class="search-line">
           <input id="q" type="search" name="q" value={p.q} placeholder="A trade, a place, a kind of decision" maxlength={200} autocomplete="off" />
           <button class="btn primary">Search</button>
@@ -74,7 +74,6 @@ export const ExploreView = (p: {
           {p.widened.length > 0 && <p class="hint">Also looked for: {p.widened.join(', ')}.</p>}
           {!p.hits.length && (
             <div class="empty">
-              <Art scene="compass" scale={3} />
               <p>Try a single word, or a different tab. You could also <a href="/explore">browse everything</a>.</p>
             </div>
           )}
@@ -85,7 +84,7 @@ export const ExploreView = (p: {
                 <p dangerouslySetInnerHTML={{ __html: mark(h.snippet) }} />
                 <p class="meta cues">
                   <StampMark stamp={h.stamp} isSeed={h.isSeed} />
-                  <span>{{ passage: 'Passage', junction: 'Junction', fork: 'Fork' }[h.kind]}, {h.context}</span>
+                  <span>{[{ passage: 'Passage', junction: 'Step', fork: 'Fork' }[h.kind], h.context].filter(Boolean).join(', ')}</span>
                 </p>
               </li>
             ))}
@@ -98,7 +97,7 @@ export const ExploreView = (p: {
             {p.passages.length ? (
               <ul class="entries two">{p.passages.map((s) => <PassageRow p={s} />)}</ul>
             ) : (
-              <div class="empty"><Art scene="compass" scale={3} /><p>No Passages of this kind yet. <a href="/studio">Write the first</a>, or <a href="/explore">browse everything</a>.</p></div>
+              <div class="empty"><p>No Passages of this kind yet. <a href="/studio">Write the first</a>, or <a href="/explore">browse everything</a>.</p></div>
             )}
           </section>
           <div class="panels">
@@ -119,7 +118,7 @@ export const ExploreView = (p: {
                   {p.crossings.map((x) => (
                     <li>
                       <a href={`/j/${x.from.id}`}>{x.from.title}</a>
-                      <span class="meta">{x.from.domain}. {EDGE_LABEL[x.type].out} <a href={`/j/${x.to.id}`}>{x.to.title}</a>, {x.to.domain}</span>
+                      <span class="meta">{x.from.domain && `${x.from.domain}. `}{EDGE_LABEL[x.type].out} <a href={`/j/${x.to.id}`}>{x.to.title}</a>{x.to.domain && `, ${x.to.domain}`}</span>
                     </li>
                   ))}
                 </ul>
@@ -155,7 +154,7 @@ export const AuthorView = (p: { name: string; handle: string; bio: string; isSee
     {p.forks.length > 0 && (
       <section>
         <h2>Forks</h2>
-        <ul class="lines">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {f.domain}</span></li>)}</ul>
+        <ul class="lines">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{[stampText(f), f.domain].filter(Boolean).join(', ')}</span></li>)}</ul>
       </section>
     )}
     {!p.passages.length && !p.forks.length && <p>Nothing published yet.</p>}

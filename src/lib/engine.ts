@@ -102,7 +102,7 @@ export interface Step {
 }
 export interface Replay {
   steps: Step[];
-  /** Where the reader now stands; null once an ending has been reached. */
+  /** Where the reader now stands: a step still to be decided, or a closing step with no choices. Null after a choice that ends the story. */
   current: JunctionDoc | null;
   state: State;
   finished: boolean;
@@ -131,6 +131,7 @@ export function replay(graph: Graph, path: readonly string[]): Replay {
       break;
     }
     current = next;
+    finished = !next.choices.length;
   }
   return { steps, current, state, finished, path: steps.map((s) => s.choice.id) };
 }

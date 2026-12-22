@@ -14,29 +14,10 @@ export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
   SCENARIO: { slug: 'scenario', meaning: 'A thought experiment. Openly invented, never testimony.' },
 };
 
-/** The three stamps differ by line as well as by word: solid, dashed or dotted. */
+/** The three types of story differ by line as well as by word: solid, dashed or dotted. */
 export const StampMark = ({ stamp, isSeed = false }: { stamp: Stamp; isSeed?: boolean }) => (
   <span class={`stamp ${STAMP_INFO[stamp].slug}`} title={STAMP_INFO[stamp].meaning}>{stampText({ stamp, isSeed })}</span>
 );
-
-/**
- * A pixel print, painted by client/art. Each scene is code, not a file, and is drawn again when the theme changes.
- * It is decoration beside words that say the same, so it is hidden from screen readers.
- */
-export const Art = ({ scene, scale = 2 }: { scene: string; scale?: 2 | 3 | 4 }) => (
-  <span class={`art x${scale}`} aria-hidden="true"><canvas data-art={scene} width={72} height={48}></canvas></span>
-);
-
-/** Seed Passages have a scene of their own. Others take one of the neutral ones, always the same for each. */
-const SCENES: Record<string, string> = {
-  'the-listening-stick': 'street',
-  'broad-street-september-1854': 'pump',
-  'the-last-sailing': 'sea',
-  'words-in-the-room': 'door',
-  'the-sixty-day-clock': 'desk',
-};
-const NEUTRAL = ['crossroads', 'library', 'compass'];
-export const sceneOf = (slug: string) => SCENES[slug] ?? NEUTRAL[[...slug].reduce((n, x) => n + x.charCodeAt(0), 0) % NEUTRAL.length]!;
 
 export const Byline = ({ author }: { author: Author }) => <a href={`/u/${author.handle}`}>{author.name}</a>;
 
@@ -202,17 +183,14 @@ export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: n
   );
 };
 
-export const PassageRow = ({ p, scale }: { p: PassageSummary; scale?: 2 | 3 }) => (
+export const PassageRow = ({ p }: { p: PassageSummary }) => (
   <li class="entry">
-    <Art scene={sceneOf(p.slug)} scale={scale} />
-    <div>
-      <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
-      <p>{p.standfirst}</p>
-      <p class="meta cues">
-        <StampMark {...p} />
-        <span>{minutes(p)} minutes</span>
-      </p>
-    </div>
+    <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
+    <p>{p.standfirst}</p>
+    <p class="meta cues">
+      <StampMark {...p} />
+      <span>{minutes(p)} minutes</span>
+    </p>
   </li>
 );
 
@@ -234,6 +212,7 @@ export const Notice = ({ children }: { children: Child }) => <p class="notice" r
 
 export const Field = (p: {
   label: string;
+  optional?: boolean;
   name: string;
   value?: string;
   hint?: Child;
@@ -262,7 +241,7 @@ export const Field = (p: {
   };
   return (
     <div class="field">
-      <label for={id}>{p.label}</label>
+      <label for={id}>{p.label}{p.optional && <span class="optional"> (optional)</span>}</label>
       {p.hint && <p class="hint" id={`${id}-hint`}>{p.hint}</p>}
       {p.rows ? (
         <textarea {...shared} rows={p.rows} data-count={p.count} data-grow>{p.value ?? ''}</textarea>

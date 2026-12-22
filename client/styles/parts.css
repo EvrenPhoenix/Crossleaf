@@ -35,9 +35,10 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-8) var(--s-24); }
 
   /* Small print */
-  .n { font-family: var(--mono); font-size: 0.8125em; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .n { font-family: var(--figures); font-size: 0.8125em; letter-spacing: -0.01em; }
   .meta { font: 400 var(--t-small)/1.5 var(--sans); color: var(--muted); }
   .meta.cues { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-16); }
+  .optional { font-weight: 400; color: var(--muted); }
   .hint { font: 400 0.875rem/1.5 var(--sans); color: var(--muted); }
   .standfirst { font: 400 1.25rem/1.5 var(--reading); color: var(--muted); max-width: 60ch; }
   .tag { display: inline-block; margin-left: var(--s-8); font: 500 var(--t-small)/1.4 var(--sans); color: var(--accent); }
@@ -52,15 +53,8 @@
   .prose { font: 400 var(--t-prose)/1.65 var(--reading); max-width: 66ch; }
   .prose > * + * { margin-top: 1.05em; }
   .prose blockquote { padding-left: var(--s-24); border-left: 1px solid var(--edge); margin-inline: 0; }
-  .cite { font: 500 0.6875em/1 var(--mono); vertical-align: 0.45em; margin-left: 0.15em; padding: 0.3em 0.25em; text-decoration: none; color: var(--accent); }
+  .cite { font: 500 0.6875em/1 var(--figures); vertical-align: 0.45em; margin-left: 0.15em; padding: 0.3em 0.25em; text-decoration: none; color: var(--accent); }
   .cite:hover { text-decoration: underline; }
-
-  /* Pixel prints. A canvas is always a whole number of screen pixels to each of its own; the frame crops the rest. */
-  .art { --px: 2; display: grid; place-content: center; overflow: hidden; background: var(--print-dark); flex: none; width: calc(72px * var(--px)); height: calc(48px * var(--px)); }
-  .art canvas { display: block; image-rendering: pixelated; width: calc(72px * var(--px)); height: calc(48px * var(--px)); }
-  .art.x3 { --px: 3; }
-  .art.x4 { --px: 4; }
-  @media (scripting: none) { .art, .plate { display: none; } }
 
   /* Folded sections */
   .panels { margin-top: var(--s-48); border-top: 1px solid var(--rule); }
@@ -92,16 +86,15 @@
   .lines li > p:not(.meta) { color: var(--muted); max-width: 62ch; }
   .sources { display: grid; gap: var(--s-8); counter-reset: none; }
   .sources li { display: list-item; list-style: decimal; margin-left: 1.75rem; padding-left: var(--s-8); }
-  .sources li::marker { font: 0.8125rem var(--mono); color: var(--muted); }
+  .sources li::marker { font: 0.8125rem var(--figures); color: var(--muted); }
   .sources li:target { background: var(--wash); }
 
-  /* Entries: a picture and what it leads to */
-  .entry { display: grid; grid-template-columns: auto 1fr; gap: var(--s-24); align-items: start; }
-  .entry > div { display: grid; gap: var(--s-8); min-width: 0; }
-  .entry h3 { font-size: 1.625rem; line-height: 1.12; }
+  /* Entries */
+  .entry { display: grid; gap: var(--s-8); align-content: start; border-top: 1px solid var(--rule); padding-block: var(--s-24); }
+  .entry h3 { font-size: 1.375rem; line-height: 1.25; }
   .entry h3 a, .hit h3 a { text-decoration: none; }
   .entry h3 a:hover, .hit h3 a:hover { text-decoration: underline 1px; text-underline-offset: 0.15em; }
-  .entry p:not(.meta) { font: 400 1rem/1.5 var(--reading); color: var(--muted); }
+  .entry p:not(.meta) { font: 400 1rem/1.55 var(--reading); color: var(--muted); max-width: 56ch; }
 
   /* Fields */
   .field { display: grid; gap: var(--s-8); width: 100%; }
@@ -148,7 +141,7 @@
   .drawer .column { padding-inline: var(--s-24); }
   .sheet { position: fixed; inset: 0; margin: auto; width: min(26rem, calc(100% - 2rem)); height: fit-content; border: 1px solid var(--edge); border-radius: 6px; padding: var(--s-32); }
   .sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem var(--s-24); margin-block: var(--s-24) var(--s-32); align-items: center; }
-  kbd, .key { display: inline-grid; place-content: center; min-width: 1.75rem; height: 1.75rem; padding-inline: 0.375rem; border: 1px solid var(--edge); border-radius: 3px; font: 0.8125rem/1 var(--mono); background: var(--surface); }
+  kbd, .key { display: inline-grid; place-content: center; min-width: 1.75rem; height: 1.75rem; padding-inline: 0.375rem; border: 1px solid var(--edge); border-radius: 3px; font: 0.8125rem/1 var(--figures); background: var(--surface); }
 
   /* AI answers */
   .ai-result { display: grid; gap: var(--s-16); padding: var(--s-16) 0 0; width: 100%; }
