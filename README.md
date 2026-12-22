@@ -83,6 +83,17 @@ Deploy from your own machine or a CI job. A sandbox whose proxy replaces the `Au
 
 Wrangler prints the `workers.dev` address. Check it with `npm run smoke -- https://<that address>`.
 
+**Deploying from GitHub.** `.github/workflows/deploy.yml` checks every pull request, then applies migrations and deploys whenever `main` changes. It never runs the seed. To set it up:
+
+1. In Cloudflare, open **Manage account → Account API tokens** and create a custom token called `github-actions-crossleaf`. Give it, on this account only: *Workers Scripts: Edit*, *D1: Edit* and *Account Settings: Read*. Set an expiry date and note when to renew it.
+2. Store it, with the account ID, as repository secrets. Each command asks for the value, so neither ends up in your shell history:
+   ```sh
+   gh secret set CLOUDFLARE_API_TOKEN --repo EvrenPhoenix/crossleaf
+   gh secret set CLOUDFLARE_ACCOUNT_ID --repo EvrenPhoenix/crossleaf
+   ```
+
+Cloudflare cannot limit such a token to one Worker, so it could change others on the same account. GitHub does not give secrets to pull requests from forks.
+
 **First administrator.** Register on the site, then either:
 
 ```sh
