@@ -32,8 +32,11 @@ async function show(page: { doc: Document; url: string }, push: boolean) {
     document.title = page.doc.title;
   };
   if (push) history.pushState({ swap: true }, '', page.url);
-  if (document.startViewTransition && !still.matches) await document.startViewTransition(swap).updateCallbackDone;
-  else swap();
+  if (document.startViewTransition && !still.matches) {
+    const transition = document.startViewTransition(swap);
+    transition.ready.catch(() => {}); // Rejects when a quicker key press overtakes it, which is harmless.
+    await transition.updateCallbackDone;
+  } else swap();
   prepare(next);
   settle(next);
 }

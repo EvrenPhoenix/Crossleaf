@@ -7,7 +7,7 @@
   "build": {
     // Bundles the browser code and fonts into dist/client and writes the asset manifest.
     "command": "node scripts/build.mjs",
-    "watch_dir": ["client", "src/lib"]
+    "watch_dir": ["client", "src"]
   },
   "assets": {
     "directory": "./dist/client"

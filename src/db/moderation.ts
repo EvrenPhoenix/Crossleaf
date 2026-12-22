@@ -1,3 +1,4 @@
+import { DAY } from '../config';
 import { randomId } from '../lib/crypto';
 import { all, type DB, first } from './core';
 import type { TargetType } from './social';
@@ -80,3 +81,19 @@ export async function queueSize(db: DB): Promise<number> {
   );
   return r?.n ?? 0;
 }
+
+export interface Week {
+  readers: number;
+  started: number;
+  finished: number;
+  joined: number;
+}
+/** The whole of the site's analytics: a week's totals, counted from rows that exist anyway. */
+export const lastWeek = (db: DB, now = Date.now()) =>
+  first<Week>(
+    db.prepare(
+      `SELECT COUNT(DISTINCT reader_key) AS readers, COUNT(*) AS started, COUNT(completed_at) AS finished,
+              (SELECT COUNT(*) FROM users WHERE is_seed = 0 AND created_at > ?1) AS joined
+         FROM runs WHERE started_at > ?1`,
+    ).bind(now - 7 * DAY),
+  );

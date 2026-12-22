@@ -1,17 +1,20 @@
 import type { AiCapability } from '../ai/service';
 import type { Card, JunctionRecord } from '../db/junctions';
-import { type LogEntry, REPORT_REASONS, type Report } from '../db/moderation';
+import { type LogEntry, REPORT_REASONS, type Report, type Week } from '../db/moderation';
 import type { PassageRecord, PassageSummary } from '../db/passages';
 import type { User } from '../db/users';
-import { formatDate } from '../lib/text';
+import { formatDate, plural } from '../lib/text';
 import type { Issue } from '../lib/validator';
 import { AiTool } from './ai';
 import { Field, Prose, Select, Sources, StampMark } from './parts';
 import { IssueList } from './studio';
 
-export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; q: string }) => (
+export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; week: Week; q: string }) => (
   <div class="column">
     <h1>Moderation desk</h1>
+    <p class="meta">
+      In the last seven days {plural(p.week.readers, 'reader')} began {plural(p.week.started, 'walk')} and finished {p.week.finished}. {plural(p.week.joined, 'person', 'people')} joined.
+    </p>
     <section>
       <h2>Reports ({p.reports.length})</h2>
       {p.reports.length ? (

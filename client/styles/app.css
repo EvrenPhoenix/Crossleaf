@@ -86,7 +86,7 @@ html.js [data-nojs] { display: none; }
 .prefs { position: relative; }
 .prefs > summary { list-style: none; font-family: var(--serif); font-size: 1.1rem; }
 .prefs > summary::-webkit-details-marker { display: none; }
-.prefs form { position: absolute; right: 0; top: calc(100% + 0.6rem); z-index: 5; width: 17.5rem; background: var(--paper); border: 1px solid var(--edge); border-radius: 4px; padding: 1.1rem; display: grid; gap: 1rem; box-shadow: 0 12px 32px -18px rgb(0 0 0 / 0.45); }
+.prefs form { position: absolute; right: 0; top: calc(100% + 0.6rem); z-index: 5; width: 19rem; background: var(--paper); border: 1px solid var(--edge); border-radius: 4px; padding: 1.1rem; display: grid; gap: 1rem; box-shadow: 0 12px 32px -18px rgb(0 0 0 / 0.45); }
 .prefs legend { color: var(--soft); font-size: 0.875rem; margin-bottom: 0.35rem; padding: 0; }
 .segments { display: flex; border: 1px solid var(--edge); border-radius: 3px; overflow: hidden; }
 .segments label { flex: 1; position: relative; text-align: center; font-size: 0.875rem; }
@@ -124,6 +124,7 @@ html.js [data-nojs] { display: none; }
 .link { font: inherit; color: inherit; background: none; border: 0; padding: 0.2rem 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 0.2em; }
 .link:hover { color: var(--accent); }
 .inline { display: inline; }
+.checks .link { display: inline; text-align: left; padding: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
 
 /* The three stamps, told apart by line: solid, dashed, dotted. */
@@ -160,7 +161,7 @@ html.js [data-nojs] { display: none; }
 .leaf > aside:empty { min-height: 1px; }
 
 .vein { font-size: 0.925rem; line-height: 1.35; padding-top: 0.6rem; color: var(--soft); }
-.vein > p a { color: var(--ink); text-decoration: none; }
+.vein > p a { color: var(--ink); }
 .vein ol { list-style: none; padding: 0; margin: 1.1rem 0 0 0.25rem; }
 .vein li { position: relative; padding: 0 0 1.5rem 1.7rem; border-left: 2px var(--line, solid) var(--edge); }
 .vein li:last-child { padding-bottom: 0.2rem; }
@@ -279,8 +280,8 @@ textarea { font-family: var(--read); font-size: 1.12rem; line-height: 1.5; resiz
 input::placeholder { color: var(--soft); opacity: 1; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 0; }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; margin: 0; flex: none; }
-.check { display: flex; gap: 0.7rem; align-items: baseline; padding: 0.3rem 0; font-weight: 400; }
-.check input { transform: translateY(0.15rem); }
+.check, .field > label.check { display: flex; gap: 0.7rem; align-items: baseline; padding: 0.3rem 0; font-weight: 400; }
+.check input { transform: translateY(0.15rem); flex: none; margin: 0; }
 .words { font: 0.8125rem var(--mono); color: var(--soft); text-align: right; margin: 0.25rem 0 0; }
 .cite-row label, .fork-form details label { display: block; margin-bottom: 0.6rem; font-size: 0.925rem; }
 .fork-form details { border-top: 1px solid var(--rule); padding: 0.8rem 0; }
@@ -304,11 +305,12 @@ dialog::backdrop { background: rgb(10 14 12 / 0.4); }
 
 /* --- Composer ---------------------------------------------------------- */
 .composer-page > header { max-width: 66rem; margin: 0 auto 1rem; }
-.composer .title { font-family: var(--read); font-size: 2.1rem; line-height: 1.15; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 0.3rem 0; }
+.composer .title { font-family: var(--read); font-size: 2.1rem; line-height: 1.15; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 0.3rem 0; margin-bottom: 1.2rem; }
 .composer .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0 1.25rem; }
 .composer label { display: block; font-size: 0.925rem; font-weight: 500; margin-bottom: 1rem; }
 .composer label > :is(input, textarea, select) { margin-top: 0.3rem; font-weight: 400; }
-.composer label.check { display: flex; margin: 0; }
+.composer label.check { display: flex; margin: 0; padding: 0.35rem 0; }
+.composer-page > .manage { max-width: 66rem; margin-inline: auto; }
 .composer .check input { margin-top: 0; }
 .cards { list-style: none; padding: 0; counter-reset: card; }
 .card { border: 1px solid var(--rule); border-radius: 5px; margin-bottom: 1rem; }
@@ -323,6 +325,7 @@ dialog::backdrop { background: rgb(10 14 12 / 0.4); }
 .effects :is(select, input) { width: auto; flex: 1 1 5rem; padding: 0.35rem 0.5rem; font-size: 0.925rem; }
 .vars .row { align-items: end; border-top: 1px solid var(--rule); padding-top: 0.8rem; }
 .vars .row label { flex: 1 1 6.5rem; margin-bottom: 0.8rem; }
+.vars .row > .link { margin-bottom: 1.35rem; }
 .small { font-size: 0.875rem; padding: 0.35rem 0.75rem; }
 .savebar { display: flex; flex-wrap: wrap; gap: 0.7rem 1.1rem; align-items: center; }
 .savebar .meta { margin-left: auto; }

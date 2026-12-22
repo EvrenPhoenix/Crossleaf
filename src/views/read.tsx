@@ -8,7 +8,7 @@ import { citationMarks } from '../lib/markdown';
 import type { Choice, JunctionDoc, Stamp, StateVar } from '../lib/schema';
 import { formatDate, formatDay, plural } from '../lib/text';
 import { AiTool } from './ai';
-import { Byline, Connections, CopyText, PassageRow, placeOf, Prose, Provenance, shareOf, Sources, Splits, stampClass, StampMark, StateList } from './parts';
+import { Byline, Connections, CopyText, PassageRow, placeOf, Prose, Provenance, shareOf, outOf, Sources, Splits, stampClass, StampMark, StateList } from './parts';
 
 /** Choices before the reader has committed: real buttons in a real form, so they work without scripts. */
 export const ChoiceForm = (p: {
@@ -211,6 +211,7 @@ export interface PathRow {
   number: number;
   share: number;
   total: number;
+  seed: number;
   same: boolean;
 }
 export const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; record: boolean; own: boolean }) => (
@@ -223,7 +224,7 @@ export const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: s
           <div>
             <h3>{own ? <a href={`/p/${slug}/${r.number}`} data-swap>{r.step.junction.title}</a> : <a href={`/j/${r.step.junction.id}`}>{r.step.junction.title}</a>}</h3>
             <p>{r.step.choice.label}{record && r.step.choice.onRecord && <span class="tag">On record</span>}</p>
-            <p class="n">{r.share}% of {r.total.toLocaleString('en-GB')} chose the same{!r.same && ', where most went another way'}</p>
+            <p class="n">{r.share}% of {outOf(r)} chose the same{!r.same && ', where most went another way'}</p>
           </div>
           {own && (
             <form method="post" action={`/p/${slug}/rewind`} data-swap class="inline">
@@ -263,6 +264,7 @@ export const EndView = (p: {
             : `You parted from the largest group at ${apart} of ${p.rows.length} Junctions.`}
           {doc.stamp === 'DOCUMENTED' && ` Your choices matched the record at ${recorded}.`}
           {p.run.rewinds > 0 && ` You rewound ${plural(p.run.rewinds, 'time')}; only your first choices are counted.`}
+          {p.rows.some((r) => r.seed) && ' For now these splits lean on illustrative figures from launch.'}
         </p>
         <PathList rows={p.rows} slug={slug} record={doc.stamp === 'DOCUMENTED'} own />
         <CopyText text={p.share} />
@@ -327,7 +329,7 @@ export const JunctionPage = (p: {
         {card.status !== 'published' && <p class="notice">This entry is not public. Status: {card.status}.</p>}
         <h1 tabindex={-1} data-focus>{card.title}</h1>
         <p class="meta">
-          {fork ? <>Fork by <Byline author={card.author} />{card.domain && `, ${card.domain}`}</> : <>From <a href={`/p/${card.passage!.slug}`}>{card.passage!.title}</a>, by <Byline author={card.author} /></>}
+          {fork ? <>Fork by <Byline author={card.author} />{card.domain && `, ${card.domain}`}</> : <>From <a href={`/p/${card.passage!.slug}`}>{card.passage!.title}</a>, by <Byline author={card.author} /></>} · <StampMark stamp={card.stamp} />
         </p>
         {fork?.parent && (
           <p class="lineage">

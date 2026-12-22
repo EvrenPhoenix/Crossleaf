@@ -30,7 +30,7 @@ export function validatePassage(doc: PassageDoc): Issue[] {
     issues.push({ level, code, message, junctionId, choiceId });
 
   if (!doc.title.trim()) add('error', 'title', 'Give the Passage a title.');
-  if (countWords(doc.standfirst) < 8) add('error', 'standfirst', 'Write a standfirst of a sentence or two.');
+  if (countWords(doc.standfirst) < 8) add('error', 'standfirst', 'Write a standfirst of a sentence or two, at least eight words.');
   if (!doc.domain.trim()) add('error', 'domain', 'Name the trade or field, such as ‘Water leakage’.');
 
   const { junctions } = doc;

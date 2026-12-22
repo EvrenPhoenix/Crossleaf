@@ -24,7 +24,7 @@ export const DAY = 24 * HOUR;
 export const RATES = {
   forksPerWeek: { new: 3, trusted: 12 },
   passagesPerWeek: { new: 1, trusted: 4 },
-  register: { limit: 5, window: DAY },
+  register: { limit: 10, window: DAY },
   signInByIp: { limit: 30, window: HOUR / 4 },
   signInByHandle: { limit: 8, window: HOUR / 4 },
   recover: { limit: 5, window: HOUR },
