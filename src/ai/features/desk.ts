@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineFeature, HOUSE } from '../feature';
+import { defineFeature, HOUSE, webRefs } from '../feature';
 
 /** Tools for readers, and for the people who look after the site. */
 
@@ -28,7 +28,7 @@ Use only the figures supplied for how others chose. Give two or three trade-offs
 
 export const glossary = defineFeature({
   id: 'glossary',
-  version: 1,
+  version: 2,
   name: 'Reading Notes',
   blurb: 'Plain-English notes on the trade terms and background in this Junction, kept to a few lines.',
   action: 'Explain the terms',
@@ -36,14 +36,16 @@ export const glossary = defineFeature({
   maxTokens: 3000,
   effort: 'low',
   perDay: 20,
-  cacheDays: 180,
+  cacheDays: 60,
+  web: true,
   schema: z.object({
-    terms: z.array(z.object({ term: z.string(), meaning: z.string() })),
+    terms: z.array(z.object({ term: z.string(), meaning: z.string(), web: webRefs })),
     context: z.string().describe('One or two sentences of background, or an empty string'),
   }),
   system: `${HOUSE}
 Your task: explain up to six terms in this Junction that a general reader may not know. One plain sentence each.
-Do not hint at which choice is better or what happens next. Leave out anything you are not sure of.`,
+If a term is a rule, body or practice that may have changed, or one you are not sure of, search the web once or twice first. Common words need no search.
+Explain the words, not the story: say nothing about what is really going on here, which choice is better or what happens next. Leave out anything you are not sure of.`,
 });
 
 export const meaning = defineFeature({

@@ -2,6 +2,7 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { extractKey, isKey, normaliseKey } from '../src/lib/recovery-key';
 import { checkUsername } from '../src/lib/username';
+import { replaceToken, tokenHeader } from './token';
 
 const $ = <T extends Element>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
 
@@ -10,9 +11,10 @@ class Told extends Error {}
 const OFFLINE = 'That did not work. Please check your connection and try again.';
 
 async function post<T = unknown>(path: string, body: object = {}): Promise<T> {
-  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  const reply = (await res?.json().catch(() => null)) as (T & { message?: string }) | null;
+  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...tokenHeader() }, body: JSON.stringify(body) }).catch(() => null);
+  const reply = (await res?.json().catch(() => null)) as (T & { message?: string; csrf?: string }) | null;
   if (!res?.ok || !reply) throw new Told(reply?.message ?? OFFLINE);
+  if (reply.csrf) replaceToken(reply.csrf);
   return reply;
 }
 
@@ -59,7 +61,7 @@ function showKey(key: string, username: string) {
   const hide = $<HTMLButtonElement>('[data-key-hide]', panel)!;
   const go = $<HTMLButtonElement>('button', form)!;
   const groups = key.split('-');
-  const picks = [...crypto.getRandomValues(new Uint32Array(8))].map((n, i) => [n, i] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]).sort((a, b) => a - b);
+  const picks = [...crypto.getRandomValues(new Uint32Array(8))].map((n, i) => [n, i] as const).toSorted((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]).toSorted((a, b) => a - b);
   const boxes = [form.elements.namedItem('first'), form.elements.namedItem('second')] as HTMLInputElement[];
   const saved = form.elements.namedItem('saved') as HTMLInputElement;
 

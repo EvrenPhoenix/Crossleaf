@@ -2,6 +2,8 @@
  * Progressive enhancement for the whole site. Every feature here has a plain HTML equivalent: forms post and
  * links navigate without it. This makes the transitions instant and adds shortcuts, the drawer and copying.
  */
+import { tokenHeader } from './token';
+
 document.documentElement.classList.add('js');
 
 const $ = <T extends Element>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
@@ -18,7 +20,7 @@ const announce = (text: string | undefined) => {
 };
 
 async function load(url: string, init?: RequestInit): Promise<{ doc: Document; url: string }> {
-  const res = await fetch(url, { ...init, headers: { accept: 'text/html' }, credentials: 'same-origin' });
+  const res = await fetch(url, { ...init, headers: { accept: 'text/html', ...(init?.method && tokenHeader()) }, credentials: 'same-origin' });
   if (!res.headers.get('content-type')?.includes('text/html')) throw new Error('not a page');
   return { doc: new DOMParser().parseFromString(await res.text(), 'text/html'), url: res.url };
 }
@@ -68,9 +70,10 @@ function inDrawer(page: { doc: Document }) {
 }
 
 let busy = false;
-async function go(url: string, init: RequestInit | undefined, from: Element, fallback: () => void) {
+async function go(url: string, init: RequestInit | undefined, from: Element, fallback: () => void, pressed?: Element | null) {
   if (busy) return;
   busy = true;
+  pressed?.setAttribute('aria-busy', 'true');
   try {
     const page = await load(url, init);
     if (from.closest('#drawer')) inDrawer(page);
@@ -79,6 +82,7 @@ async function go(url: string, init: RequestInit | undefined, from: Element, fal
     fallback();
   } finally {
     busy = false;
+    pressed?.removeAttribute('aria-busy');
   }
 }
 
@@ -86,28 +90,35 @@ const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !
 
 document.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('a, button');
-  // A click elsewhere closes the reading menu.
+  // A click elsewhere closes the menu.
   for (const menu of document.querySelectorAll<HTMLDetailsElement>('details[data-menu][open]')) {
     if (!menu.contains(e.target as Node)) menu.open = false;
   }
   if (e.target === drawer) drawer.close();
   if (!el) return;
+  // A citation points into a panel that may be closed.
+  if (el instanceof HTMLAnchorElement && el.hash && el.pathname === location.pathname) reveal(el.hash);
   if (el instanceof HTMLAnchorElement && plain(e)) {
-    if ('swap' in el.dataset || (el.closest('#drawer') && /^\/j\//.test(el.pathname) && el.origin === location.origin)) {
+    if ('swap' in el.dataset || (el.closest('#drawer') && el.pathname.startsWith('/j/') && el.origin === location.origin)) {
       e.preventDefault();
       void go(el.href, undefined, el, () => location.assign(el.href));
     } else if ('drawer' in el.dataset) {
       e.preventDefault();
       load(el.href).then((p) => inDrawer(p) || location.assign(el.href), () => location.assign(el.href));
-    } else if ('search' in el.dataset && $('#q')) {
-      e.preventDefault();
-      $<HTMLInputElement>('#q')!.focus();
     }
   }
-  if ('help' in el.dataset) $<HTMLDialogElement>('#help')!.showModal();
+  if ('help' in el.dataset) {
+    el.closest('details')!.open = false;
+    $<HTMLDialogElement>('#help')!.showModal();
+  }
   if ('copy' in el.dataset) void copy(el, el.parentElement!.querySelector('textarea')!.value);
   if (el.dataset.copyFrom) void copy(el, document.getElementById(el.dataset.copyFrom)!.textContent!.trim());
 });
+
+function reveal(hash: string) {
+  const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+  for (let box = target?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
+}
 
 async function copy(button: HTMLElement, text: string) {
   const label = button.textContent;
@@ -133,7 +144,7 @@ document.addEventListener('submit', (e) => {
       // Submit natively, keeping the chosen button's value.
       if (name?.name) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: name.name, value: name.value }));
       form.submit();
-    });
+    }, name);
   } else if ('ai' in form.dataset) {
     e.preventDefault();
     void askAi(form, body);
@@ -145,13 +156,15 @@ async function askAi(form: HTMLFormElement, body: URLSearchParams) {
   const out = $<HTMLElement>('[data-ai-output]', form)!;
   const label = button.textContent;
   button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
   button.textContent = 'Reading…';
+  out.replaceChildren(message('This can take up to a minute.'));
   // Lets the composer save first, so that the tool reads what is on the screen.
   const waits: Promise<unknown>[] = [];
   document.dispatchEvent(new CustomEvent('cl:before-ai', { detail: waits }));
   try {
     await Promise.all(waits);
-    const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' } });
+    const res = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json', ...tokenHeader() } });
     const reply = (await res.json()) as { ok: boolean; html?: string; message?: string; aiDisclosure?: string };
     if (reply.ok && reply.html) {
       out.innerHTML = reply.html; // Built and escaped by the server.
@@ -161,6 +174,7 @@ async function askAi(form: HTMLFormElement, body: URLSearchParams) {
     out.replaceChildren(message('That did not work. Please check your connection and try again.'));
   } finally {
     button.disabled = false;
+    button.removeAttribute('aria-busy');
     button.textContent = label;
   }
 }
@@ -172,7 +186,7 @@ $<HTMLFormElement>('[data-prefs]')?.addEventListener('change', (e) => {
   const data = new FormData(form);
   for (const key of ['theme', 'size', 'face']) document.documentElement.dataset[key] = String(data.get(key));
   const body = new URLSearchParams([...data].map(([k, v]) => [k, String(v)] as [string, string]));
-  void fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json' }, keepalive: true }).catch(() => {});
+  void fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json', ...tokenHeader() }, keepalive: true }).catch(() => {});
 });
 
 document.addEventListener('keydown', (e) => {
@@ -236,3 +250,5 @@ function prepare(root: ParentNode) {
 }
 prepare(document);
 if (location.hash === '#q') $<HTMLInputElement>('#q')?.focus();
+else if (location.hash) reveal(location.hash);
+addEventListener('hashchange', () => reveal(location.hash));

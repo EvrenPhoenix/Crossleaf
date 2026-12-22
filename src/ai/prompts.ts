@@ -5,7 +5,7 @@ import type { PassageRecord } from '../db/passages';
 import type { JunctionDoc, PassageDoc } from '../lib/schema';
 import { excerpt } from '../lib/text';
 import type { PathRow } from '../views/read';
-import { material } from './feature';
+import { material } from './material';
 
 /** Builds the user message for each feature from stored records, never from text posted to the AI route. */
 

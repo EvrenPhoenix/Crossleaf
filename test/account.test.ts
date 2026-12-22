@@ -64,7 +64,7 @@ describe('usernames', () => {
     await b.register('Ledger');
     const ask = async (name: string) => {
       const res = await b.get(`/api/auth/username-available?username=${encodeURIComponent(name)}`);
-      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('cache-control')).toBe('no-store, private');
       return (await res.json()) as { available: boolean; code: string; message: string };
     };
     expect(await ask('LEDGER')).toMatchObject({ available: false, code: 'taken', message: 'Username already taken' });
@@ -118,7 +118,7 @@ describe('registering', () => {
     const [first, second] = [await start(a), await start(b)];
     expect(await count('SELECT COUNT(*) AS n FROM users WHERE is_seed = 0')).toBe(0);
     const finish = async (x: Browser, s: typeof first) => (await x.json('/api/auth/register/finish', { challengeId: s.challengeId, response: await x.device.create(s.options) })).status;
-    expect((await Promise.all([finish(a, first), finish(b, second)])).sort()).toEqual([201, 409]);
+    expect((await Promise.all([finish(a, first), finish(b, second)])).toSorted()).toEqual([201, 409]);
     expect(await count('SELECT COUNT(*) AS n FROM users WHERE is_seed = 0')).toBe(1);
     expect(await count('SELECT COUNT(*) AS n FROM sessions')).toBe(1);
   });
@@ -222,7 +222,7 @@ describe('recovering an account', () => {
     const starts: { challengeId: string; options: never }[] = [];
     for (const t of tries) starts.push((await t.json<{ challengeId: string; options: never }>('/api/auth/recover/start', { username: 'Raced', recoveryKey: key })).body);
     const statuses = await Promise.all(tries.map(async (t, i) => (await t.json('/api/auth/recover/finish', { challengeId: starts[i]!.challengeId, response: await t.device.create(starts[i]!.options) })).status));
-    expect(statuses.sort()).toEqual([200, 401]);
+    expect(statuses.toSorted()).toEqual([200, 401]);
     for (const table of ['passkeys', 'sessions']) expect(await count(`SELECT COUNT(*) AS n FROM ${table}`)).toBe(1);
     expect(await count(`SELECT COUNT(*) AS n FROM recovery_keys WHERE status = 'active'`)).toBe(1);
   });
@@ -340,10 +340,10 @@ describe('sessions', () => {
     const [phone, tablet] = [a.sibling(), a.sibling()];
     await phone.signIn();
     await tablet.signIn();
-    expect((await a.text('/account')).match(/action="\/account\/sessions\/end"><input/g)).toHaveLength(2);
+    expect((await a.text('/account')).match(/action="\/account\/sessions\/end"><input type="hidden" name="csrf"[^>]*><input/g)).toHaveLength(2);
     const target = await env.DB.prepare('SELECT id FROM sessions ORDER BY created_at DESC, rowid DESC').first<string>('id');
     await a.post('/account/sessions/end', { id: target! });
-    expect([(await phone.get('/account')).status, (await tablet.get('/account')).status].sort()).toEqual([200, 303]);
+    expect([(await phone.get('/account')).status, (await tablet.get('/account')).status].toSorted()).toEqual([200, 303]);
     await a.post('/account/sessions/end');
     expect([(await phone.get('/account')).status, (await tablet.get('/account')).status, (await a.get('/account')).status]).toEqual([303, 303, 200]);
   });

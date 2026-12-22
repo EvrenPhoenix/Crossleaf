@@ -1,13 +1,18 @@
 # Copy to .dev.vars for local development. Every value is optional and blank by default.
 # In production set these with `npx wrangler secret put NAME`. Never commit real values.
 
-# --- AI desk (dormant until AI_API_KEY is set) -------------------------------
+# --- AI desk (dormant until one of the first two keys is set) -----------------
+# NVIDIA NIM, https://build.nvidia.com. Used first if set, and sent only to integrate.api.nvidia.com.
+NVIDIA_API_KEY=""
+# Web search for NVIDIA's models, https://tavily.com. Without it the tools answer from the text alone.
+TAVILY_API_KEY=""
+# Any other provider instead.
 AI_API_KEY=""
 # anthropic | openai | workers-ai | openai-compatible. Inferred from the key when blank.
 AI_PROVIDER=""
 # Required for openai-compatible and workers-ai; optional override elsewhere.
 AI_BASE_URL=""
-# Overrides the provider's default model.
+# Overrides the provider's default model, NVIDIA's included.
 AI_MODEL=""
 # Site-wide daily ceiling on input + output tokens. Defaults to 500000 when blank.
 AI_DAILY_TOKEN_CAP=""
