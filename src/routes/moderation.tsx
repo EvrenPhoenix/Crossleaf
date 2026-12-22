@@ -4,7 +4,7 @@ import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { cardsByIds, forkDoc, forks, junctionById, setForkStatus } from '../db/junctions';
 import { allow, ipKey } from '../db/limits';
-import { createReport, logAction, openReports, recentLog, REPORT_REASONS, reportById, type ReportReason, resolveReport } from '../db/moderation';
+import { createReport, lastWeek, logAction, openReports, recentLog, REPORT_REASONS, reportById, type ReportReason, resolveReport } from '../db/moderation';
 import { passageById, passagesByIds, passagesByStatus, setPassageStatus } from '../db/passages';
 import { notify } from '../db/social';
 import { recentUsers, setStanding } from '../db/users';
@@ -60,14 +60,15 @@ moderation.use('/moderation/*', requireAdmin);
 moderation.get('/moderation', async (c) => {
   const db = c.env.DB;
   const q = (c.req.query('q') ?? '').slice(0, 24);
-  const [passages, waiting, reports, log, users] = await Promise.all([
+  const [passages, waiting, reports, log, users, week] = await Promise.all([
     passagesByStatus(db, 'pending'),
     forks(db, { status: 'pending', oldestFirst: true }),
     openReports(db),
     recentLog(db),
     recentUsers(db, q, 20),
+    lastWeek(db),
   ]);
-  return page(c, { title: 'Moderation desk', noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} q={q} />);
+  return page(c, { title: 'Moderation desk', noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} week={week!} q={q} />);
 });
 
 moderation.get('/moderation/passage/:id', async (c) => {

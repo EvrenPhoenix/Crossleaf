@@ -19,13 +19,6 @@ interface Data {
   pillars: Record<string, string>;
   ai: { enabled: boolean };
 }
-const root = document.querySelector<HTMLElement>('[data-composer]');
-const source = document.getElementById('composer-data');
-if (root && source) {
-  root.replaceChildren();
-  render(<Composer data={JSON.parse(source.textContent!) as Data} />, root);
-}
-
 const DISCLOSURES: Disclosure[] = ['human-written', 'human-edited with AI assistance', 'translated with AI'];
 const STAMPS: [Stamp, string, string][] = [
   ['DOCUMENTED', 'line-documented', 'Rests on public records, with sources cited.'],
@@ -160,6 +153,7 @@ function Composer({ data }: { data: Data }) {
   const allowed = DISCLOSURES.filter((d) => DISCLOSURES.indexOf(d) >= (floor ? DISCLOSURES.indexOf(floor) : 0));
   return (
     <div class="composer">
+      <h1 class="sr">Compose a Passage</h1>
       <input class="title" aria-label="Title" value={doc.title} maxLength={120} placeholder="Title" onInput={(e) => patch({ title: text(e) })} />
       <Area label="Standfirst" hint="A sentence or two that makes someone want to begin." rows={2} max={400} value={doc.standfirst} onChange={(standfirst) => patch({ standfirst })} />
       <div class="grid">
@@ -299,7 +293,7 @@ function Vars({ vars, onChange }: { vars: StateVar[]; onChange: (v: StateVar[]) 
                 <option value="flag">Yes or no</option>
               </select>
             </label>
-            <label>Starts at<ValueInput v={v} value={v.initial} label={`Starting value of ${v.label}`} onChange={(initial) => set({ initial })} /></label>
+            <label>Starts at<ValueInput v={v} value={v.initial} label={`Starts at, ${v.label || 'constraint'}`} onChange={(initial) => set({ initial })} /></label>
             {v.kind === 'number' && <Line label="Before" value={v.prefix ?? ''} max={4} placeholder="£" onChange={(prefix) => set({ prefix })} />}
             {v.kind === 'number' && <Line label="After" value={v.suffix ?? ''} max={12} placeholder="hours" onChange={(suffix) => set({ suffix })} />}
             <button type="button" class="link" onClick={() => onChange(without(vars, i))} aria-label={`Remove ${v.label || 'constraint'}`}>Remove</button>
@@ -584,3 +578,11 @@ function JunctionAi({ passage, enabled, junction: j, change }: { passage: string
 const Suggestion = (p: { title: string; tag: string; text: string; children: ComponentChildren }) => (
   <div class="ai-result"><p class="meta">AI suggestion, {p.tag}</p><p><strong>{p.title}</strong></p><p>{p.text}</p>{p.children}</div>
 );
+
+// Last, so that everything above is ready before the first render.
+const root = document.querySelector<HTMLElement>('[data-composer]');
+const source = document.getElementById('composer-data');
+if (root && source) {
+  root.replaceChildren();
+  render(<Composer data={JSON.parse(source.textContent!) as Data} />, root);
+}

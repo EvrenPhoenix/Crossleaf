@@ -100,7 +100,7 @@ export const AccountView = (p: { user: User; provider: AuthProvider; error?: str
       <section>
         <h2>Your data</h2>
         <p>Everything you have written and everything we hold about you, in formats other software can read.</p>
-        <p><a class="button" href="/account/export.json" download>Export as JSON</a> <a class="button" href="/account/export.md" download>Export writing as Markdown</a></p>
+        <p class="row"><a class="button" href="/account/export.json" download>Export as JSON</a> <a class="button" href="/account/export.md" download>Export writing as Markdown</a></p>
       </section>
       <section>
         <h2>Sessions</h2>
@@ -115,7 +115,7 @@ export const AccountView = (p: { user: User; provider: AuthProvider; error?: str
           <p>This site has no administrator yet. <a href="/account/admin">Enter the bootstrap token</a> to take the role.</p>
         </section>
       )}
-      <section>
+      <section class="manage">
         <details>
           <summary>Delete this account</summary>
           <p>Your profile, reading history and choices go at once and cannot be brought back. Export first if you want a copy.</p>

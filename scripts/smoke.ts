@@ -107,3 +107,5 @@ check('the old sign-in no longer works', (await call('/sign-in', { handle, passw
 
 console.log(failures ? `\n${failures} failed` : '\nAll well');
 process.exitCode = failures ? 1 : 0;
+
+export {};

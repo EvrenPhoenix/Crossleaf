@@ -23,6 +23,7 @@ describe('first-visit splits', () => {
     const page = await b.text(`/p/${SLUG}/1`);
     expect(page).toContain('n = 181 first visits, of which 180 illustrative seed');
     expect(page).toContain('Nobody loses a drop');
+    expect(await b.text('/j/ls-1/o/2')).not.toMatch(/\d+% of [\d,]+ first-time readers[^,]/);
     // The same Junction met on its own page is still the same Junction.
     await b.post('/j/ls-1/choose', { choice: 'ls-1-c' });
     expect(await total()).toBe(1);
@@ -63,6 +64,8 @@ describe('first-visit splits', () => {
     for (const [i, c] of ['ls-1-a', 'ls-2-a', 'ls-3-b', 'ls-5-b', 'ls-6-b'].entries()) await b.choose(SLUG, i + 1, c);
     const end = await b.text(`/p/${SLUG}/end`);
     expect(end).toContain(`/p/${SLUG}/path/1-1-2-2-2`);
+    // Nowhere on the page, or in the text it offers to copy, does a seed figure pass as a reader.
+    for (const [quoted] of end.matchAll(/\d+% of [\d,]+[^<]*/g)) expect(quoted).toContain('illustrative');
     expect((await new Browser().get(`/p/${SLUG}/path/1-1-2-2-2`)).status).toBe(200);
     expect((await new Browser().get(`/p/${SLUG}/path/9`)).status).toBe(404);
     expect(await count('SELECT COUNT(*) AS n FROM runs WHERE completed_at IS NOT NULL')).toBe(1);

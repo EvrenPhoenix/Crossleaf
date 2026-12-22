@@ -14,7 +14,7 @@ import { decodePath, diffState, encodePath, type Replay, replay, type Step } fro
 import { excerpt } from '../lib/text';
 import { notFound } from '../views/pages';
 import { page } from '../views/layout';
-import { shares } from '../views/parts';
+import { readersOf, shares } from '../views/parts';
 import { CoverView, DecideView, EndView, HomeView, JunctionPage, OutcomeView, type PathRow, SharedPathView } from '../views/read';
 
 export const read = new Hono<App>();
@@ -131,9 +131,9 @@ read.get('/p/:slug/:step{[0-9]{1,2}}', async (c) => {
 const percentOf = (step: Pick<Step, 'junction' | 'choice'>, split: Split) =>
   shares(step.junction.choices, split)[step.junction.choices.indexOf(step.choice)] ?? 0;
 
-function shareText(c: Ctx, junction: { id: string; title: string }, from: string, choice: { label: string }, position: number, share: number, total: number) {
+function shareText(c: Ctx, junction: { id: string; title: string }, from: string, choice: { label: string }, position: number, share: number, split: Split) {
   const { name, origin } = c.get('site');
-  const others = total > 1 ? ` So did ${share}% of ${total.toLocaleString('en-GB')} first-time readers.` : '';
+  const others = split.total > 1 ? ` So did ${share}% of ${readersOf(split)}.` : '';
   return `I reached ‘${junction.title}’ in ${from} on ${name} and chose: ‘${choice.label}’.${others}\n${origin}/j/${junction.id}/o/${position}`;
 }
 
@@ -157,9 +157,9 @@ async function outcome(c: Ctx, passage: PassageRecord, walk: Replay, step: Step,
       section: 'read',
       noindex: true,
       keepScroll: true,
-      announce: [`You chose: ${choice.label}.`, split.total ? `${share}% of ${split.total} first-time readers did the same.` : '', ...changes].join(' '),
+      announce: [`You chose: ${choice.label}.`, split.total ? `Also chosen by ${share}% of ${readersOf(split)}.` : '', ...changes].join(' '),
     },
-    <OutcomeView passage={passage} walk={walk} step={step} number={number} split={split} first={firsts.get(junction.id)} links={links} share={shareText(c, junction, `‘${passage.doc.title}’`, choice, position, share, split.total)} />,
+    <OutcomeView passage={passage} walk={walk} step={step} number={number} split={split} first={firsts.get(junction.id)} links={links} share={shareText(c, junction, `‘${passage.doc.title}’`, choice, position, share, split)} />,
   );
 }
 
@@ -201,7 +201,7 @@ export async function pathRows(db: D1Database, walk: Replay): Promise<PathRow[]>
   return walk.steps.map((step, i) => {
     const split = stats.get(step.junction.id)!;
     const mine = split.byChoice.get(step.choice.id) ?? 0;
-    return { step, number: i + 1, share: percentOf(step, split), total: split.total, same: mine >= Math.max(0, ...split.byChoice.values()) };
+    return { step, number: i + 1, share: percentOf(step, split), total: split.total, seed: split.seed, same: mine >= Math.max(0, ...split.byChoice.values()) };
   });
 }
 
@@ -225,7 +225,7 @@ read.get('/p/:slug/end', async (c) => {
   const { name, origin } = c.get('site');
   const code = encodePath(walk);
   const apart = rows.filter((r) => !r.same).length;
-  const share = `I walked ‘${passage.doc.title}’ on ${name} and parted from most readers at ${apart} of ${rows.length} Junctions.\n${origin}/p/${passage.slug}/path/${code}`;
+  const share = `I walked ‘${passage.doc.title}’ on ${name} and parted from the largest group at ${apart} of ${rows.length} Junctions.\n${origin}/p/${passage.slug}/path/${code}`;
   return page(
     c,
     { title: `Your path, ${passage.doc.title}`, section: 'read', noindex: true, announce: `The end of ${passage.doc.title}. Your path has ${rows.length} choices.` },
@@ -243,7 +243,7 @@ read.get('/p/:slug/path/:code', async (c) => {
     c,
     {
       title: `One path through ${passage.doc.title}`,
-      description: `This reader parted from most others at ${apart} of ${rows.length} Junctions. Walk it yourself first.`,
+      description: `This reader parted from the largest group at ${apart} of ${rows.length} Junctions. Walk it yourself first.`,
       canonical: `/p/${passage.slug}`,
       section: 'read',
     },
@@ -276,12 +276,12 @@ async function junctionPage(c: Ctx, id: string, chosen: number | null) {
     c,
     {
       title: card.title,
-      description: chosen && choice ? `‘${choice.label}’: ${share}% of ${split.total} first-time readers chose this.` : excerpt(card.body),
+      description: chosen && choice ? `‘${choice.label}’: chosen by ${share}% of ${readersOf(split)}.` : excerpt(card.body),
       canonical: `/j/${id}`,
       section: 'read',
       noindex: card.status !== 'published',
       keepScroll: !!chosen,
-      announce: choice ? `${choice.label}. ${share}% of ${split.total} first-time readers chose this.` : undefined,
+      announce: choice ? `${choice.label}. Chosen by ${share}% of ${readersOf(split)}.` : undefined,
     },
     <JunctionPage
       record={record}
@@ -291,7 +291,7 @@ async function junctionPage(c: Ctx, id: string, chosen: number | null) {
       split={split}
       links={links}
       saved={saved}
-      share={choice && card.status === 'published' ? shareText(c, card, from, choice, shown!, share, split.total) : null}
+      share={choice && card.status === 'published' ? shareText(c, card, from, choice, shown!, share, split) : null}
       ai={aiCapability(c.env)}
       signedIn={!!user}
       mine={user?.id === card.author.id}

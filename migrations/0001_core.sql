@@ -183,6 +183,7 @@ CREATE TABLE runs (
   completed_at INTEGER
 );
 CREATE INDEX runs_reader ON runs(reader_key, passage_id, started_at);
+CREATE INDEX runs_started ON runs(started_at);
 
 CREATE TABLE bookmarks (
   user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

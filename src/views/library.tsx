@@ -92,7 +92,7 @@ export const LibraryView = (p: {
             <p>One plain-text email a week: new Passages, new Forks and anything you left unfinished. Off unless you ask for it. {!p.user.email && 'You will need to add an email address to your account.'}</p>
             <form method="post" action="/library/digest">
               <label class="check"><input type="checkbox" name="digest" value="1" checked={p.user.digest} /> Send me the weekly digest</label>
-              <button class="button">Save preference</button> <a href="/library/digest.txt">Preview this week’s</a>
+              <p class="row"><button class="button">Save preference</button> <a href="/library/digest.txt">Preview this week’s</a></p>
             </form>
             <p class="hint">Email delivery is not connected on this site until its owner adds a provider. Your preference is kept for then.</p>
           </section>

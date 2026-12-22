@@ -255,7 +255,7 @@ export const ComposerView = (p: { passage: PassageRecord; ai: AiCapability }) =>
           )}
         </div>
       )}
-      <div class="column"><Manage base={`/studio/passage/${passage.id}`} /></div>
+      <Manage base={`/studio/passage/${passage.id}`} />
     </div>
   );
 };

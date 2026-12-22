@@ -115,6 +115,13 @@ describe('Passage composer', () => {
   });
 });
 
+describe('the desk', () => {
+  it('shows a week of totals and nothing about anybody in particular', async () => {
+    await new Browser().choose('the-listening-stick', 1, 'ls-1-a');
+    expect((await admin.text('/moderation')).replace(/<!--.*?-->/g, '')).toContain('1 reader began 1 walk and finished 0. 2 people joined.');
+  });
+});
+
 describe('reports', () => {
   it('can be made without an account and reach the desk', async () => {
     const res = await new Browser().post('/report', { type: 'junction', id: 'ls-1', reason: 'mislabelled', detail: 'Looks lived to me.' });

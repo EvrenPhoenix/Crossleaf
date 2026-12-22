@@ -66,8 +66,13 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
   ) : null;
 
 /** A leading share, such as '37% of 219 (180 illustrative)'. */
-export const shareOf = (s: { topShare: number; total: number; seed: number }) =>
-  `${Math.round(s.topShare * 100)}% of ${s.total.toLocaleString('en-GB')}${s.seed ? ` (${s.seed === s.total ? 'all' : s.seed.toLocaleString('en-GB')} illustrative)` : ''}`;
+/** A count that never lets illustrative seed figures pass as readers. Every split quoted in a sentence uses one of these two. */
+type Counted = { total: number; seed: number };
+const illustrative = (s: Counted) => (s.seed === s.total ? 'all' : s.seed.toLocaleString('en-GB'));
+export const outOf = (s: Counted) => `${s.total.toLocaleString('en-GB')}${s.seed ? ` (${illustrative(s)} illustrative)` : ''}`;
+export const readersOf = (s: Counted) => `${s.total.toLocaleString('en-GB')} first-time readers${s.seed ? `, ${illustrative(s)} of them illustrative` : ''}`;
+
+export const shareOf = (s: Counted & { topShare: number }) => `${Math.round(s.topShare * 100)}% of ${outOf(s)}`;
 
 /** Sample size, with any illustrative seed figures counted out in full. */
 export const SampleSize = ({ split }: { split: Split }) => (
