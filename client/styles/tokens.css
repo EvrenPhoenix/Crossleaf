@@ -1,0 +1,112 @@
+/* Everything else in the stylesheet refers to these. Paper is the default; Ink follows the system or the reader. */
+@layer tokens, base, parts, screens;
+
+@layer tokens {
+  :root {
+    color-scheme: light;
+    --page: #f8f6f1;
+    --surface: #ffffff;
+    --ink: #181715;
+    --muted: #5e5a53;
+    --rule: #e2ddd3;
+    /* Edges of things that can be pressed or typed in, at 3:1 against the page. */
+    --edge: #8e887d;
+    /* The one accent: slate cobalt. */
+    --accent: #2f4a78;
+    --accent-deep: #223759;
+    --on-accent: #ffffff;
+    --wash: #e9edf4;
+    --alert: #8c2f25;
+    /* The six flat colours of the pixel prints: two shared ends and two middles for each plate. */
+    --print-dark: #181715;
+    --print-grey-1: #5b564e;
+    --print-grey-2: #b9b2a4;
+    --print-blue-1: #2f4a78;
+    --print-blue-2: #93a8c9;
+    --print-light: #fbfaf6;
+    --night: 0;
+
+    --display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+    --serif: 'Source Serif', 'Iowan Old Style', Georgia, serif;
+    --sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'Plex Mono', ui-monospace, Menlo, monospace;
+    --reading: var(--serif);
+
+    --t-hero: clamp(2.875rem, 1.65rem + 4.4vw, 4.75rem);
+    --t-1: clamp(2.25rem, 1.75rem + 2vw, 3.25rem);
+    --t-2: clamp(1.625rem, 1.45rem + 0.7vw, 2rem);
+    --t-3: 1.375rem;
+    --t-prose: 1.1875rem;
+    --t-ui: 0.9375rem;
+    --t-small: 0.8125rem;
+
+    --s-4: 0.25rem;
+    --s-8: 0.5rem;
+    --s-16: 1rem;
+    --s-24: 1.5rem;
+    --s-32: 2rem;
+    --s-48: 3rem;
+    --s-64: 4rem;
+    --s-96: 6rem;
+    --gutter: clamp(1rem, 4vw, 3rem);
+    --radius: 4px;
+    --control: 2.5rem;
+    --bar: 4rem;
+    --quick: 150ms cubic-bezier(0.2, 0, 0.2, 1);
+  }
+  /* Ink, chosen by the reader or by their system. The two blocks hold the same values. */
+  :root[data-theme='ink'] {
+    color-scheme: dark;
+    --page: #111110;
+    --surface: #1a1917;
+    --ink: #f2efe9;
+    --muted: #a09a90;
+    --rule: #2a2825;
+    --edge: #6f6a61;
+    --accent: #9db5dd;
+    --accent-deep: #b9cbe9;
+    --on-accent: #111110;
+    --wash: #1f2530;
+    --alert: #e79a8c;
+    --print-dark: #0c0c0b;
+    --print-grey-1: #38352f;
+    --print-grey-2: #8d877c;
+    --print-blue-1: #263a5e;
+    --print-blue-2: #7f9ccd;
+    --print-light: #f2efe9;
+    --night: 1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme='auto'] {
+      color-scheme: dark;
+      --page: #111110;
+      --surface: #1a1917;
+      --ink: #f2efe9;
+      --muted: #a09a90;
+      --rule: #2a2825;
+      --edge: #6f6a61;
+      --accent: #9db5dd;
+      --accent-deep: #b9cbe9;
+      --on-accent: #111110;
+      --wash: #1f2530;
+      --alert: #e79a8c;
+      --print-dark: #0c0c0b;
+      --print-grey-1: #38352f;
+      --print-grey-2: #8d877c;
+      --print-blue-1: #263a5e;
+      --print-blue-2: #7f9ccd;
+      --print-light: #f2efe9;
+      --night: 1;
+    }
+  }
+  :root[data-face='sans'] {
+    --reading: var(--sans);
+    --t-prose: 1.0625rem;
+  }
+  :root[data-size='s'] { font-size: 93.75%; }
+  :root[data-size='l'] { font-size: 112.5%; }
+  :root[data-size='xl'] { font-size: 131.25%; }
+  @media (width < 48rem), (pointer: coarse) {
+    :root { --control: 2.75rem; }
+  }
+}

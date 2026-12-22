@@ -13,7 +13,7 @@ import { line, readForm } from '../lib/form';
 import { validateFork, validatePassage } from '../lib/validator';
 import { page } from '../views/layout';
 import { DeskView, ReportView, ReviewView } from '../views/moderation';
-import { notFound } from '../views/pages';
+import { Message, notFound } from '../views/pages';
 
 export const moderation = new Hono<App>();
 
@@ -28,7 +28,7 @@ moderation.get('/report', async (c) => {
   const { type, id } = c.req.query();
   const target = await reportTarget(c, type, id);
   if (!target) return notFound(c);
-  return page(c, { title: 'Report an entry', plain: true, noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
+  return page(c, { title: 'Report an entry', noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
 });
 moderation.post('/report', async (c) => {
   const body = await readForm(c, { type: line(20), id: line(64), reason: line(40), detail: line(1000) });
@@ -37,7 +37,7 @@ moderation.post('/report', async (c) => {
   const key = `report:${await addressKey(c)}`;
   if (!(await allow(c.env.DB, key, RATES.report.limit, RATES.report.window))) {
     c.header('retry-after', String(untilNext(RATES.report.window)));
-    return page(c, { title: 'Report an entry', plain: true, noindex: true, status: 429 }, <ReportView type={body.type} id={body.id} title={target.title} error="You have sent several reports today. The ones we have are being read." />);
+    return page(c, { title: 'Report an entry', noindex: true, status: 429 }, <ReportView type={body.type} id={body.id} title={target.title} error="You have sent several reports today. The ones we have are being read." />);
   }
   await createReport(c.env.DB, {
     type: body.type as 'passage' | 'junction',
@@ -48,8 +48,8 @@ moderation.post('/report', async (c) => {
   });
   return page(
     c,
-    { title: 'Report sent', plain: true, noindex: true },
-    <article class="column narrow"><h1>Thank you. A person will read it</h1><p>If the entry breaks the <a href="/charter">Charter</a> it will be hidden or sent back to its author.</p><p><a href="/">Back to the front page</a></p></article>,
+    { title: 'Report sent', noindex: true },
+    <Message title="Thank you. A person will read it"><p>If the entry breaks the <a href="/charter">Charter</a> it will be hidden or sent back to its author.</p><p><a class="btn" href="/">Back to the front page</a></p></Message>,
   );
 });
 
@@ -69,7 +69,7 @@ moderation.get('/moderation', async (c) => {
     recentUsers(db, q, 20),
     lastWeek(db),
   ]);
-  return page(c, { title: 'Moderation desk', plain: true, noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} week={week!} q={q} />);
+  return page(c, { title: 'Moderation desk', noindex: true }, <DeskView passages={passages} forks={waiting} reports={reports} log={log} users={users} week={week!} q={q} />);
 });
 
 moderation.get('/moderation/passage/:id', async (c) => {
@@ -110,7 +110,7 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
   const target = passage ? { title: passage.doc.title, author: passage.author, href: `/p/${passage.slug}` } : fork?.fork ? { title: fork.card.title, author: fork.card.author, href: `/j/${id}` } : null;
   if (!target || !status) return notFound(c);
   if (status !== 'published' && !note) {
-    return page(c, { title: 'A note is needed', plain: true, noindex: true, status: 422 }, <article class="column narrow"><h1>Please add a note</h1><p>Authors are always told why something was returned or hidden.</p><p><a href={`/moderation/${type}/${id}`}>Go back</a></p></article>);
+    return page(c, { title: 'A note is needed', noindex: true, status: 422 }, <Message title="Please add a note"><p>Authors are always told why something was returned or hidden.</p><p><a class="btn" href={`/moderation/${type}/${id}`}>Go back</a></p></Message>);
   }
   const wasPublished = (passage?.status ?? fork?.card.status) === 'published';
   if (passage) await setPassageStatus(db, id, status, note);

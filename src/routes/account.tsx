@@ -27,13 +27,13 @@ const atHome: MiddlewareHandler<App> = async (c, next) => {
 
 account.get('/sign-in', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : page(c, { title: 'Sign in', plain: true, section: 'account', noindex: true, script: 'auth' }, <SignInView next={next} />);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Sign in', section: 'account', noindex: true, script: 'auth' }, <SignInView next={next} />);
 });
 account.get('/register', atHome, (c) => {
   const next = safeNext(c.req.query('next'));
-  return c.get('user') ? c.redirect(next) : page(c, { title: 'Create an account', plain: true, section: 'account', noindex: true, script: 'auth' }, <RegisterView next={next} />);
+  return c.get('user') ? c.redirect(next) : page(c, { title: 'Create an account', section: 'account', noindex: true, script: 'auth' }, <RegisterView next={next} />);
 });
-account.get('/recover', atHome, (c) => page(c, { title: 'Recover your account', plain: true, section: 'account', noindex: true, script: 'auth' }, <RecoverView />));
+account.get('/recover', atHome, (c) => page(c, { title: 'Recover your account', section: 'account', noindex: true, script: 'auth' }, <RecoverView />));
 
 account.post('/sign-out', async (c) => {
   await readForm(c, {});
@@ -62,7 +62,7 @@ async function accountPage(c: Ctx, p: { error?: string; notice?: string } = {}) 
   ]);
   return page(
     c,
-    { title: 'Your account', plain: true, section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
+    { title: 'Your account', section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
     <AccountView user={user} passkeys={passkeys} recoveryKey={recoveryKey} sessions={sessions} sessionId={c.get('sessionId')!} canClaim={canClaim} {...p} />,
   );
 }
@@ -133,13 +133,13 @@ account.get('/account/export.md', async (c) => {
 
 account.get('/account/admin', async (c) => {
   if (!c.env.ADMIN_BOOTSTRAP_TOKEN || !(await noAdminYet(c))) return c.redirect('/account');
-  return page(c, { title: 'First administrator', plain: true, section: 'account', noindex: true }, <ClaimAdminView />);
+  return page(c, { title: 'First administrator', section: 'account', noindex: true }, <ClaimAdminView />);
 });
 account.post('/account/admin', async (c) => {
   const user = c.get('user')!;
   const secret = c.env.ADMIN_BOOTSTRAP_TOKEN;
   if (!secret || !(await noAdminYet(c))) return c.redirect('/account', 303);
-  const again = (error: string) => page(c, { title: 'First administrator', plain: true, section: 'account', noindex: true, status: 422 }, <ClaimAdminView error={error} />);
+  const again = (error: string) => page(c, { title: 'First administrator', section: 'account', noindex: true, status: 422 }, <ClaimAdminView error={error} />);
   const refused = await spend(c, `claim:${await addressKey(c)}`, RATES.adminClaim, 'Too many attempts. Please wait and try again later.');
   if (refused) return refused;
   const { token } = await readForm(c, { token: line(200) });

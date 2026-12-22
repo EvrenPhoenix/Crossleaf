@@ -52,7 +52,7 @@ read.get('/', async (c) => {
       summary={summary}
       walk={today && replay(today.doc, run?.path ?? [])}
       others={all.filter((p) => p.id !== summary?.id).slice(0, 4)}
-      firstTime={!reader}
+      signedIn={!!c.get('user')}
     />,
   );
 });

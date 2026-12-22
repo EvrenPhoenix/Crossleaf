@@ -2,6 +2,7 @@
  * Progressive enhancement for the whole site. Every feature here has a plain HTML equivalent: forms post and
  * links navigate without it. This makes the transitions instant and adds shortcuts, the drawer and copying.
  */
+import { hangArt } from './art/index';
 import { tokenHeader } from './token';
 
 document.documentElement.classList.add('js');
@@ -107,6 +108,7 @@ document.addEventListener('click', (e) => {
       load(el.href).then((p) => inDrawer(p) || location.assign(el.href), () => location.assign(el.href));
     }
   }
+  if ('shut' in el.dataset) el.closest('details')!.open = false;
   if ('help' in el.dataset) {
     el.closest('details')!.open = false;
     $<HTMLDialogElement>('#help')!.showModal();
@@ -226,8 +228,16 @@ addEventListener('popstate', (e) => {
   load(location.href).then((p) => show(p, false), () => location.reload());
 });
 
+// The narrow-screen menu lies over the page, so it closes once focus moves on.
+document.addEventListener('focusin', (e) => {
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>('details[data-menu][open]')) {
+    if (!menu.contains(e.target as Node)) menu.open = false;
+  }
+});
+
 /** Things that need setting up each time new HTML arrives. */
 function prepare(root: ParentNode) {
+  hangArt(root);
   const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
   const counted = [...root.querySelectorAll<HTMLTextAreaElement>('textarea[data-count]')];
   const total = $<HTMLElement>('[data-total]', root);

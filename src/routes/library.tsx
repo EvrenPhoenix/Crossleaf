@@ -35,7 +35,7 @@ library.get('/library', async (c) => {
   ];
   return page(
     c,
-    { title: 'Your Library', plain: true, section: 'library', noindex: true },
+    { title: 'Your Library', section: 'library', noindex: true },
     <LibraryView user={user} history={walks} picks={picks} saved={{ passages, cards }} drafts={drafts} notices={news} />,
   );
 });

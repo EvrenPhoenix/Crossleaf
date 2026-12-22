@@ -10,23 +10,23 @@ import { Field, Panel, Prose, Select, Sources, StampMark } from './parts';
 import { IssueList } from './studio';
 
 export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; week: Week; q: string }) => (
-  <div class="column">
-    <h1>Moderation desk</h1>
+  <div class="column page">
+    <div class="page-head"><div><h1>Moderation desk</h1>
     <p class="hint">
       In the last seven days {plural(p.week.readers, 'reader')} began {plural(p.week.started, 'walk')} and finished {p.week.finished}. {plural(p.week.joined, 'person', 'people')} joined.
-    </p>
+    </p></div></div>
     <section>
       <h2>Reports <span class="n">{p.reports.length}</span></h2>
       {p.reports.length ? (
-        <ul class="plain">
+        <ul class="lines">
           {p.reports.map((r) => (
             <li>
               <a href={`/moderation/${r.type}/${r.targetId}`}>{r.title ?? 'A deleted entry'}</a>
               <span class="meta">{REPORT_REASONS[r.reason]}, {formatDate(r.createdAt)}</span>
               {r.detail && <p>{r.detail}</p>}
               <form method="post" action={`/moderation/report/${r.id}`} class="row">
-                <button class="button" name="status" value="upheld">Uphold</button>
-                <button class="link" name="status" value="dismissed">Dismiss</button>
+                <button class="btn" name="status" value="upheld">Uphold</button>
+                <button class="quiet" name="status" value="dismissed">Dismiss</button>
               </form>
             </li>
           ))}
@@ -36,7 +36,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
     <section>
       <h2>Waiting for review <span class="n">{p.forks.length + p.passages.length}</span></h2>
       {p.forks.length + p.passages.length ? (
-        <ul class="plain">
+        <ul class="lines">
           {p.passages.map((x) => <li><a href={`/moderation/passage/${x.id}`}>{x.title}</a><span class="meta">Passage, {x.stamp}, @{x.author.handle}</span></li>)}
           {p.forks.map((x) => <li><a href={`/moderation/junction/${x.id}`}>{x.title}</a><span class="meta">Fork, {x.stamp}, @{x.author.handle}</span></li>)}
         </ul>
@@ -44,8 +44,8 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
     </section>
     <div class="panels">
     <Panel title="People" note={p.users.length} open={!!p.q}>
-      <form method="get" action="/moderation" class="search-line"><input name="q" value={p.q} maxlength={24} aria-label="Find a username" placeholder="Find a username" /><button class="button">Find</button></form>
-      <ul class="plain">
+      <form method="get" action="/moderation" class="search-line"><input name="q" value={p.q} maxlength={24} aria-label="Find a username" placeholder="Find a username" /><button class="btn">Find</button></form>
+      <ul class="lines">
         {p.users.map((u) => (
           <li>
             <a href={`/u/${u.handle}`}>@{u.handle}</a>
@@ -53,7 +53,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
             {u.role !== 'admin' && (
               <form method="post" action={`/moderation/user/${u.id}`} class="row">
                 {(['new', 'trusted', 'suspended'] as const).filter((s) => s !== u.standing).map((s) => (
-                  <button class="link" name="standing" value={s}>{{ new: 'Return to new', trusted: 'Mark as trusted', suspended: 'Suspend' }[s]}</button>
+                  <button class="quiet" name="standing" value={s}>{{ new: 'Return to new', trusted: 'Mark as trusted', suspended: 'Suspend' }[s]}</button>
                 ))}
               </form>
             )}
@@ -64,7 +64,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
     </Panel>
     <Panel title="Recent decisions" note={p.log.length}>
       {p.log.length ? (
-        <ul class="plain">{p.log.map((l) => <li>{l.action} {l.type === 'user' ? 'an account' : <a href={`/moderation/${l.type}/${l.targetId}`}>{l.type}</a>}<span class="meta">@{l.admin ?? 'former administrator'}, {formatDate(l.createdAt)}{l.note && `. ${l.note}`}</span></li>)}</ul>
+        <ul class="lines">{p.log.map((l) => <li>{l.action} {l.type === 'user' ? 'an account' : <a href={`/moderation/${l.type}/${l.targetId}`}>{l.type}</a>}<span class="meta">@{l.admin ?? 'former administrator'}, {formatDate(l.createdAt)}{l.note && `. ${l.note}`}</span></li>)}</ul>
       ) : <p>Nothing yet.</p>}
     </Panel>
     </div>
@@ -88,8 +88,8 @@ export const ReviewView = (p: {
   const stamp = doc?.stamp ?? p.junction!.card.stamp;
   return (
     <div class="column">
-      <article>
-        <p class="crumb"><a href="/moderation">Moderation desk</a></p>
+      <article class="read">
+        <p><a class="quiet" href="/moderation">Back to the moderation desk</a></p>
         <h1>{p.title}</h1>
         <p class="meta"><StampMark stamp={stamp} /> by <a href={`/u/${p.author.handle}`}>{p.author.name}</a>, {doc?.aiDisclosure ?? p.junction!.card.aiDisclosure}. Status: {p.status}.</p>
         {p.reports.map((r) => <p class="notice"><strong>{REPORT_REASONS[r.reason]}.</strong> {r.detail}</p>)}
@@ -123,14 +123,14 @@ export const ReviewView = (p: {
           </>
         )}
       </article>
-      <section class="desk">
+      <section class="verdict">
         <h2>Your decision</h2>
         <form method="post" action={`/moderation/${p.type}/${p.id}`}>
           <Field label="Note to the author" name="note" rows={4} maxlength={600} hint="Needed when returning or hiding. Be specific and kind." />
           <div class="row">
-            {p.status !== 'published' && <button class="button primary" name="decision" value="publish">Publish</button>}
-            {p.status === 'pending' && <button class="button" name="decision" value="return">Return to author</button>}
-            {p.status !== 'hidden' && <button class="link danger" name="decision" value="hide">Hide</button>}
+            {p.status !== 'published' && <button class="btn primary" name="decision" value="publish">Publish</button>}
+            {p.status === 'pending' && <button class="btn" name="decision" value="return">Return to author</button>}
+            {p.status !== 'hidden' && <button class="quiet danger" name="decision" value="hide">Hide</button>}
           </div>
         </form>
       </section>
@@ -139,7 +139,7 @@ export const ReviewView = (p: {
 };
 
 export const ReportView = (p: { type: string; id: string; title: string; error?: string }) => (
-  <div class="column narrow">
+  <div class="column task"><div class="task-card">
     <h1>Report an entry</h1>
     <p>About ‘{p.title}’. A person will read this. You do not need an account, and the author is not told who reported it.</p>
     {p.error && <div class="problems" role="alert"><p>{p.error}</p></div>}
@@ -148,7 +148,7 @@ export const ReportView = (p: { type: string; id: string; title: string; error?:
       <input type="hidden" name="id" value={p.id} />
       <Select label="What is wrong?" name="reason" options={Object.entries(REPORT_REASONS)} />
       <Field label="Anything that would help us" name="detail" rows={4} maxlength={1000} hint="Quote the words concerned if you can. Please leave out your own personal details." />
-      <button class="button primary">Send report</button>
+      <button class="btn primary">Send report</button>
     </form>
-  </div>
+  </div></div>
 );

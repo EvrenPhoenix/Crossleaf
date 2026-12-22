@@ -25,7 +25,7 @@ studio.get('/studio', async (c) => {
     user ? passagesByAuthor(c.env.DB, user.id) : [],
     user ? forks(c.env.DB, { authorId: user.id }) : [],
   ]);
-  return page(c, { title: 'Studio', plain: true, section: 'studio', description: 'Write a Fork or a full Passage.' }, <StudioView user={user} passages={passages} forks={mine} />);
+  return page(c, { title: 'Studio', section: 'studio', description: 'Write a Fork or a full Passage.' }, <StudioView user={user} passages={passages} forks={mine} />);
 });
 studio.use('/studio/*', requireUser);
 
@@ -110,7 +110,7 @@ interface ForkPage {
 const forkPage = (c: Ctx, p: ForkPage) =>
   page(
     c,
-    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Offer a different path', plain: true, section: 'studio', noindex: true, status: p.status ?? (p.issues && hasErrors(p.issues) ? 422 : 200) },
+    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Offer a different path', section: 'studio', noindex: true, status: p.status ?? (p.issues && hasErrors(p.issues) ? 422 : 200) },
     <ForkForm
       parent={p.parent && { id: p.parent.card.id, title: p.parent.card.title, body: p.parent.card.body }}
       choiceNumber={p.choiceNumber}
@@ -268,7 +268,7 @@ studio.post('/studio/passage', async (c) => {
 studio.get('/studio/passage/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
-  return page(c, { title: passage.doc.title, plain: true, section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} ai={aiCapability(c.env)} />);
+  return page(c, { title: passage.doc.title, section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} ai={aiCapability(c.env)} />);
 });
 
 studio.post('/studio/passage/:id/withdraw', async (c) => {

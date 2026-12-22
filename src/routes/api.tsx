@@ -20,6 +20,7 @@ import { DISCLOSURES, passageDocSchema } from '../lib/schema';
 import { hasErrors, validatePassage } from '../lib/validator';
 import { AiResult } from '../views/ai';
 import { page } from '../views/layout';
+import { Message } from '../views/pages';
 import { pathRows } from './read';
 import { ownPassage, spendSubmission } from './studio';
 
@@ -173,7 +174,7 @@ api.post('/api/ai/:feature', async (c) => {
   const respond = (message: string, status: 404 | 503) =>
     wantsJson
       ? c.json({ ok: false as const, message }, status)
-      : page(c, { title: feature.name, noindex: true }, <article class="column"><h1>{feature.name}</h1><p>{message}</p></article>);
+      : page(c, { title: feature.name, noindex: true }, <Message title={feature.name}><p>{message}</p></Message>);
   if (!aiCapability(c.env).enabled) return respond((await runFeature(c.env, '', feature, '') as { message: string }).message, 503);
 
   const user = c.get('user')!;
@@ -190,7 +191,7 @@ api.post('/api/ai/:feature', async (c) => {
   if (job.mark && feature.floor) await raiseAiFloor(c.env.DB, job.mark.table, job.mark.id, feature.floor);
   const result = job.finish ? await job.finish(outcome.result) : outcome.result;
   const view = <AiResult feature={feature.id} answer={{ ...outcome, result }} />;
-  if (!wantsJson) return page(c, { title: feature.name, noindex: true }, <article class="column"><h1>{feature.name}</h1>{view}</article>);
+  if (!wantsJson) return page(c, { title: feature.name, noindex: true }, <Message title={feature.name}>{view}</Message>);
   return c.json({ ok: true as const, cached: outcome.cached, result, sources: outcome.sources, html: String(await view), aiDisclosure: job.mark ? feature.floor : undefined });
 });
 

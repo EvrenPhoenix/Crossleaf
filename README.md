@@ -1,6 +1,6 @@
 # Crossleaf
 
-A calm, text-only crossroads. Readers walk real decisions one moment at a time, see how other people chose, and branch into other authors' accounts of the same turn. There are no images, feeds, scores, comments or adverts, and nothing needs an account except writing.
+A calm place to stand at a crossroads. Readers walk real decisions one moment at a time, see how other people chose, and branch into other authors' accounts of the same turn. There are no feeds, scores, comments or adverts, and nothing needs an account except writing.
 
 - **Junction**: a single moment, 120 to 250 words, with two to four defensible choices.
 - **Passage**: 4 to 12 Junctions, five to ten minutes. Choices change up to five declared constraints.
@@ -39,13 +39,17 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 | `src/db/` | Database queries, apart from the sign-in ones kept in `src/auth/` |
 | `src/auth/`, `src/ai/` | Two swappable seams, described below |
 | `src/routes/`, `src/views/` | Pages and their markup |
-| `client/` | Reader script (about 6 kB), composer (39 kB) and passkeys (16 kB), each loaded only where used, and styles |
+| `client/` | Reader script with the pixel artwork (9 kB compressed), composer (16 kB) and passkeys (6 kB), the last two loaded only where used |
+| `client/styles/` | The design system: `tokens`, `base`, `parts` and `screens`, in that order of precedence |
+| `client/art/` | The pixel prints. `field.ts` is the dithering engine, `hero.ts` the front page scene, `vignettes.ts` the small ones |
 | `seed/content/` | Launch Passages and Forks as typed data |
 
 The decisions that shaped it:
 
 - **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
-- **One column, one thing to do.** Every page is a single 40rem column with at most one solid button. Whatever is wanted later, such as Forks, sources, AI notes or exports, waits in a labelled row that opens in place. The rule above each entry is solid, dashed or dotted to match its stamp.
+- **One primary action a screen.** Buttons come in three kinds: solid for the one main action, outlined for supporting ones and plain text for the rest. Reading keeps to a single 660px column, and whatever is wanted later, such as Forks, sources or AI notes, waits below a rule in a labelled row that opens in place.
+- **Every colour, size and space is a token.** `client/styles/tokens.css` holds the Paper and Ink palettes, one slate cobalt accent, the type scale and an 8px rhythm. Instrument Serif sets headings, Source Serif 4 prose, Schibsted Grotesk controls and IBM Plex Mono numbers. All are served from the site itself.
+- **The pictures are programs.** Each scene is painted as light on a small grid, then turned into six flat colours by an 8 by 8 Bayer screen and drawn to a canvas at a whole number of screen pixels per cell. The colours are read from the tokens, so Paper gets an evening print and Ink a moonlit one. The front page scene moves gently, can be paused and stays still for anyone who asks for reduced motion. To add a scene, write a function in `vignettes.ts` and name it in `sceneOf` in `src/views/parts.tsx`.
 - **A walk is a list of choices.** State is replayed from that list each time, so Rewind is just a shorter list. Effects and conditions are data picked from fixed operations; nothing an author writes is ever evaluated.
 - **A first pick is a database key.** `first_picks` is keyed on reader and Junction, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.

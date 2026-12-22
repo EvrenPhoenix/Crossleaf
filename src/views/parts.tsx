@@ -13,12 +13,30 @@ export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
   'LIVED REPORT': { slug: 'lived', meaning: 'First-person experience, with identifying details left out.' },
   SCENARIO: { slug: 'scenario', meaning: 'A thought experiment. Openly invented, never testimony.' },
 };
-export const stampClass = (s: Stamp) => `line-${STAMP_INFO[s].slug}`;
 
-/** The three stamps differ by line as well as by word: solid, dashed or dotted, here and wherever an entry is drawn. */
+/** The three stamps differ by line as well as by word: solid, dashed or dotted. */
 export const StampMark = ({ stamp, isSeed = false }: { stamp: Stamp; isSeed?: boolean }) => (
-  <span class={`stamp ${stampClass(stamp)}`} title={STAMP_INFO[stamp].meaning}>{stampText({ stamp, isSeed })}</span>
+  <span class={`stamp ${STAMP_INFO[stamp].slug}`} title={STAMP_INFO[stamp].meaning}>{stampText({ stamp, isSeed })}</span>
 );
+
+/**
+ * A pixel print, painted by client/art. Each scene is code, not a file, and is drawn again when the theme changes.
+ * It is decoration beside words that say the same, so it is hidden from screen readers.
+ */
+export const Art = ({ scene, scale = 2 }: { scene: string; scale?: 2 | 3 | 4 }) => (
+  <span class={`art x${scale}`} aria-hidden="true"><canvas data-art={scene} width={72} height={48}></canvas></span>
+);
+
+/** Seed Passages have a scene of their own. Others take one of the neutral ones, always the same for each. */
+const SCENES: Record<string, string> = {
+  'the-listening-stick': 'street',
+  'broad-street-september-1854': 'pump',
+  'the-last-sailing': 'sea',
+  'words-in-the-room': 'door',
+  'the-sixty-day-clock': 'desk',
+};
+const NEUTRAL = ['crossroads', 'library', 'compass'];
+export const sceneOf = (slug: string) => SCENES[slug] ?? NEUTRAL[[...slug].reduce((n, x) => n + x.charCodeAt(0), 0) % NEUTRAL.length]!;
 
 export const Byline = ({ author }: { author: Author }) => <a href={`/u/${author.handle}`}>{author.name}</a>;
 
@@ -29,7 +47,7 @@ export const Prose = ({ md, citations = 0, prefix = '', class: cls = 'prose' }: 
 /** Anything a reader may want but does not need at once: a heading, a short note and the rest folded away. */
 export const Panel = (p: { title: string; note?: Child; open?: boolean; id?: string; children: Child }) => (
   <details class="panel" open={p.open} id={p.id}>
-    <summary><h2>{p.title}</h2>{p.note !== undefined && <span class="n">{p.note}</span>}</summary>
+    <summary><h2>{p.title}</h2>{p.note !== undefined && <span class="note">{p.note}</span>}</summary>
     <div class="panel-body">{p.children}</div>
   </details>
 );
@@ -55,7 +73,7 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
       {vars.map((v) => {
         const change = changes.find((c) => c.label === v.label);
         return (
-          <div class={change ? 'changed' : undefined}>
+          <div class={[change && 'changed', v.kind !== 'number' && 'words'].filter(Boolean).join(' ') || undefined}>
             <dt>{v.label}</dt>
             <dd>
               {change && (
@@ -114,7 +132,7 @@ export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; 
                 </span>
                 <span class="pct">{pct[i]}%</span>
               </div>
-              <span class={`bar w-${pct[i]}`} aria-hidden="true"></span>
+              <span class={`bar-line w-${pct[i]}`} aria-hidden="true"></span>
             </li>
           );
         })}
@@ -151,11 +169,12 @@ export const EDGE_LABEL: Record<EdgeType, { out: string; in: string }> = {
 export const placeOf = (c: Card) => (c.passage ? `in ${c.passage.title}` : c.domain || 'Fork');
 
 const LinkCard = ({ link, drawer }: { link: Backlink; drawer?: boolean }) => (
-  <li class={stampClass(link.card.stamp)}>
+  <li>
     <h3><a href={`/j/${link.card.id}`} data-drawer={drawer}>{link.card.title}</a></h3>
     <p>{excerpt(link.card.body, 130)}</p>
-    <p class="meta">
-      {EDGE_LABEL[link.type][link.direction]} · {stampText(link.card)} · {link.card.kind === 'fork' ? link.card.domain || link.card.author.name : placeOf(link.card)}
+    <p class="meta cues">
+      <StampMark {...link.card} />
+      <span>{EDGE_LABEL[link.type][link.direction]}, {link.card.kind === 'fork' ? link.card.domain || link.card.author.name : placeOf(link.card)}</span>
     </p>
   </li>
 );
@@ -166,37 +185,41 @@ export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: n
   const rest = p.links.filter((l) => l.card.kind !== 'fork' && (p.leads || l.type !== 'LEADS_TO'));
   return (
     <>
-      <Panel title="Where it went differently" note={forks.length ? plural(forks.length, 'Fork') : 'No Forks yet'} open={p.open}>
+      <Panel title="Other Real Paths" note={forks.length ? plural(forks.length, 'Fork') : 'No Forks yet'} open={p.open}>
         {forks.length ? (
-          <ul class="linkcards">{forks.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
+          <ul class="lines">{forks.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
         ) : (
           <p>If your own case turned out another way, that is worth more here than a comment.</p>
         )}
-        <a class="button" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Offer a different path</a>
+        <a class="btn" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Offer a different path</a>
       </Panel>
       {rest.length > 0 && (
         <Panel title="Connected entries" note={rest.length}>
-          <ul class="linkcards">{rest.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
+          <ul class="lines">{rest.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
         </Panel>
       )}
     </>
   );
 };
 
-export const PassageRow = ({ p }: { p: PassageSummary }) => (
+export const PassageRow = ({ p, scale }: { p: PassageSummary; scale?: 2 | 3 }) => (
   <li class="entry">
-    <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
-    <p>{p.standfirst}</p>
-    <p class="meta">
-      <StampMark {...p} /> {p.domain} · {minutes(p)} minutes
-    </p>
+    <Art scene={sceneOf(p.slug)} scale={scale} />
+    <div>
+      <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
+      <p>{p.standfirst}</p>
+      <p class="meta cues">
+        <StampMark {...p} />
+        <span>{minutes(p)} minutes</span>
+      </p>
+    </div>
   </li>
 );
 
 export const CopyText = ({ text }: { text: string }) => (
   <Panel title="Share this">
     <textarea readonly rows={4} aria-label="Plain text to share">{text}</textarea>
-    <button type="button" class="button" data-copy data-js>Copy text</button>
+    <button type="button" class="btn" data-copy data-js>Copy text</button>
   </Panel>
 );
 
