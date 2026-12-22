@@ -70,7 +70,6 @@ mark { background: var(--wash); color: inherit; box-shadow: 0 0 0 2px var(--wash
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: 1rem; top: -4rem; background: var(--ink); color: var(--paper); padding: 0.6rem 1rem; z-index: 10; }
 .skip:focus { top: 1rem; }
-.hp { position: absolute; left: -999rem; }
 html:not(.js) [data-js] { display: none; }
 html.js [data-nojs] { display: none; }
 
@@ -256,6 +255,18 @@ button.choice:disabled { color: var(--soft); cursor: not-allowed; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 1.5rem; margin: 1rem 0 1.5rem; }
 .keys dt { white-space: nowrap; }
 .code { font: 1.35rem/1.5 var(--mono); padding: 1.1rem; border: 1px solid var(--edge); border-radius: 4px; text-align: center; overflow-wrap: anywhere; user-select: all; }
+
+.recovery-key { font-size: 1.25rem; letter-spacing: 0.02em; text-wrap: balance; }
+[data-auth] > .button { margin-bottom: 0.9rem; }
+[data-key-check] > .check { margin-bottom: 1.1rem; }
+.availability { font-size: 0.9rem; min-height: 1.4em; margin: -0.9rem 0 1rem; color: var(--soft); }
+.availability[data-good] { color: var(--accent); }
+.availability[data-bad] { color: var(--alarm); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.pair input { font-family: var(--mono); text-transform: uppercase; }
+.items { list-style: none; padding: 0; }
+.items li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1.25rem; border-top: 1px solid var(--rule); padding: 0.8rem 0; }
+.items p { margin: 0.15rem 0 0; }
 
 /* --- AI desk ---------------------------------------------------------- */
 .ai { border-top: 1px solid var(--rule); padding: 0.8rem 0; }

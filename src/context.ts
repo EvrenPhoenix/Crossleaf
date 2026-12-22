@@ -18,7 +18,7 @@ export const DEFAULT_PREFS: Prefs = { theme: 'auto', size: 'm', face: 'serif' };
 
 export interface App {
   Bindings: Env;
-  Variables: { site: Site; prefs: Prefs; user: User | null };
+  Variables: { site: Site; prefs: Prefs; user: User | null; sessionId: string | null };
 }
 export type Ctx = Context<App>;
 
@@ -50,6 +50,11 @@ export const withContext: MiddlewareHandler<App> = async (c, next) => {
   c.set('site', resolveSite(c.env, c.req.url));
   c.set('prefs', parsePrefs(getCookie(c, PREFS_COOKIE)));
   c.set('user', null);
-  c.set('user', await readSession(c));
+  c.set('sessionId', null);
+  const session = await readSession(c);
+  if (session) {
+    c.set('user', session.user);
+    c.set('sessionId', session.id);
+  }
   await next();
 };

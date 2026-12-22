@@ -84,12 +84,13 @@ export const Privacy = ({ name }: { name: string }) => (
     <h2>When you make a choice</h2>
     <p>A cookie named <span class="mono">run_token</span> is set so you can carry on, Rewind and be counted once. It is a random number that expires after 180 days. We store a one-way digest of it beside your choices. We do not store your IP address with them.</p>
     <h2>If you create an account</h2>
-    <p>We store your handle, display name, a salted hash of your password, a hash of your recovery code, and what you write, save and choose. An email address is optional and is used only for the weekly digest if you ask for it. A session cookie keeps you signed in for 30 days.</p>
+    <p>We store your username, display name, the public half of each passkey, a one-way digest of your recovery key, and what you write, save and choose. There is no password. Your fingerprint, face or screen lock stays on your device and never reaches us. An email address is optional and is used only for the weekly digest if you ask for it.</p>
+    <p>A cookie named <span class="mono">cl_session</span> keeps you signed in until 60 days after your last visit. So that you can recognise your sessions and end them, we keep the browser, type of device and country of each, but not its IP address.</p>
     <p>Signing in joins your anonymous path to your account. Where both hold a choice at the same Junction, the earlier one is kept and the other deleted.</p>
     <h2>Limits on abuse</h2>
-    <p>To slow down automated sign-ups and guessing, we keep a digest of your IP address mixed with a random value that is thrown away each day. It cannot be turned back into an address afterwards.</p>
+    <p>To slow down automated sign-ups and guessing, we keep a digest of your IP address mixed with a random value that is thrown away each day. It cannot be turned back into an address afterwards. Our host, Cloudflare, also counts sign-in requests from each address for a minute at a time.</p>
     <h2>AI tools</h2>
-    <p>When the site’s owner has switched these on, using one sends the entry you are looking at to the chosen AI provider. Your handle, email address and IP address are not included. Nothing is sent unless you press the button.</p>
+    <p>When the site’s owner has switched these on, using one sends the entry you are looking at to the chosen AI provider. Your username, email address and IP address are not included. Nothing is sent unless you press the button.</p>
     <h2>Your rights</h2>
     <p>You can export everything as JSON or Markdown, clear your reading history and delete your account at any time from your <a href="/account">account page</a>. Deletion is immediate.</p>
   </article>

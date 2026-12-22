@@ -25,16 +25,28 @@ export const RATES = {
   forksPerWeek: { new: 3, trusted: 12 },
   passagesPerWeek: { new: 1, trusted: 4 },
   register: { limit: 10, window: DAY },
-  signInByIp: { limit: 30, window: HOUR / 4 },
-  signInByHandle: { limit: 8, window: HOUR / 4 },
-  recover: { limit: 5, window: HOUR },
   adminClaim: { limit: 5, window: HOUR },
   report: { limit: 10, window: DAY },
   choose: { limit: 240, window: HOUR },
   save: { limit: 600, window: HOUR },
 } as const;
 
-export const SESSION_TTL = 30 * DAY;
+const MINUTE = 60_000;
+/** Sign-in timings and limits, the same as Rank Zero's. */
+export const AUTH = {
+  challengeTtl: 5 * MINUTE,
+  grantTtl: 5 * MINUTE,
+  recoveryAttempts: 5,
+  recoveryLock: 15 * MINUTE,
+  passkeys: 10,
+  /** A session token is replaced when it is this old, and the session lasts this long after the last time. */
+  rotateAfter: 15 * MINUTE,
+  sessionTtl: 60 * DAY,
+  /** Requests already on their way with the old token are let through for this long. */
+  overlap: MINUTE,
+  /** If the reply carrying a new token never arrived, the old one can fetch another for this long. */
+  lostReply: DAY,
+} as const;
 export const VISITOR_TTL = 180 * DAY;
 
 export const PILLARS = {
