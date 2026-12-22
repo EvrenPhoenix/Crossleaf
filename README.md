@@ -68,16 +68,18 @@ Sessions, CSRF checks and the merging of reading history stay as they are.
 
 ```sh
 npx wrangler login
-npx wrangler d1 create crossleaf --location weur
+npx wrangler d1 create crossleaf --location weur --update-config=false
 ```
 
-Decline any offer to edit the configuration. Copy the printed `database_id` into the existing `DB` entry in `wrangler.jsonc`; it is an identifier, not a secret. Then:
+Skip the second line if `npx wrangler d1 list` already shows `crossleaf`. No ID needs copying: Wrangler finds the database by its name, so none is committed here. Then:
 
 ```sh
 npm run db:migrate:remote
 npm run db:seed:remote      # optional, and safe to repeat
 npm run deploy
 ```
+
+Deploy from your own machine or a CI job. A sandbox whose proxy replaces the `Authorization` header will fail at the asset upload with a 401, because that step uses its own short-lived token.
 
 Wrangler prints the `workers.dev` address. Check it with `npm run smoke -- https://<that address>`.
 
