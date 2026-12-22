@@ -4,7 +4,7 @@ import type { ActiveSession } from '../auth/sessions';
 import type { User } from '../db/users';
 import { formatDate, plural } from '../lib/text';
 import { USERNAME } from '../lib/username';
-import { Art, Field, Notice, Panel, Problems } from './parts';
+import { Field, Notice, Panel, Problems } from './parts';
 
 /** Buttons stay disabled until client/auth.ts is running, since a passkey cannot be used without it. */
 const Status = () => <p class="problems" data-status role="alert" hidden></p>;
@@ -15,7 +15,6 @@ const UsernameField = (p: { label: string; value?: string; hint?: Child }) => (
 
 export const SignInView = (p: { next: string }) => (
   <div class="column task"><div class="task-card">
-    <Art scene="door" />
     <h1>Sign in</h1>
     <p>Sign in with your saved passkey. You do not need your username.</p>
     <NeedsScript>Signing in uses a passkey, which needs JavaScript. Reading and choosing work without it.</NeedsScript>

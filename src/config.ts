@@ -3,14 +3,18 @@
  * at runtime through APP_NAME and APP_BASE_URL, so a rebrand needs no code change.
  */
 export const DEFAULT_APP_NAME = 'Crossleaf';
-export const TAGLINE = 'Real decisions, walked one Junction at a time.';
+export const TAGLINE = 'Real decisions, walked one step at a time.';
 export const REPOSITORY = 'https://github.com/EvrenPhoenix/crossleaf';
 
 export const LIMITS = {
-  /** Junction length: situation plus choice labels, in words. */
-  junctionWords: { min: 120, max: 250, hardMin: 80, hardMax: 320 },
-  forkWords: { min: 120, max: 220, hardMin: 60, hardMax: 280 },
-  junctions: { min: 4, max: 12 },
+  /**
+   * Lengths in words. Outside the first pair the author is given a hint, and outside the second they are stopped.
+   * A step counts its situation and the wording of its choices. An ending may be a single line.
+   */
+  junctionWords: { min: 40, max: 250, hardMin: 15, hardMax: 320 },
+  endingWords: 5,
+  forkWords: { min: 60, max: 220, hardMin: 25, hardMax: 280 },
+  junctions: { min: 3, max: 12 },
   choices: { min: 2, max: 4 },
   forkChoices: { min: 0, max: 2 },
   stateVars: 5,

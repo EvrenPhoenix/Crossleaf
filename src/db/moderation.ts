@@ -8,7 +8,7 @@ export const REPORT_REASONS = {
   privacy: 'Identifies a private person',
   defamation: 'False and damaging claim',
   harm: 'Encourages harm',
-  mislabelled: 'Wrong stamp or AI disclosure',
+  mislabelled: 'Wrong type of story or AI disclosure',
   other: 'Something else',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;

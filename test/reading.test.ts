@@ -134,10 +134,10 @@ describe('sample testimony', () => {
   it('is marked as illustrative wherever its stamp is shown', async () => {
     const b = new Browser();
     for (const path of ['/', '/j/fk_seed_metre', '/j/ls-5', '/explore?q=instalments', '/explore']) {
-      const shown = (await b.text(path)).replace(/<(select|title)[\s\S]*?<\/\1>/g, '').match(/LIVED REPORT[^<]{0,16}/g) ?? [];
+      const shown = (await b.text(path)).replace(/<(select|title)[\s\S]*?<\/\1>/g, '').match(/Lived Report[^<]{0,16}/g) ?? [];
       for (const text of shown) expect(`${path}: ${text}`).toContain('(illustrative)');
     }
-    expect(await b.text('/j/fk_seed_metre')).toContain('LIVED REPORT (illustrative)');
+    expect(await b.text('/j/fk_seed_metre')).toContain('Lived Report (illustrative)');
   });
 });
 

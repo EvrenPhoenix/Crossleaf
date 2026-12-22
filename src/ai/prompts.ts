@@ -19,7 +19,7 @@ export const passagePrompt = (doc: PassageDoc) =>
     constraints: doc.state,
     sources: doc.citations.map((c, i) => ({ number: i + 1, ...c })),
     opening: title(doc, doc.start),
-    junctions: doc.junctions.map((j) => ({
+    steps: doc.junctions.map((j) => ({
       title: j.title,
       situation: j.body,
       choices: j.choices.map((c) => ({
@@ -46,14 +46,14 @@ export const forkPrompt = (r: JunctionRecord) => {
 };
 
 export const translatePrompt = (j: Pick<JunctionDoc, 'title' | 'body' | 'choices'>) =>
-  material('Junction to translate', {
+  material('Step to translate', {
     title: j.title,
     body: j.body,
     choices: j.choices.map(({ id, label, outcome }) => ({ id, label, outcome })),
   });
 
 export const glossaryPrompt = (domain: string, j: Pick<JunctionDoc, 'title' | 'body' | 'choices'>) =>
-  material('Junction', { field: domain, title: j.title, situation: j.body, choices: j.choices.map((c) => c.label) });
+  material('Step', { field: domain, title: j.title, situation: j.body, choices: j.choices.map((c) => c.label) });
 
 export const crosslinkPrompt = (subject: { title: string; body: string; domain: string }, candidates: Card[]) =>
   [
@@ -66,7 +66,7 @@ export const debriefPrompt = (p: PassageRecord, rows: PathRow[], links: Backlink
     passage: p.doc.title,
     stamp: p.doc.stamp,
     steps: rows.map((r) => ({
-      junction: r.step.junction.title,
+      step: r.step.junction.title,
       options: r.step.junction.choices.map((c) => c.label),
       chose: r.step.choice.label,
       outcome: excerpt(r.step.choice.outcome, 300),

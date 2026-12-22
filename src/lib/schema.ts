@@ -80,6 +80,7 @@ export const linkSchema = z.strictObject({
 });
 export type Link = z.infer<typeof linkSchema>;
 
+/** One step. A step without choices is an ending. */
 export const junctionSchema = z.strictObject({
   id,
   title: text(120),
@@ -107,7 +108,7 @@ export type PassageDoc = z.infer<typeof passageDocSchema>;
 
 export const forkDocSchema = z.strictObject({
   title: text(120),
-  body: text(2400),
+  body: text(4000),
   decision: text(1200),
   outcome: text(1600),
   domain: text(60).default(''),

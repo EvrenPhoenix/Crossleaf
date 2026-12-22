@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { listeningStick } from '../seed/content/listening-stick';
 import { applyEffects, decodePath, describeCondition, diffState, encodePath, formatValue, initialState, isOpen, meets, replay } from '../src/lib/engine';
-import { type StateVar, stateVarSchema } from '../src/lib/schema';
+import { type PassageDoc, type StateVar, stateVarSchema } from '../src/lib/schema';
 
 const vars: StateVar[] = [
   { key: 'cash', label: 'Cash', kind: 'number', initial: 1200, prefix: '£', min: 0 },
@@ -66,6 +66,15 @@ describe('replay', () => {
     expect(r.finished).toBe(true);
     expect(r.current).toBeNull();
     expect(r.state).toMatchObject({ hours: 0, loss: 1, digs: 2, street: 4 });
+  });
+  it('finishes on a closing step, which has nothing to choose', () => {
+    const doc = structuredClone(listeningStick.doc) as PassageDoc;
+    const first = doc.junctions.find((j) => j.id === doc.start)!;
+    const c = first.choices.find((x) => x.next && !x.requires.length)!;
+    doc.junctions.find((j) => j.id === c.next)!.choices = [];
+    const r = replay(doc, [c.id]);
+    expect(r.finished).toBe(true);
+    expect(r.current?.id).toBe(c.next);
   });
   it('stops at a choice that is closed', () => {
     // Walking the whole district leaves two hours, and the test holes need three.

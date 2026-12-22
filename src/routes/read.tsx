@@ -12,7 +12,7 @@ import { isSaved } from '../db/social';
 import { spend } from '../guards';
 import { decodePath, diffState, encodePath, type Replay, replay, type Step } from '../lib/engine';
 import { line, readForm } from '../lib/form';
-import { excerpt } from '../lib/text';
+import { excerpt, plural } from '../lib/text';
 import { notFound } from '../views/pages';
 import { page } from '../views/layout';
 import { readersOf, shares } from '../views/parts';
@@ -52,7 +52,6 @@ read.get('/', async (c) => {
       summary={summary}
       walk={today && replay(today.doc, run?.path ?? [])}
       others={all.filter((p) => p.id !== summary?.id).slice(0, 4)}
-      signedIn={!!c.get('user')}
     />,
   );
 });
@@ -113,12 +112,12 @@ read.get('/p/:slug/:step{[0-9]{1,2}}', async (c) => {
   return page(
     c,
     {
-      title: `${walk.current.title}, ${passage.doc.title}`,
+      title: `${walk.current.title || `Step ${number}`}, ${passage.doc.title}`,
       description: excerpt(walk.current.body),
       canonical: base,
       section: 'read',
       noindex: passage.status !== 'published',
-      announce: `Step ${number}. ${walk.current.title}.`,
+      announce: walk.current.choices.length ? `Step ${number}. ${walk.current.title}.` : `The end. ${walk.current.title}.`,
     },
     <DecideView passage={passage} walk={walk} junction={walk.current} forks={counts.get(walk.current.id) ?? 0} ai={aiCapability(c.env)} signedIn={!!c.get('user')} glossary={notes ?? undefined} />,
   );
@@ -223,7 +222,7 @@ read.get('/p/:slug/end', async (c) => {
   const { name, origin } = c.get('site');
   const code = encodePath(walk);
   const apart = rows.filter((r) => !r.same).length;
-  const share = `I walked ‘${passage.doc.title}’ on ${name} and parted from the largest group at ${apart} of ${rows.length} Junctions.\n${origin}/p/${passage.slug}/path/${code}`;
+  const share = `I read ‘${passage.doc.title}’ on ${name} and parted from the largest group at ${apart} of ${plural(rows.length, 'step')}.\n${origin}/p/${passage.slug}/path/${code}`;
   return page(
     c,
     { title: `Your path, ${passage.doc.title}`, section: 'read', noindex: true, announce: `The end of ${passage.doc.title}. Your path has ${rows.length} choices.` },
@@ -241,7 +240,7 @@ read.get('/p/:slug/path/:code', async (c) => {
     c,
     {
       title: `One path through ${passage.doc.title}`,
-      description: `This reader parted from the largest group at ${apart} of ${rows.length} Junctions. Walk it yourself first.`,
+      description: `This reader parted from the largest group at ${apart} of ${plural(rows.length, 'step')}. Read it yourself first.`,
       canonical: `/p/${passage.slug}`,
       section: 'read',
     },

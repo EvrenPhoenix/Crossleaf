@@ -2,10 +2,10 @@ import { LIMITS } from '../config';
 import { citationMarks } from './markdown';
 import { scanPrivacy } from './privacy';
 import type { ForkDoc, JunctionDoc, PassageDoc, StateVar } from './schema';
-import { countWords } from './text';
+import { countWords, plural } from './text';
 
 /**
- * The Dead-End & Loop Validator. Pure and synchronous, so the same code runs live in the composer,
+ * Checks that a story is complete and that every route through it ends. Pure and synchronous, so the same code runs live in the composer,
  * again on the server at submission, and over the seed content in the test suite.
  */
 export interface Issue {
@@ -22,91 +22,87 @@ export const junctionWords = (j: Pick<JunctionDoc, 'body' | 'choices'>) =>
 export const forkWords = (f: Pick<ForkDoc, 'body' | 'decision' | 'outcome'>) =>
   countWords(f.body, f.decision, f.outcome);
 
-const name = (j: JunctionDoc, i: number) => (j.title.trim() ? `‘${j.title.trim()}’` : `Junction ${i + 1}`);
+const stepName = (i: number) => `Step ${i + 1}`;
 
 export function validatePassage(doc: PassageDoc): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], code: string, message: string, junctionId?: string, choiceId?: string) =>
     issues.push({ level, code, message, junctionId, choiceId });
 
-  if (!doc.title.trim()) add('error', 'title', 'Give the Passage a title.');
-  if (countWords(doc.standfirst) < 8) add('error', 'standfirst', 'Write a standfirst of a sentence or two, at least eight words.');
-  if (!doc.domain.trim()) add('error', 'domain', 'Name the trade or field, such as ‘Water leakage’.');
+  if (!doc.title.trim()) add('error', 'title', 'Give your story a title.');
+  if (countWords(doc.standfirst) < 3) add('error', 'standfirst', 'Add a one-line summary, so people know what it is about.');
 
   const { junctions } = doc;
-  if (junctions.length < LIMITS.junctions.min || junctions.length > LIMITS.junctions.max) {
-    add('error', 'junction-count', `A Passage has ${LIMITS.junctions.min} to ${LIMITS.junctions.max} Junctions; this has ${junctions.length}.`);
-  }
+  const { min, max } = LIMITS.junctions;
+  if (junctions.length < min) add('error', 'junction-count', `A Passage needs at least ${min} steps. This one has ${junctions.length}.`);
+  else if (junctions.length > max) add('error', 'junction-count', `A Passage can have up to ${max} steps. This one has ${junctions.length}.`);
 
   validateState(doc.state, add);
 
   const byId = new Map(junctions.map((j, i) => [j.id, { j, i }]));
-  if (byId.size !== junctions.length) add('error', 'duplicate-id', 'Two Junctions share the same ID.');
+  if (byId.size !== junctions.length) add('error', 'duplicate-id', 'Two steps share the same ID.');
   const start = doc.start ? byId.get(doc.start) : undefined;
-  if (junctions.length && !start) add('error', 'start', 'Choose the opening Junction.');
+  if (junctions.length && !start) add('error', 'start', 'Choose which step the story opens with.');
 
   const vars = new Map(doc.state.map((v) => [v.key, v]));
   const choiceIds = new Set<string>();
 
   junctions.forEach((j, i) => {
-    const label = name(j, i);
-    if (!j.title.trim()) add('error', 'junction-title', `Junction ${i + 1} needs a title.`, j.id);
-    const words = junctionWords(j);
+    const step = stepName(i);
+    const ending = !j.choices.length;
     const w = LIMITS.junctionWords;
-    if (words < w.hardMin || words > w.hardMax) {
-      add('error', 'length', `${label} is ${words} words. Aim for ${w.min} to ${w.max}.`, j.id);
-    } else if (words < w.min || words > w.max) {
-      add('warning', 'length', `${label} is ${words} words, just outside ${w.min} to ${w.max}.`, j.id);
-    }
-    if (j.choices.length < LIMITS.choices.min || j.choices.length > LIMITS.choices.max) {
-      add('error', 'choice-count', `${label} needs ${LIMITS.choices.min} to ${LIMITS.choices.max} choices.`, j.id);
-    }
-    if (j.choices.length && j.choices.every((c) => c.requires.length)) {
-      add('error', 'all-locked', `Every choice at ${label} has a condition, so a reader could be stranded. Leave one open.`, j.id);
+    const words = junctionWords(j);
+    if (!countWords(j.body)) add('error', 'length', `${step} is empty.`, j.id);
+    else if (words < (ending ? LIMITS.endingWords : w.hardMin)) add('error', 'length', `${step} is only ${plural(words, 'word')} long. Say a little more.`, j.id);
+    else if (words > w.hardMax) add('error', 'length', `${step} is ${words} words long. Trim it to ${w.max} or so, or split it in two.`, j.id);
+    else if (!ending && words < w.min) add('warning', 'length', `${step} is quite short. Another sentence would help readers decide.`, j.id);
+    else if (words > w.max) add('warning', 'length', `${step} is a little long. Around ${w.max} words is plenty.`, j.id);
+
+    if (ending && j.id === doc.start) add('error', 'start-ending', `${step} opens the story, so it needs choices.`, j.id);
+    else if (j.choices.length === 1) add('error', 'choice-count', `${step} has only one choice. Add another, or mark the step as an ending.`, j.id);
+    else if (j.choices.length > LIMITS.choices.max) add('error', 'choice-count', `${step} has more than ${LIMITS.choices.max} choices.`, j.id);
+    // A step nobody has got to yet is one thing to do, not one for every blank box.
+    const empty = j.choices.filter((c) => !c.label.trim() && !c.ending && !c.next).length;
+    if (!ending && empty === j.choices.length) add('error', 'no-choices', `${step} has no choices yet. Add two${j.id === doc.start ? '' : ', or mark it as an ending'}.`, j.id);
+    if (!ending && j.choices.every((c) => c.requires.length)) {
+      add('error', 'all-locked', `Every choice in ${step} has a condition, so a reader could get stuck. Leave one open to all.`, j.id);
     }
     const lengths = j.choices.map((c) => countWords(c.label)).filter(Boolean);
     if (lengths.length > 1 && Math.max(...lengths) > 12 && Math.max(...lengths) > 3 * Math.min(...lengths)) {
-      add('warning', 'lopsided', `One choice at ${label} is far longer than another, which can give the answer away.`, j.id);
+      add('warning', 'lopsided', `One choice in ${step} is far longer than another, which can give the answer away.`, j.id);
     }
 
-    for (const c of j.choices) {
-      if (choiceIds.has(c.id)) add('error', 'duplicate-id', 'Two choices share the same ID.', j.id, c.id);
+    j.choices.forEach((c, n) => {
+      const choice = `Choice ${n + 1} in ${step}`;
+      const at = (level: Issue['level'], code: string, message: string) => add(level, code, message, j.id, c.id);
+      if (choiceIds.has(c.id)) at('error', 'duplicate-id', 'Two choices share the same ID.');
       choiceIds.add(c.id);
-      const quoted = c.label.trim() ? `‘${c.label.trim()}’` : 'An unlabelled choice';
-      if (!c.label.trim()) add('error', 'choice-label', `A choice at ${label} has no wording.`, j.id, c.id);
-      if (countWords(c.outcome) < 8) add('error', 'choice-outcome', `${quoted} needs an outcome: say what happened next.`, j.id, c.id);
-      if (!c.ending && !c.next) {
-        add('error', 'dead-end', `${quoted} goes nowhere. Link it to a Junction or mark it as an ending.`, j.id, c.id);
-      } else if (!c.ending && !byId.has(c.next!)) {
-        add('error', 'missing-target', `${quoted} leads to a Junction that no longer exists.`, j.id, c.id);
-      } else if (c.next === j.id && !c.effects.length) {
-        add('error', 'self-loop', `${quoted} returns to the same Junction with nothing changed.`, j.id, c.id);
-      }
+      const linked = c.ending || !!c.next;
+      if (!c.label.trim() && !linked) return empty < j.choices.length && at('error', 'choice-label', `${choice} is empty. Fill it in${j.choices.length > 2 ? ' or remove it' : ''}.`);
+      if (!c.label.trim()) at('error', 'choice-label', `${choice} has no words yet.`);
+      if (!linked) at('error', 'dead-end', `${choice} does not lead anywhere yet.`);
+      else if (c.ending && !countWords(c.outcome)) at('error', 'choice-outcome', `${choice} ends the story, but does not say how.`);
+      else if (!c.ending && !byId.has(c.next!)) at('error', 'missing-target', `${choice} leads to a step that has been removed.`);
+      else if (c.next === j.id && !c.effects.length) at('error', 'self-loop', `${choice} leads back to the same step with nothing changed.`);
       for (const e of c.effects) {
         const v = vars.get(e.key);
-        if (!v) add('error', 'unknown-state', `${quoted} changes ‘${e.key}’, which is not one of the constraints.`, j.id, c.id);
-        else if (!fits(v, e.value) || (e.op === 'add' && v.kind !== 'number')) {
-          add('error', 'state-kind', `${quoted} gives ${v.label} a value of the wrong kind.`, j.id, c.id);
-        }
+        if (!v) at('error', 'unknown-state', `${choice} changes a constraint that has been removed.`);
+        else if (!fits(v, e.value) || (e.op === 'add' && v.kind !== 'number')) at('error', 'state-kind', `${choice} gives ${v.label} the wrong kind of value.`);
       }
       for (const r of c.requires) {
         const v = vars.get(r.key);
-        if (!v) add('error', 'unknown-state', `${quoted} depends on ‘${r.key}’, which is not one of the constraints.`, j.id, c.id);
-        else if (!fits(v, r.value) || ((r.op === 'gte' || r.op === 'lte') && v.kind !== 'number')) {
-          add('error', 'state-kind', `${quoted} compares ${v.label} with a value of the wrong kind.`, j.id, c.id);
-        }
+        if (!v) at('error', 'unknown-state', `${choice} depends on a constraint that has been removed.`);
+        else if (!fits(v, r.value) || ((r.op === 'gte' || r.op === 'lte') && v.kind !== 'number')) at('error', 'state-kind', `${choice} compares ${v.label} with the wrong kind of value.`);
       }
-    }
+    });
 
     const marks = citationMarks([j.body, ...j.choices.map((c) => c.outcome)].join(' '));
     for (const n of new Set(marks)) {
-      if (n < 1 || n > doc.citations.length) add('error', 'citation-missing', `${label} cites source ${n}, which is not in the list.`, j.id);
+      if (n < 1 || n > doc.citations.length) add('error', 'citation-missing', `${step} mentions source ${n}, which is not in your list of sources.`, j.id);
     }
-    if (doc.stamp === 'DOCUMENTED' && !marks.length) {
-      add('warning', 'uncited', `${label} makes no citation. DOCUMENTED Passages should show their sources.`, j.id);
-    }
-    if (doc.stamp === 'DOCUMENTED' && !j.choices.some((c) => c.onRecord)) {
-      add('warning', 'on-record', `Mark which choice at ${label} is the one on record.`, j.id);
+    if (doc.stamp === 'DOCUMENTED' && !ending) {
+      if (!marks.length) add('warning', 'uncited', `${step} does not point to a source. Readers of a Documented story will look for one.`, j.id);
+      if (!j.choices.some((c) => c.onRecord)) add('warning', 'on-record', `Mark which choice in ${step} was the one really made.`, j.id);
     }
   });
 
@@ -129,7 +125,7 @@ function validateState(state: StateVar[], add: Add) {
   if (state.length > LIMITS.stateVars) add('error', 'state-count', `Use no more than ${LIMITS.stateVars} constraints.`);
   if (new Set(state.map((v) => v.key)).size !== state.length) add('error', 'state-duplicate', 'Two constraints share the same name.');
   for (const v of state) {
-    if (!v.label.trim()) add('error', 'state-label', 'A constraint has no label.');
+    if (!v.label.trim()) add('error', 'state-label', 'One of your constraints has no name.');
     if (!fits(v, v.initial)) add('error', 'state-kind', `The starting value of ${v.label || v.key} is the wrong kind.`);
     if (v.min !== undefined && v.max !== undefined && v.min > v.max) {
       add('error', 'state-range', `${v.label || v.key} has a minimum above its maximum.`);
@@ -138,6 +134,7 @@ function validateState(state: StateVar[], add: Add) {
 }
 
 function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: number }>, start: string, add: Add) {
+  const ends = (j: JunctionDoc) => !j.choices.length || j.choices.some((c) => c.ending);
   const targets = (j: JunctionDoc) => j.choices.filter((c) => !c.ending && c.next && byId.has(c.next)).map((c) => c.next!);
 
   // Breadth-first from the opening: what can be reached, and how soon an ending can come.
@@ -146,7 +143,7 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
   for (const queue = [start]; queue.length; ) {
     const here = queue.shift()!;
     const { j } = byId.get(here)!;
-    if (j.choices.some((c) => c.ending)) shortest = Math.min(shortest, depth.get(here)!);
+    if (ends(j)) shortest = Math.min(shortest, depth.get(here)!);
     for (const t of targets(j)) {
       if (!depth.has(t)) {
         depth.set(t, depth.get(here)! + 1);
@@ -155,11 +152,11 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     }
   }
   for (const { j, i } of byId.values()) {
-    if (!depth.has(j.id)) add('error', 'unreachable', `No path leads to ${name(j, i)}.`, j.id);
+    if (!depth.has(j.id)) add('error', 'unreachable', `Nothing leads to ${stepName(i)} yet. Pick it under ‘Leads to’ in an earlier step.`, j.id);
   }
 
-  // Backwards from every ending: any reachable Junction missing from this set is a trap.
-  const canEnd = new Set(doc.junctions.filter((j) => j.choices.some((c) => c.ending)).map((j) => j.id));
+  // Backwards from every ending: any reachable step missing from this set is a trap.
+  const canEnd = new Set(doc.junctions.filter(ends).map((j) => j.id));
   for (let grew = true; grew; ) {
     grew = false;
     for (const j of doc.junctions) {
@@ -170,16 +167,17 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     }
   }
   if (!canEnd.size) {
-    add('error', 'no-ending', 'No choice is marked as an ending, so the Passage never finishes.');
+    if (doc.junctions.length >= LIMITS.junctions.min) add('error', 'no-ending', 'The story never ends. Mark your last step as an ending.');
   } else {
     for (const id of depth.keys()) {
-      const { j, i } = byId.get(id)!;
-      if (!canEnd.has(id)) add('error', 'trap', `Readers who reach ${name(j, i)} can never finish.`, id);
+      const j = byId.get(id)!.j;
+      // An unfinished choice has already been mentioned, and is the likelier cause.
+      if (!canEnd.has(id) && j.choices.every((c) => c.ending || c.next)) add('error', 'trap', `Readers who reach ${stepName(byId.get(id)!.i)} can never get to an ending.`, id);
     }
-    if (shortest < 3) add('warning', 'short-path', `One route ends after ${shortest} Junction${shortest === 1 ? '' : 's'}. Three or more reads better.`);
+    if (shortest < 2) add('warning', 'short-path', 'One choice in the first step ends the story straight away.');
   }
 
-  // Depth-first: an edge back to a Junction still on the stack closes a loop.
+  // Depth-first: a link back to a step still on the stack closes a loop.
   const done = new Set<string>();
   const stack = new Set<string>();
   const reported = new Set<string>();
@@ -189,10 +187,9 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     for (const t of targets(j)) {
       if (stack.has(t)) {
         const key = `${id}>${t}`;
-        const to = byId.get(t)!;
         if (!reported.has(key) && t !== id) {
           reported.add(key);
-          add('warning', 'loop', `${name(j, i)} can lead back to ${name(to.j, to.i)}. Make sure something has changed by the second visit.`, id);
+          add('warning', 'loop', `${stepName(i)} can lead back to ${stepName(byId.get(t)!.i)}. Make sure something has changed by the second visit.`, id);
         }
       } else if (!done.has(t)) visit(t);
     }
@@ -204,7 +201,7 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
 
 function checkSources(stamp: string, citations: { title: string; url: string; date: string }[], add: Add) {
   if (stamp === 'DOCUMENTED' && !citations.length) {
-    add('error', 'no-sources', 'DOCUMENTED needs at least one source. If there is none, stamp it LIVED REPORT or SCENARIO.');
+    add('error', 'no-sources', 'A Documented story needs at least one source. Add one, or choose another type of story.');
   }
   citations.forEach((c, i) => {
     if (!c.title.trim()) add('error', 'source-title', `Source ${i + 1} has no title.`);
@@ -217,27 +214,26 @@ function checkPrivacy(stamp: string, text: string, add: Add) {
     add('warning', 'privacy', `This looks like ${hit.kind} (${hit.sample}). Remove it unless it is already public.`);
   }
   if (stamp === 'LIVED REPORT') {
-    add('warning', 'privacy-reminder', 'LIVED REPORT: check that no private person or small employer could be recognised.');
+    add('warning', 'privacy-reminder', 'Check that nobody could recognise a private person or a small employer.');
   }
 }
 
 export function validateFork(doc: ForkDoc): Issue[] {
   const issues: Issue[] = [];
   const add: Add = (level, code, message, junctionId, choiceId) => issues.push({ level, code, message, junctionId, choiceId });
-  if (!doc.title.trim()) add('error', 'title', 'Give the Fork a headline.');
-  if (!doc.body.trim()) add('error', 'body', 'Say what was different.');
-  if (!doc.decision.trim()) add('error', 'decision', 'Say what was decided.');
-  if (!doc.outcome.trim()) add('error', 'outcome', 'Say what happened.');
+  if (!doc.body.trim()) add('error', 'body', 'Say what happened in your case.');
   const words = forkWords(doc);
   const w = LIMITS.forkWords;
-  if (words < w.hardMin || words > w.hardMax) add('error', 'length', `This Fork is ${words} words. Aim for ${w.min} to ${w.max}.`);
-  else if (words < w.min || words > w.max) add('warning', 'length', `This Fork is ${words} words, just outside ${w.min} to ${w.max}.`);
+  if (doc.body.trim() && words < w.hardMin) add('error', 'length', `This is only ${plural(words, 'word')} long. A few sentences will do.`);
+  else if (words > w.hardMax) add('error', 'length', `This is ${words} words long. Trim it to ${w.max} or so.`);
+  else if (doc.body.trim() && words < w.min) add('warning', 'length', 'This is quite short. Another sentence or two would help readers.');
+  else if (words > w.max) add('warning', 'length', `This is a little long. Around ${w.max} words is plenty.`);
   for (const c of doc.choices) {
-    if (!c.label.trim() || countWords(c.outcome) < 4) add('error', 'choice', 'Each follow-up choice needs both wording and an outcome.', undefined, c.id);
+    if (!c.label.trim() || countWords(c.outcome) < 4) add('error', 'choice', 'Each next choice needs both its wording and what came of it.', undefined, c.id);
   }
-  if (doc.choices.length === 1) add('warning', 'choice-count', 'A single follow-up choice is not much of a choice. Add a second or remove it.');
+  if (doc.choices.length === 1) add('warning', 'choice-count', 'One next choice on its own is not much of a choice. Add a second or remove it.');
   for (const n of new Set(citationMarks([doc.body, doc.decision, doc.outcome].join(' ')))) {
-    if (n < 1 || n > doc.citations.length) add('error', 'citation-missing', `The text cites source ${n}, which is not in the list.`);
+    if (n < 1 || n > doc.citations.length) add('error', 'citation-missing', `You mention source ${n}, which is not in your list of sources.`);
   }
   checkSources(doc.stamp, doc.citations, add);
   checkPrivacy(doc.stamp, [doc.title, doc.body, doc.decision, doc.outcome].join('\n'), add);

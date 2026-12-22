@@ -229,7 +229,7 @@ export async function createPassage(db: DB, authorId: string, doc: PassageDoc): 
 }
 
 /**
- * True when every Junction and choice ID in the document is either new or already part of this Passage.
+ * True when every step and choice ID in the document is either new or already part of this Passage.
  * IDs are proposed by the composer, so this is what stops one author writing into another's work.
  */
 export async function ownsIds(db: DB, passageId: string, doc: PassageDoc): Promise<boolean> {
@@ -303,7 +303,7 @@ export const upsertChoice = (db: DB, junctionId: string, c: Partial<Choice> & Pi
       JSON.stringify(c.effects ?? []), JSON.stringify(c.requires ?? []),
     );
 
-/** Adds an edge only if both Junctions exist, so a stale link is dropped instead of failing the save. */
+/** Adds an edge only if both ends exist, so a stale link is dropped instead of failing the save. */
 export const edge = (db: DB, from: string, to: string, type: string, choiceId: string | null, now: number) =>
   db
     .prepare(
@@ -313,6 +313,12 @@ export const edge = (db: DB, from: string, to: string, type: string, choiceId: s
          AND NOT EXISTS (SELECT 1 FROM junction_edges WHERE from_id = ?2 AND to_id = ?3 AND type = ?4 AND choice_id IS ?5)`,
     )
     .bind(`ed_${randomId()}`, from, to, type, choiceId, now);
+
+/** A draft is often named after it is first saved. Its address follows the title until the day it is first published. */
+export async function settleSlug(db: DB, p: PassageRecord): Promise<void> {
+  if (p.publishedAt || p.slug.startsWith(`${slugify(p.doc.title)}-`)) return;
+  await db.prepare('UPDATE passages SET slug = ?2 WHERE id = ?1').bind(p.id, `${slugify(p.doc.title)}-${randomId(6)}`).run();
+}
 
 export async function setPassageStatus(db: DB, id: string, status: Status, note = ''): Promise<void> {
   const now = Date.now();

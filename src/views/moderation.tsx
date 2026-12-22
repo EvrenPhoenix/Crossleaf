@@ -3,7 +3,8 @@ import type { Card, JunctionRecord } from '../db/junctions';
 import { type LogEntry, REPORT_REASONS, type Report, type Week } from '../db/moderation';
 import type { PassageRecord, PassageSummary } from '../db/passages';
 import type { User } from '../db/users';
-import { formatDate, plural } from '../lib/text';
+import { formatDate, plural, stampText } from '../lib/text';
+import { forkParts, isAutoTitle } from '../lib/naming';
 import type { Issue } from '../lib/validator';
 import { AiTool } from './ai';
 import { Field, Panel, Prose, Select, Sources, StampMark } from './parts';
@@ -37,8 +38,8 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
       <h2>Waiting for review <span class="n">{p.forks.length + p.passages.length}</span></h2>
       {p.forks.length + p.passages.length ? (
         <ul class="lines">
-          {p.passages.map((x) => <li><a href={`/moderation/passage/${x.id}`}>{x.title}</a><span class="meta">Passage, {x.stamp}, @{x.author.handle}</span></li>)}
-          {p.forks.map((x) => <li><a href={`/moderation/junction/${x.id}`}>{x.title}</a><span class="meta">Fork, {x.stamp}, @{x.author.handle}</span></li>)}
+          {p.passages.map((x) => <li><a href={`/moderation/passage/${x.id}`}>{x.title}</a><span class="meta">Passage, {stampText({ ...x, isSeed: false })}, @{x.author.handle}</span></li>)}
+          {p.forks.map((x) => <li><a href={`/moderation/junction/${x.id}`}>{x.title}</a><span class="meta">Fork, {stampText({ ...x, isSeed: false })}, @{x.author.handle}</span></li>)}
         </ul>
       ) : <p>The queue is empty.</p>}
     </section>
@@ -94,16 +95,17 @@ export const ReviewView = (p: {
         <p class="meta"><StampMark stamp={stamp} /> by <a href={`/u/${p.author.handle}`}>{p.author.name}</a>, {doc?.aiDisclosure ?? p.junction!.card.aiDisclosure}. Status: {p.status}.</p>
         {p.reports.map((r) => <p class="notice"><strong>{REPORT_REASONS[r.reason]}.</strong> {r.detail}</p>)}
         <div class="panels">
-          <Panel title="Validator" note={p.issues.length || 'Clear'}>{p.issues.length ? <IssueList issues={p.issues} /> : <p>The validator found nothing.</p>}</Panel>
+          <Panel title="Automatic checks" note={p.issues.length || 'Clear'}>{p.issues.length ? <IssueList issues={p.issues} /> : <p>Every route reaches an ending and nothing is missing.</p>}</Panel>
           <AiTool ai={p.ai} feature="triage" fields={p.type === 'passage' ? { passage: p.id } : { fork: p.id }} signedIn />
         </div>
         {doc && (
           <>
             <p class="standfirst">{doc.standfirst}</p>
-            {doc.junctions.map((j) => (
+            {doc.junctions.map((j, i) => (
               <section>
-                <h2>{j.title}</h2>
+                <h2>{`Step ${i + 1}`}{!isAutoTitle(j.title, j.body) && `. ${j.title}`}</h2>
                 <Prose md={j.body} citations={doc.citations.length} />
+                {!j.choices.length && <p class="hint">The story ends here.</p>}
                 <ol>{j.choices.map((x) => <li><p><strong>{x.label}</strong></p><Prose md={x.outcome} citations={doc.citations.length} /></li>)}</ol>
               </section>
             ))}
@@ -112,12 +114,9 @@ export const ReviewView = (p: {
         )}
         {p.junction && fork && (
           <>
-            {fork.parent && <p>{fork.parent.type} <a href={`/j/${fork.parent.id}`}>{fork.parent.title}</a></p>}
+            {fork.parent && <p>Joined to <a href={`/j/${fork.parent.id}`}>{fork.parent.title}</a></p>}
             <Prose md={p.junction.card.body} citations={fork.citations.length} />
-            <h2>What was decided</h2>
-            <Prose md={fork.decision} citations={fork.citations.length} />
-            <h2>What happened</h2>
-            <Prose md={fork.outcome} citations={fork.citations.length} />
+            {forkParts({ body: '', ...fork }).map((x) => <><h2>{x.heading}</h2><Prose md={x.text} citations={fork.citations.length} /></>)}
             {p.junction.choices.map((x) => <><p><strong>{x.label}</strong></p><Prose md={x.outcome} /></>)}
             <div class="panels"><Sources citations={fork.citations} open /></div>
           </>

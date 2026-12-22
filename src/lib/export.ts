@@ -1,5 +1,7 @@
 import type { PassageRecord } from '../db/passages';
 import { formatValue, initialState } from './engine';
+import { forkParts } from './naming';
+import { STAMP_LABEL } from './labels';
 import type { ForkDoc, PassageDoc } from './schema';
 import { formatDate } from './text';
 
@@ -47,17 +49,17 @@ const header = (title: string, m: Meta, extra: [string, string][]) =>
   ].join('\n');
 
 export function passageToMarkdown(doc: PassageDoc, meta: Meta): string {
-  const name = (id: string | null) => doc.junctions.find((j) => j.id === id)?.title ?? 'nowhere yet';
+  const name = (id: string | null) => doc.junctions.find((j) => j.id === id)?.title || 'nowhere yet';
   const start = initialState(doc.state);
   const parts = [
-    header(doc.title, meta, [['Stamp', doc.stamp], ['AI disclosure', doc.aiDisclosure], ['Field', doc.domain], ['Setting', doc.setting]]),
+    header(doc.title, meta, [['Type of story', STAMP_LABEL[doc.stamp]], ['How it was written', doc.aiDisclosure], ['Topic', doc.domain], ['Setting', doc.setting]]),
     `*${doc.standfirst}*\n`,
   ];
   if (doc.state.length) {
     parts.push(`## Constraints\n\n${doc.state.map((v) => `- ${v.label}: ${formatValue(v, start[v.key])}`).join('\n')}\n`);
   }
   doc.junctions.forEach((j, i) => {
-    parts.push(`## ${i + 1}. ${j.title}${j.id === doc.start ? ' (opening)' : ''}\n\n${j.body}\n`);
+    parts.push(`## ${i + 1}. ${j.title}${j.id === doc.start ? ' (opening)' : ''}\n\n${j.body}\n${j.choices.length ? '' : '\n(Ending)\n'}`);
     j.choices.forEach((c, n) => {
       const effects = c.effects
         .map((e) => {
@@ -76,11 +78,9 @@ export function passageToMarkdown(doc: PassageDoc, meta: Meta): string {
 export function forkToMarkdown(doc: ForkDoc, meta: Meta, parentTitle?: string): string {
   const relation = { FORKS_INTO: 'Branches off', CONTRADICTS: 'Contradicts', REFERENCES: 'Refers to' }[doc.type];
   return [
-    header(doc.title, meta, [['Stamp', doc.stamp], ['AI disclosure', doc.aiDisclosure], ['Field', doc.domain], [relation, parentTitle ?? '']]),
-    `## What was different\n\n${doc.body}\n`,
-    `## What was decided\n\n${doc.decision}\n`,
-    `## What happened\n\n${doc.outcome}\n`,
-    ...doc.choices.map((c, i) => `### Follow-up choice ${i + 1}: ${c.label}\n\n${c.outcome}\n`),
+    header(doc.title, meta, [['Type of story', STAMP_LABEL[doc.stamp]], ['How it was written', doc.aiDisclosure], ['Topic', doc.domain], [relation, parentTitle ?? '']]),
+    ...forkParts(doc).map((p) => `${p.heading ? `## ${p.heading}\n\n` : ''}${p.text}\n`),
+    ...doc.choices.map((c, i) => `### Next choice ${i + 1}: ${c.label}\n\n${c.outcome}\n`),
     sources(doc),
   ].join('\n');
 }
