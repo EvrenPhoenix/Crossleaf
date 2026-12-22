@@ -34,7 +34,7 @@ export const AiTool = (p: {
             <p>{f.blurb}</p>
             {Object.entries(p.fields).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
             <p class="row">
-              <button class="button" disabled={!live}>{f.action}</button>
+              <button class="btn" disabled={!live}>{f.action}</button>
               {!p.ai.enabled ? <span class="hint">{DORMANT_NOTE}</span> : !p.signedIn && <span class="hint"><a href="/sign-in">Sign in</a> to use this.</span>}
             </p>
             <div data-ai-output aria-live="polite"></div>

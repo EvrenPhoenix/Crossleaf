@@ -80,7 +80,7 @@ function showKey(key: string, username: string) {
   const copy = $<HTMLButtonElement>('[data-key-copy]', panel)!;
   copy.addEventListener('click', () => navigator.clipboard.writeText(key).then(() => flash(copy, 'Copied'), () => flash(copy, 'Could not copy')));
   $('[data-key-save]', panel)!.addEventListener('click', () => {
-    const site = $<HTMLElement>('.wordmark')!.textContent!;
+    const site = $<HTMLElement>('[data-site]')!.textContent!;
     const text = `${site} recovery key\nUsername: ${username}\nAddress: ${location.origin}\n\n${key}\n\nKeep this file private. Anyone with this key can recover your account.\nIt works once. You will be given a new key after using it.\n`;
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     Object.assign(document.createElement('a'), { href: url, download: `${site.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-recovery-${username.toLowerCase()}.txt` }).click();

@@ -6,12 +6,14 @@ import type { PassageSummary } from '../db/passages';
 import type { ShelfItem } from '../db/runs';
 import type { Hit } from '../db/search';
 import { escapeHtml } from '../lib/markdown';
-import { type EdgeType, type Stamp, STAMPS } from '../lib/schema';
+import { type EdgeType, type Stamp } from '../lib/schema';
 import { plural, stampText } from '../lib/text';
-import { EDGE_LABEL, Panel, PassageRow, placeOf, shareOf, StampMark } from './parts';
+import { Art, EDGE_LABEL, Panel, PassageRow, placeOf, shareOf, StampMark } from './parts';
 
 const mark = (snippet: string) =>
   escapeHtml(snippet.replace(/\*\*|\[\^\d+\]/g, '')).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
+
+const TABS: [Stamp | '', string][] = [['', 'All'], ['DOCUMENTED', 'Documented'], ['LIVED REPORT', 'Lived reports'], ['SCENARIO', 'Scenarios']];
 
 export const ExploreView = (p: {
   q: string;
@@ -27,39 +29,42 @@ export const ExploreView = (p: {
   ai: AiCapability;
   signedIn: boolean;
 }) => {
-  const filtered = !!(p.stamp || p.pillar || p.widened.length);
+  const tab = (stamp: string) => {
+    const query = new URLSearchParams(Object.entries({ q: p.q, stamp, pillar: p.pillar ?? '' }).filter(([, v]) => v)).toString();
+    return `/explore${query && `?${query}`}`;
+  };
   const { even, agreed, record } = p.shelves;
   return (
-    <div class="column">
-      <h1>Explore</h1>
-      <form method="get" action="/explore" role="search" class="search">
+    <div class="shell page">
+      <div class="page-head"><h1>Explore</h1></div>
+      <form method="get" action="/explore" role="search" class="finder">
         <label for="q" class="sr">Search Passages, Junctions and Forks</label>
         <div class="search-line">
           <input id="q" type="search" name="q" value={p.q} placeholder="A trade, a place, a kind of decision" maxlength={200} autocomplete="off" />
-          <button class="button primary">Search</button>
+          <button class="btn primary">Search</button>
         </div>
-        <details class="filters" open={filtered}>
-          <summary>Filter</summary>
-          <div class="filter-body">
-            <label>Stamp
-              <select name="stamp">
-                <option value="">Any stamp</option>
-                {STAMPS.map((s) => <option selected={s === p.stamp}>{s}</option>)}
-              </select>
-            </label>
+        {p.stamp && <input type="hidden" name="stamp" value={p.stamp} />}
+        <details class="fold" open={!!p.pillar || p.widened.length > 0}>
+          <summary>More ways to search</summary>
+          <div class="narrow-by">
             <label>Subject
               <select name="pillar">
                 <option value="">Any subject</option>
                 {Object.entries(PILLARS).map(([id, name]) => <option value={id} selected={id === p.pillar}>{name}</option>)}
               </select>
             </label>
-            <label class="check">
-              <input type="checkbox" name="meaning" value="1" disabled={!p.ai.enabled || !p.signedIn} checked={p.widened.length > 0} />
-              Search by meaning, with AI
-            </label>
-            {!p.ai.enabled ? <p class="hint">{DORMANT_NOTE}</p> : !p.signedIn && <p class="hint"><a href="/sign-in?next=/explore">Sign in</a> to search by meaning.</p>}
+            <div>
+              <label class="check">
+                <input type="checkbox" name="meaning" value="1" disabled={!p.ai.enabled || !p.signedIn} checked={p.widened.length > 0} />
+                <span>Search by meaning, with AI</span>
+              </label>
+              {!p.ai.enabled ? <p class="hint">{DORMANT_NOTE}</p> : !p.signedIn && <p class="hint"><a href="/sign-in?next=/explore">Sign in</a> to search by meaning.</p>}
+            </div>
           </div>
         </details>
+        <nav class="tabs" aria-label="Kind of account">
+          {TABS.map(([stamp, label]) => <a href={tab(stamp)} aria-current={stamp === (p.stamp ?? '') ? 'page' : undefined}>{label}</a>)}
+        </nav>
       </form>
       {p.notice && <p class="notice">{p.notice}</p>}
 
@@ -67,14 +72,20 @@ export const ExploreView = (p: {
         <section>
           <h2>{p.hits.length ? plural(p.hits.length, 'result') : `Nothing found for ‘${p.q}’`}</h2>
           {p.widened.length > 0 && <p class="hint">Also looked for: {p.widened.join(', ')}.</p>}
-          {!p.hits.length && <p>Try a single word, or clear the filters. You could also <a href="/explore">browse everything</a>.</p>}
-          <ul class="entries">
+          {!p.hits.length && (
+            <div class="empty">
+              <Art scene="compass" scale={3} />
+              <p>Try a single word, or a different tab. You could also <a href="/explore">browse everything</a>.</p>
+            </div>
+          )}
+          <ul class="hits">
             {p.hits.map((h) => (
-              <li class="entry">
+              <li class="hit">
                 <h3><a href={h.href}>{h.title}</a></h3>
                 <p dangerouslySetInnerHTML={{ __html: mark(h.snippet) }} />
-                <p class="meta">
-                  <StampMark stamp={h.stamp} isSeed={h.isSeed} /> {{ passage: 'Passage', junction: 'Junction', fork: 'Fork' }[h.kind]} · {h.context}
+                <p class="meta cues">
+                  <StampMark stamp={h.stamp} isSeed={h.isSeed} />
+                  <span>{{ passage: 'Passage', junction: 'Junction', fork: 'Fork' }[h.kind]}, {h.context}</span>
                 </p>
               </li>
             ))}
@@ -83,13 +94,17 @@ export const ExploreView = (p: {
       ) : (
         <>
           <section>
-            <h2>{p.stamp || p.pillar ? 'Matching Passages' : 'Passages'}</h2>
-            {p.passages.length ? <ul class="entries">{p.passages.map((s) => <PassageRow p={s} />)}</ul> : <p>None yet under those filters.</p>}
+            <h2 class="sr">Passages</h2>
+            {p.passages.length ? (
+              <ul class="entries two">{p.passages.map((s) => <PassageRow p={s} />)}</ul>
+            ) : (
+              <div class="empty"><Art scene="compass" scale={3} /><p>No Passages of this kind yet. <a href="/studio">Write the first</a>, or <a href="/explore">browse everything</a>.</p></div>
+            )}
           </section>
           <div class="panels">
             {p.forks.length > 0 && (
               <Panel title="Forks" note={p.forks.length}>
-                <ul class="plain">
+                <ul class="lines">
                   {p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {placeOf(f)}</span></li>)}
                 </ul>
               </Panel>
@@ -100,7 +115,7 @@ export const ExploreView = (p: {
             {p.crossings.length > 0 && (
               <Panel title="Across fields" note={p.crossings.length}>
                 <p class="hint">Entries from different walks of life that turn on the same decision.</p>
-                <ul class="plain">
+                <ul class="lines">
                   {p.crossings.map((x) => (
                     <li>
                       <a href={`/j/${x.from.id}`}>{x.from.title}</a>
@@ -120,24 +135,28 @@ const Shelf = (p: { title: string; blurb: string; items: ShelfItem[]; line: (s: 
   p.items.length ? (
     <Panel title={p.title} note={p.items.length}>
       <p class="hint">{p.blurb}</p>
-      <ul class="plain">
+      <ul class="lines">
         {p.items.map((s) => <li><a href={`/j/${s.id}`}>{s.title}</a><span class="meta">{p.line(s)}</span></li>)}
       </ul>
     </Panel>
   ) : null;
 
 export const AuthorView = (p: { name: string; handle: string; bio: string; isSeed: boolean; passages: PassageSummary[]; forks: Card[] }) => (
-  <article class="column">
-    <h1>{p.name}</h1>
-    <p class="meta">@{p.handle}</p>
-    {p.bio && <p>{p.bio}</p>}
+  <article class="column page">
+    <div class="page-head">
+      <div>
+        <h1>{p.name}</h1>
+        <p class="meta">@{p.handle}</p>
+        {p.bio && <p>{p.bio}</p>}
+      </div>
+    </div>
     {p.isSeed && <p class="notice">An illustrative author supplied with the launch content, not a real person.</p>}
-    {p.passages.length > 0 && <><h2>Passages</h2><ul class="entries">{p.passages.map((s) => <PassageRow p={s} />)}</ul></>}
+    {p.passages.length > 0 && <section><h2>Passages</h2><ul class="entries">{p.passages.map((s) => <PassageRow p={s} />)}</ul></section>}
     {p.forks.length > 0 && (
-      <>
+      <section>
         <h2>Forks</h2>
-        <ul class="plain">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {f.domain}</span></li>)}</ul>
-      </>
+        <ul class="lines">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {f.domain}</span></li>)}</ul>
+      </section>
     )}
     {!p.passages.length && !p.forks.length && <p>Nothing published yet.</p>}
   </article>

@@ -1,36 +1,47 @@
+import type { Child } from 'hono/jsx';
 import type { Ctx } from '../context';
 import { aiEnabled } from '../ai/service';
 import { RATES } from '../config';
 import { page } from './layout';
-import { STAMP_INFO, stampClass, StampMark } from './parts';
+import { Art, STAMP_INFO, StampMark } from './parts';
 import { STAMPS } from '../lib/schema';
+
+/** A short page with one thing to say and somewhere to go next. */
+export const Message = (p: { title: string; children: Child; art?: boolean }) => (
+  <article class="column">
+    <div class="lost">
+      {p.art && <Art scene="compass" scale={3} />}
+      <h1>{p.title}</h1>
+      {p.children}
+    </div>
+  </article>
+);
+const Home = () => <p><a class="btn" href="/">Back to the front page</a></p>;
 
 export const notFound = (c: Ctx) =>
   page(
     c,
     { title: 'Not found', noindex: true, status: 404 },
-    <article class="column">
-      <h1>There is nothing at this address</h1>
+    <Message title="There is nothing at this address" art>
       <p>The entry may have been withdrawn by its author, or the link may have lost a few letters on the way.</p>
-      <p><a href="/">Read today’s Passage</a> or <a href="/explore">search everything</a>.</p>
-    </article>,
+      <p class="row"><a class="btn primary" href="/explore">Search everything</a> <a class="btn" href="/#today">Read today’s Passage</a></p>
+    </Message>,
   );
 
 export const forbidden = (c: Ctx, why: string) =>
-  page(c, { title: 'Not allowed', noindex: true, status: 403 }, <article class="column"><h1>That is not open to you</h1><p>{why}</p></article>);
+  page(c, { title: 'Not allowed', noindex: true, status: 403 }, <Message title="That is not open to you"><p>{why}</p><Home /></Message>);
 
 export const badRequest = (c: Ctx, why: string) =>
-  page(c, { title: 'That did not go through', noindex: true, status: 400 }, <article class="column"><h1>That did not go through</h1><p>{why}</p><p><a href="/">Back to the front page</a></p></article>);
+  page(c, { title: 'That did not go through', noindex: true, status: 400 }, <Message title="That did not go through"><p>{why}</p><Home /></Message>);
 
 export const serverError = (c: Ctx) =>
   page(
     c,
     { title: 'Something went wrong', noindex: true, status: 500 },
-    <article class="column">
-      <h1>Something went wrong at our end</h1>
+    <Message title="Something went wrong at our end">
       <p>Your last choice may not have been saved. Going back and trying again usually works.</p>
-      <p><a href="/">Back to the front page</a></p>
-    </article>,
+      <Home />
+    </Message>,
   );
 
 export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
@@ -43,10 +54,10 @@ export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
     <p>There are no comments. If you disagree with an outcome, write the Fork. Disagreement becomes somewhere to go.</p>
 
     <h2>Three stamps</h2>
-    <p>Every Passage and Fork carries one. Each also has its own line, so you can recognise it at the edge of a page.</p>
+    <p>Every Passage and Fork carries one. Each also has its own line, solid, dashed or dotted, so you can tell them apart at a glance.</p>
     <dl class="stamps">
       {STAMPS.map((s) => (
-        <div class={stampClass(s)}>
+        <div>
           <dt><StampMark stamp={s} /></dt>
           <dd>{STAMP_INFO[s].meaning}</dd>
         </div>
@@ -55,7 +66,7 @@ export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
     <p>In a DOCUMENTED Passage history took one route. If you choose another, the outcome tells you so and returns you to what is known. The option that was really taken is marked ‘On record’ once you have chosen.</p>
 
     <h2>How choices are counted</h2>
-    <p>The percentages show each reader’s <em>first</em> choice at a Junction, and nothing else. Rewinding, walking a Passage again or signing in later never adds a second count. The sample size is always printed as <span class="mono">n</span>. Entries supplied at launch include illustrative figures; where they do, the number is stated beside the total.</p>
+    <p>The percentages show each reader’s <em>first</em> choice at a Junction, and nothing else. Rewinding, walking a Passage again or signing in later never adds a second count. The sample size is always printed as <span class="n">n</span>. Entries supplied at launch include illustrative figures; where they do, the number is stated beside the total.</p>
 
     <h2>AI</h2>
     <p>Authors must say whether a piece is human-written, human-edited with AI assistance, or translated with AI. When one of our own AI tools has worked on a draft, that disclosure is set automatically and cannot be lowered.</p>
@@ -74,7 +85,7 @@ export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
     <p>Every entry has a Report link. You do not need an account to use it. Reports of illegal content and of private people being identified are looked at first.</p>
 
     <h2>What you will not find</h2>
-    <p>No images, video or audio. No infinite feed, streaks, scores or leaderboards. No direct messages. No advertising and no tracking pixels.</p>
+    <p>No photographs, stock pictures, video or audio. The small pixel scenes are drawn by this site’s own code and are there for atmosphere, not evidence. No infinite feed, streaks, scores or leaderboards. No direct messages. No advertising and no tracking pixels.</p>
   </article>
 );
 
@@ -83,12 +94,12 @@ export const Privacy = ({ name, ai }: { name: string; ai: { provider: string | n
     <h1>Privacy</h1>
     <p class="standfirst">{name} keeps what it needs to remember your place, and nothing for advertisers.</p>
     <h2>If you only read</h2>
-    <p>No cookie is set and nothing about you is stored. Changing the theme or text size sets one cookie, <span class="mono">cl_prefs</span>, which holds only those settings.</p>
+    <p>No cookie is set and nothing about you is stored. Changing the theme or text size sets one cookie, <span class="n">cl_prefs</span>, which holds only those settings.</p>
     <h2>When you make a choice</h2>
-    <p>A cookie named <span class="mono">run_token</span> is set so you can carry on, Rewind and be counted once. It is a random number that expires after 180 days. We store a one-way digest of it beside your choices. We do not store your IP address with them.</p>
+    <p>A cookie named <span class="n">run_token</span> is set so you can carry on, Rewind and be counted once. It is a random number that expires after 180 days. We store a one-way digest of it beside your choices. We do not store your IP address with them.</p>
     <h2>If you create an account</h2>
     <p>We store your username, display name, the public half of each passkey, a one-way digest of your recovery key, and what you write, save and choose. There is no password. Your fingerprint, face or screen lock stays on your device and never reaches us. An email address is optional and is used only for the weekly digest if you ask for it.</p>
-    <p>A cookie named <span class="mono">cl_session</span> keeps you signed in. It ends after 30 days without a visit, and after 90 days in any case. So that you can recognise your sessions and end them, we keep the browser, type of device and country of each, but not its IP address.</p>
+    <p>A cookie named <span class="n">cl_session</span> keeps you signed in. It ends after 30 days without a visit, and after 90 days in any case. So that you can recognise your sessions and end them, we keep the browser, type of device and country of each, but not its IP address.</p>
     <p>Signing in joins your anonymous path to your account. Where both hold a choice at the same Junction, the earlier one is kept and the other deleted.</p>
     <h2>Limits on abuse</h2>
     <p>To slow down automated sign-ups and guessing, we keep a digest of your IP address mixed with a random value that is thrown away each day. It cannot be turned back into an address afterwards. Our host, Cloudflare, also counts sign-ins, searches and changes from each address for a minute at a time.</p>
