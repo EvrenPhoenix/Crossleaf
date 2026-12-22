@@ -141,7 +141,7 @@ Five Passages of six Junctions each, and ten Forks, across *Unseen Jobs & Trades
 
 **It was drafted with AI and needs a human editor before launch.** The site labels it as a launch seed on every entry. In particular:
 
-- The Forks stamped `LIVED REPORT` show what the form looks like. They are not testimony. Replace them with real accounts, or remove them, before inviting readers.
+- The Forks stamped `LIVED REPORT` show what the form looks like. They are not testimony, and appear on the site as 'LIVED REPORT (illustrative)'. Replace them with real accounts, or remove them, before inviting readers.
 - The two `DOCUMENTED` Passages (Broad Street 1854, and thalidomide at the FDA) were checked against the sources they cite. Have someone else check them too.
 - The splits start with illustrative figures, labelled as such. To drop them:
   ```sh

@@ -62,3 +62,7 @@ export const stripMarkdown = (md: string) =>
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|\*|_|`)/g, '')
     .replace(/^\s*(>|[-*]|\d+\.)\s+/gm, '');
+
+/** A stamp in words. Sample testimony supplied at launch is never shown as though somebody had lived it. */
+export const stampText = (x: { stamp: string; isSeed: boolean }) =>
+  x.isSeed && x.stamp === 'LIVED REPORT' ? `${x.stamp} (illustrative)` : x.stamp;

@@ -7,8 +7,8 @@ import type { ShelfItem } from '../db/runs';
 import type { Hit } from '../db/search';
 import { escapeHtml } from '../lib/markdown';
 import { type EdgeType, type Stamp, STAMPS } from '../lib/schema';
-import { excerpt, plural } from '../lib/text';
-import { EDGE_LABEL, PassageRow, placeOf, shareOf, STAMP_INFO, stampClass, StampMark } from './parts';
+import { excerpt, plural, stampText } from '../lib/text';
+import { EDGE_LABEL, PassageRow, placeOf, shareOf, stampClass, StampMark } from './parts';
 
 const mark = (snippet: string) =>
   escapeHtml(snippet.replace(/\*\*|\[\^\d+\]/g, '')).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
@@ -68,7 +68,7 @@ export const ExploreView = (p: {
               <h3><a href={h.href}>{h.title}</a></h3>
               <p dangerouslySetInnerHTML={{ __html: mark(h.snippet) }} />
               <p class="meta">
-                <StampMark stamp={h.stamp} /> {{ passage: 'Passage', junction: 'Junction', fork: 'Fork' }[h.kind]} · {h.context}
+                <StampMark stamp={h.stamp} isSeed={h.isSeed} /> {{ passage: 'Passage', junction: 'Junction', fork: 'Fork' }[h.kind]} · {h.context}
               </p>
             </li>
           ))}
@@ -106,7 +106,7 @@ export const ExploreView = (p: {
                 <li class="entry">
                   <h3><a href={`/j/${f.id}`}>{f.title}</a></h3>
                   <p>{excerpt(f.body, 140)}</p>
-                  <p class="meta"><StampMark stamp={f.stamp} /> {placeOf(f)} · {f.author.name}</p>
+                  <p class="meta"><StampMark stamp={f.stamp} isSeed={f.isSeed} /> {placeOf(f)} · {f.author.name}</p>
                 </li>
               ))}
             </ul>
@@ -137,7 +137,7 @@ export const AuthorView = (p: { name: string; handle: string; bio: string; isSee
     {p.forks.length > 0 && (
       <>
         <h2>Forks</h2>
-        <ul class="plain">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{f.stamp}, {STAMP_INFO[f.stamp].slug === 'lived' ? 'from experience' : f.domain}</span></li>)}</ul>
+        <ul class="plain">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{stampText(f)}, {f.domain}</span></li>)}</ul>
       </>
     )}
     {!p.passages.length && !p.forks.length && <p>Nothing published yet.</p>}

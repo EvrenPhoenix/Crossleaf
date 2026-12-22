@@ -49,7 +49,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
         {p.users.map((u) => (
           <li>
             <a href={`/u/${u.handle}`}>@{u.handle}</a>
-            <span class="meta">{u.role === 'admin' ? 'Administrator' : u.standing}, {u.entries} entries, joined {formatDate(u.createdAt)}</span>
+            <span class="meta">{u.role === 'admin' ? 'Administrator' : u.standing}, {plural(u.entries, 'entry', 'entries')}, joined {formatDate(u.createdAt)}</span>
             {u.role !== 'admin' && (
               <form method="post" action={`/moderation/user/${u.id}`} class="row">
                 {(['new', 'trusted', 'suspended'] as const).filter((s) => s !== u.standing).map((s) => (
