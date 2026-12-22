@@ -33,10 +33,13 @@ interface SessionRow {
   current_hash: string;
   token_used: number;
   rotated_at: number;
+  session_created: number;
   replaced_by: string | null;
   retired_at: number | null;
 }
-const setSessionCookie = (c: C, token: string) => setCookie(c, cookieName(c, SESSION), token, options(c, AUTH.sessionTtl));
+/** A session ends when it has gone unused for a month, or at three months old, whichever comes first. */
+const expiry = (createdAt: number, now: number) => Math.min(now + AUTH.sessionIdle, createdAt + AUTH.sessionLife);
+const setSessionCookie = (c: C, token: string, ttl: number) => setCookie(c, cookieName(c, SESSION), token, options(c, ttl));
 const dropSessionCookie = (c: C) => deleteCookie(c, cookieName(c, SESSION), { path: '/', secure: secure(c) });
 
 /**
@@ -50,17 +53,18 @@ export async function readSession(c: C): Promise<{ id: string; user: User } | nu
   if (!token) return null;
   const { DB: db } = c.env;
   const now = Date.now();
+  const oldest = now - AUTH.sessionLife;
   const hash = await sha256(token);
-  const columns = 'u.*, s.id AS session_id, s.token_hash AS current_hash, s.token_used, s.rotated_at';
+  const columns = 'u.*, s.id AS session_id, s.token_hash AS current_hash, s.token_used, s.rotated_at, s.created_at AS session_created';
   type Row = Parameters<typeof toUser>[0] & SessionRow;
   const row =
     (await first<Row>(
-      db.prepare(`SELECT ${columns}, NULL AS replaced_by, NULL AS retired_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?`).bind(hash, now),
+      db.prepare(`SELECT ${columns}, NULL AS replaced_by, NULL AS retired_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2 AND s.created_at > ?3`).bind(hash, now, oldest),
     )) ??
     (await first<Row>(
       db
-        .prepare(`SELECT ${columns}, r.replaced_by, r.retired_at FROM retired_tokens r JOIN sessions s ON s.id = r.session_id JOIN users u ON u.id = s.user_id WHERE r.token_hash = ? AND s.expires_at > ?`)
-        .bind(hash, now),
+        .prepare(`SELECT ${columns}, r.replaced_by, r.retired_at FROM retired_tokens r JOIN sessions s ON s.id = r.session_id JOIN users u ON u.id = s.user_id WHERE r.token_hash = ?1 AND s.expires_at > ?2 AND s.created_at > ?3`)
+        .bind(hash, now, oldest),
     ));
   if (!row || row.standing === 'suspended') {
     dropSessionCookie(c);
@@ -69,7 +73,7 @@ export async function readSession(c: C): Promise<{ id: string; user: User } | nu
 
   const id = row.session_id;
   if (row.retired_at === null) {
-    if (now - row.rotated_at > AUTH.rotateAfter) await rotate(c, id, hash);
+    if (now - row.rotated_at > AUTH.rotateAfter) await rotate(c, id, row.session_created, hash);
     else if (!row.token_used) await db.prepare(`UPDATE sessions SET token_used = 1, last_used_at = ? WHERE id = ? AND token_hash = ?`).bind(now, id, hash).run();
   } else if (now - row.retired_at > AUTH.overlap) {
     const replyLost = row.replaced_by === row.current_hash && !row.token_used && now - row.retired_at < AUTH.lostReply;
@@ -77,21 +81,22 @@ export async function readSession(c: C): Promise<{ id: string; user: User } | nu
       await endSession(c, id);
       return null;
     }
-    await rotate(c, id, row.current_hash, hash);
+    await rotate(c, id, row.session_created, row.current_hash, hash);
   }
   return { id, user: toUser(row) };
 }
 
 /** Swaps the session's current token for a new one. `heldInstead` is the older token the browser still has, if any. */
-async function rotate(c: C, id: string, current: string, heldInstead?: string): Promise<void> {
+async function rotate(c: C, id: string, createdAt: number, current: string, heldInstead?: string): Promise<void> {
   const db = c.env.DB;
   const now = Date.now();
   const token = randomToken();
   const next = await sha256(token);
+  const expiresAt = expiry(createdAt, now);
   const [swapped] = await db.batch([
     db
       .prepare(`UPDATE sessions SET token_hash = ?1, token_used = 0, rotated_at = ?2, last_used_at = ?2, expires_at = ?3, country = ?4 WHERE id = ?5 AND token_hash = ?6`)
-      .bind(next, now, now + AUTH.sessionTtl, country(c), id, current),
+      .bind(next, now, expiresAt, country(c), id, current),
     db
       .prepare(`INSERT OR IGNORE INTO retired_tokens (token_hash, session_id, replaced_by, retired_at) SELECT ?1, id, token_hash, ?2 FROM sessions WHERE id = ?3 AND token_hash = ?4`)
       .bind(current, now, id, next),
@@ -100,7 +105,14 @@ async function rotate(c: C, id: string, current: string, heldInstead?: string): 
       : []),
   ]);
   // Nothing changes if a request sent at the same moment got there first. This one is still good.
-  if (swapped!.meta.changes) setSessionCookie(c, token);
+  if (swapped!.meta.changes) setSessionCookie(c, token, expiresAt - now);
+}
+
+/** Replaces the token at once. Called whenever what a session can do has changed, such as after adding a passkey. */
+export async function renewSession(c: C): Promise<void> {
+  const id = c.get('sessionId');
+  const row = id && (await first<{ token_hash: string; created_at: number }>(c.env.DB.prepare(`SELECT token_hash, created_at FROM sessions WHERE id = ?`).bind(id)));
+  if (row) await rotate(c, id, row.created_at, row.token_hash);
 }
 
 const country = (c: C) => {
@@ -112,19 +124,21 @@ const country = (c: C) => {
  * Prepares a session. The auth provider writes `insert` along with its own changes, and `open` then hands over the
  * cookie and folds in whatever this browser read anonymously.
  */
-export async function newSession(c: C): Promise<{ insert: (userId: string) => D1PreparedStatement; open: (userId: string) => Promise<void> }> {
+export async function newSession(c: C): Promise<{ id: string; insert: (userId: string) => D1PreparedStatement; open: (userId: string) => Promise<void> }> {
+  const id = `se_${randomId()}`;
   const token = randomToken();
   const hash = await sha256(token);
   const now = Date.now();
   return {
+    id,
     insert: (userId) =>
       c.env.DB.prepare(
         `INSERT INTO sessions (id, user_id, token_hash, rotated_at, device_name, country, created_at, last_used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?4, ?4, ?7)`,
-      ).bind(`se_${randomId()}`, userId, hash, now, deviceName(c.req.header('user-agent')), country(c), now + AUTH.sessionTtl),
+      ).bind(id, userId, hash, now, deviceName(c.req.header('user-agent')), country(c), expiry(now, now)),
     async open(userId) {
       const previous = c.get('sessionId');
       if (previous) await c.env.DB.prepare(`DELETE FROM sessions WHERE id = ?`).bind(previous).run();
-      setSessionCookie(c, token);
+      setSessionCookie(c, token, AUTH.sessionIdle);
       const visitorId = await readVisitor(c);
       if (visitorId) {
         await mergeVisitor(c.env.DB, visitorId, userId);

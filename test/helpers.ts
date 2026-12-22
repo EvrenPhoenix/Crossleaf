@@ -1,7 +1,10 @@
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { Authenticator, type Tamper } from '../scripts/authenticator';
+import type { Ctx } from '../src/context';
+import { csrfToken } from '../src/csrf';
 import app from '../src/index';
+import { sha256 } from '../src/lib/crypto';
 import type { Scope } from '../src/auth/provider';
 import type { PassageDoc } from '../src/lib/schema';
 
@@ -12,6 +15,9 @@ export async function seed() {
 }
 export const count = async (sql: string, ...args: unknown[]) =>
   Number(await env.DB.prepare(sql).bind(...args).first<number>('n'));
+
+/** `origin` and `token` stand in for what a browser would send; null leaves them out. */
+type Init = RequestInit & { origin?: string | null; token?: string | null };
 
 let visitors = 0;
 /** A browser in miniature: keeps cookies and passkeys, sends Origin and does not follow redirects. Each has its own address. */
@@ -27,12 +33,15 @@ export class Browser {
     this.device = new Authenticator(origin);
   }
 
-  async send(path: string, init: RequestInit & { origin?: string | null } = {}): Promise<Response> {
+  async send(path: string, init: Init = {}): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set('cf-connecting-ip', this.ip);
     if (this.jar.size) headers.set('cookie', [...this.jar].map(([k, v]) => `${k}=${v}`).join('; '));
     const origin = init.origin === undefined ? this.origin : init.origin;
-    if (init.method && init.method !== 'GET' && origin) headers.set('origin', origin);
+    if (init.method && init.method !== 'GET') {
+      if (origin) headers.set('origin', origin);
+      if (init.token !== null) headers.set('x-csrf-token', init.token ?? (await this.token()));
+    }
     const ctx = createExecutionContext();
     const res = await app.fetch(new Request(this.origin + path, { ...init, headers, redirect: 'manual' }), { ...env, ...this.overrides } as Env, ctx);
     await waitOnExecutionContext(ctx);
@@ -46,14 +55,21 @@ export class Browser {
     }
     return res;
   }
+  /** The CSRF token this browser's pages carry, worked out here so that asking for it does not use the session. */
+  async token(): Promise<string> {
+    const cookie = [...this.jar].find(([name]) => name.endsWith('cl_session'))?.[1];
+    const hash = cookie ? await sha256(cookie) : '';
+    const row = await env.DB.prepare(`SELECT id FROM sessions WHERE token_hash = ?1 UNION SELECT session_id FROM retired_tokens WHERE token_hash = ?1`).bind(hash).first<{ id: string }>();
+    return csrfToken({ env, get: () => null } as unknown as Ctx, row?.id ?? null);
+  }
   get = (path: string) => this.send(path);
   text = async (path: string) => (await this.send(path)).text();
-  post = (path: string, fields: Record<string, string> = {}, init: RequestInit & { origin?: string | null } = {}) =>
+  post = (path: string, fields: Record<string, string> = {}, init: Init = {}) =>
     this.send(path, { method: 'POST', body: new URLSearchParams(fields), ...init });
   put = (path: string, body: unknown) =>
     this.send(path, { method: 'PUT', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
-  async json<T = Record<string, never>>(path: string, body: unknown = {}, init: RequestInit & { origin?: string | null } = {}) {
+  async json<T = Record<string, never>>(path: string, body: unknown = {}, init: Init = {}) {
     const res = await this.send(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, ...init });
     return { status: res.status, body: (await res.json()) as T & { ok?: boolean; message?: string } };
   }

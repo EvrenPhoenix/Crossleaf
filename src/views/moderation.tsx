@@ -6,17 +6,17 @@ import type { User } from '../db/users';
 import { formatDate, plural } from '../lib/text';
 import type { Issue } from '../lib/validator';
 import { AiTool } from './ai';
-import { Field, Prose, Select, Sources, StampMark } from './parts';
+import { Field, Panel, Prose, Select, Sources, StampMark } from './parts';
 import { IssueList } from './studio';
 
 export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; week: Week; q: string }) => (
   <div class="column">
     <h1>Moderation desk</h1>
-    <p class="meta">
+    <p class="hint">
       In the last seven days {plural(p.week.readers, 'reader')} began {plural(p.week.started, 'walk')} and finished {p.week.finished}. {plural(p.week.joined, 'person', 'people')} joined.
     </p>
     <section>
-      <h2>Reports ({p.reports.length})</h2>
+      <h2>Reports <span class="n">{p.reports.length}</span></h2>
       {p.reports.length ? (
         <ul class="plain">
           {p.reports.map((r) => (
@@ -25,8 +25,8 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
               <span class="meta">{REPORT_REASONS[r.reason]}, {formatDate(r.createdAt)}</span>
               {r.detail && <p>{r.detail}</p>}
               <form method="post" action={`/moderation/report/${r.id}`} class="row">
-                <button class="button" name="status" value="upheld">Upheld</button>
-                <button class="button" name="status" value="dismissed">Dismiss</button>
+                <button class="button" name="status" value="upheld">Uphold</button>
+                <button class="link" name="status" value="dismissed">Dismiss</button>
               </form>
             </li>
           ))}
@@ -34,7 +34,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
       ) : <p>No open reports.</p>}
     </section>
     <section>
-      <h2>Waiting for review ({p.forks.length + p.passages.length})</h2>
+      <h2>Waiting for review <span class="n">{p.forks.length + p.passages.length}</span></h2>
       {p.forks.length + p.passages.length ? (
         <ul class="plain">
           {p.passages.map((x) => <li><a href={`/moderation/passage/${x.id}`}>{x.title}</a><span class="meta">Passage, {x.stamp}, @{x.author.handle}</span></li>)}
@@ -42,9 +42,9 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
         </ul>
       ) : <p>The queue is empty.</p>}
     </section>
-    <section>
-      <h2>People</h2>
-      <form method="get" action="/moderation" class="row"><label>Find a username <input name="q" value={p.q} maxlength={24} /></label><button class="button">Find</button></form>
+    <div class="panels">
+    <Panel title="People" note={p.users.length} open={!!p.q}>
+      <form method="get" action="/moderation" class="search-line"><input name="q" value={p.q} maxlength={24} aria-label="Find a username" placeholder="Find a username" /><button class="button">Find</button></form>
       <ul class="plain">
         {p.users.map((u) => (
           <li>
@@ -61,13 +61,13 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
         ))}
       </ul>
       <p class="hint">Trusted authors have a higher weekly allowance. Their work is still reviewed. Suspending someone signs them out and keeps them out.</p>
-    </section>
-    <section>
-      <h2>Recent decisions</h2>
+    </Panel>
+    <Panel title="Recent decisions" note={p.log.length}>
       {p.log.length ? (
-        <ul class="plain">{p.log.map((l) => <li>{l.action} <a href={l.type === 'user' ? '#' : `/moderation/${l.type}/${l.targetId}`}>{l.type}</a><span class="meta">@{l.admin ?? 'former administrator'}, {formatDate(l.createdAt)}{l.note && `. ${l.note}`}</span></li>)}</ul>
+        <ul class="plain">{p.log.map((l) => <li>{l.action} {l.type === 'user' ? 'an account' : <a href={`/moderation/${l.type}/${l.targetId}`}>{l.type}</a>}<span class="meta">@{l.admin ?? 'former administrator'}, {formatDate(l.createdAt)}{l.note && `. ${l.note}`}</span></li>)}</ul>
       ) : <p>Nothing yet.</p>}
-    </section>
+    </Panel>
+    </div>
   </div>
 );
 
@@ -87,11 +87,16 @@ export const ReviewView = (p: {
   const fork = p.junction?.fork;
   const stamp = doc?.stamp ?? p.junction!.card.stamp;
   return (
-    <div class="studio">
+    <div class="column">
       <article>
-        <p class="meta"><a href="/moderation">Moderation desk</a></p>
+        <p class="crumb"><a href="/moderation">Moderation desk</a></p>
         <h1>{p.title}</h1>
         <p class="meta"><StampMark stamp={stamp} /> by <a href={`/u/${p.author.handle}`}>{p.author.name}</a>, {doc?.aiDisclosure ?? p.junction!.card.aiDisclosure}. Status: {p.status}.</p>
+        {p.reports.map((r) => <p class="notice"><strong>{REPORT_REASONS[r.reason]}.</strong> {r.detail}</p>)}
+        <div class="panels">
+          <Panel title="Validator" note={p.issues.length || 'Clear'}>{p.issues.length ? <IssueList issues={p.issues} /> : <p>The validator found nothing.</p>}</Panel>
+          <AiTool ai={p.ai} feature="triage" fields={p.type === 'passage' ? { passage: p.id } : { fork: p.id }} signedIn />
+        </div>
         {doc && (
           <>
             <p class="standfirst">{doc.standfirst}</p>
@@ -102,7 +107,7 @@ export const ReviewView = (p: {
                 <ol>{j.choices.map((x) => <li><p><strong>{x.label}</strong></p><Prose md={x.outcome} citations={doc.citations.length} /></li>)}</ol>
               </section>
             ))}
-            <Sources citations={doc.citations} />
+            <div class="panels"><Sources citations={doc.citations} open /></div>
           </>
         )}
         {p.junction && fork && (
@@ -114,25 +119,21 @@ export const ReviewView = (p: {
             <h2>What happened</h2>
             <Prose md={fork.outcome} citations={fork.citations.length} />
             {p.junction.choices.map((x) => <><p><strong>{x.label}</strong></p><Prose md={x.outcome} /></>)}
-            <Sources citations={fork.citations} />
+            <div class="panels"><Sources citations={fork.citations} open /></div>
           </>
         )}
       </article>
-      <aside>
-        {p.reports.map((r) => <p class="notice"><strong>{REPORT_REASONS[r.reason]}.</strong> {r.detail}</p>)}
-        <h2>Decide</h2>
+      <section class="desk">
+        <h2>Your decision</h2>
         <form method="post" action={`/moderation/${p.type}/${p.id}`}>
           <Field label="Note to the author" name="note" rows={4} maxlength={600} hint="Needed when returning or hiding. Be specific and kind." />
           <div class="row">
             {p.status !== 'published' && <button class="button primary" name="decision" value="publish">Publish</button>}
             {p.status === 'pending' && <button class="button" name="decision" value="return">Return to author</button>}
-            {p.status !== 'hidden' && <button class="button danger" name="decision" value="hide">Hide</button>}
+            {p.status !== 'hidden' && <button class="link danger" name="decision" value="hide">Hide</button>}
           </div>
         </form>
-        <h2>Checks</h2>
-        {p.issues.length ? <IssueList issues={p.issues} /> : <p>The validator found nothing.</p>}
-        <AiTool ai={p.ai} feature="triage" fields={p.type === 'passage' ? { passage: p.id } : { fork: p.id }} signedIn />
-      </aside>
+      </section>
     </div>
   );
 };

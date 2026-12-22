@@ -40,7 +40,7 @@ export function percentages(counts: readonly number[]): number[] {
   const exact = counts.map((c) => (c / total) * 100);
   const floor = exact.map(Math.floor);
   let left = 100 - floor.reduce((a, b) => a + b, 0);
-  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).toSorted((a, b) => b[0] - a[0] || a[1] - b[1]);
   for (const [, i] of order) {
     if (left-- <= 0) break;
     floor[i]!++;

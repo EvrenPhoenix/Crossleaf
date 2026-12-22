@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineFeature, HOUSE } from '../feature';
+import { defineFeature, HOUSE, webRefs } from '../feature';
 
 /** Tools that sit beside the author. They ask questions and point things out; none rewrites the text. */
 
@@ -37,7 +37,7 @@ Give at most eight notes, most important first. Do not rewrite sentences.`,
 
 export const consistency = defineFeature({
   id: 'consistency',
-  version: 1,
+  version: 2,
   name: 'Logic & Consistency Reviewer',
   blurb: 'The validator already proves there are no dead ends. This reads for sense: constraints that contradict the prose, consequences that do not follow, people who know things too early.',
   action: 'Check the logic',
@@ -48,6 +48,7 @@ export const consistency = defineFeature({
   cacheDays: 30,
   floor: 'human-edited with AI assistance',
   schema: z.object({
+    timeline: z.array(z.string()).describe('Working, done first: for each Junction, one line on when it happens, who knows what, and any object or fact that has changed since the last'),
     summary: z.string(),
     findings: z.array(
       z.object({
@@ -60,6 +61,7 @@ export const consistency = defineFeature({
   }),
   system: `${HOUSE}
 Your task: follow every path through the draft and find places where the story contradicts itself.
+Fill in the timeline first, then compare its lines with one another: a person cannot use what they have not yet learned, and a thing that has gone cannot still be in use.
 Compare the numeric and named constraints, and how each choice changes them, with what the text says. Check order of events, who knows what, and whether each Junction still makes sense from every route that reaches it.
 Structural dead ends and loops are checked elsewhere; leave them out.`,
 });
@@ -95,15 +97,16 @@ You are not giving legal advice. Suggest removing, generalising or sourcing.`,
 
 export const citations = defineFeature({
   id: 'citations',
-  version: 1,
+  version: 2,
   name: 'Citation & Epistemic Checker',
-  blurb: 'Matches each factual claim to the sources you have listed, and questions the stamp if the text does not earn it. It works from your citations and does not browse the web.',
+  blurb: 'Matches each factual claim to the sources you have listed, looks for the rest on the web and questions the stamp if the text does not earn it. A LIVED REPORT is never searched for.',
   action: 'Check the sources',
   audience: 'author',
   maxTokens: 7000,
   effort: 'medium',
   perDay: 12,
-  cacheDays: 30,
+  cacheDays: 7,
+  web: true,
   floor: 'human-edited with AI assistance',
   schema: z.object({
     stampVerdict: z.enum(['fits', 'doubtful', 'does not fit']),
@@ -112,15 +115,17 @@ export const citations = defineFeature({
       z.object({
         where,
         claim: z.string(),
-        status: z.enum(['cited', 'unclear', 'no source']),
+        status: z.enum(['cited', 'found on the web', 'contradicted', 'unclear', 'no source']),
         advice: z.string(),
+        web: webRefs,
       }),
     ),
     sourceProblems: z.array(z.string()).describe('Missing dates, vague titles, or sources that are never cited'),
   }),
   system: `${HOUSE}
 Your task: judge whether the draft earns its stamp. List only claims that a careful reader would want a source for: dates, numbers, named people, official acts.
-You cannot open the sources. Say 'unclear' when the title alone does not show that a source supports the claim, and never state that a source confirms something.`,
+You cannot open the sources the author lists. Say 'unclear' when a title alone does not show that it supports the claim.
+If you can search the web, look up the two or three claims that matter most and have no source. Say 'found on the web' or 'contradicted' only when a numbered result plainly says so, and give its number. A result is a lead for the author to read, not proof.`,
 });
 
 const translatedChoice = z.object({ id: z.string(), label: z.string(), outcome: z.string() });

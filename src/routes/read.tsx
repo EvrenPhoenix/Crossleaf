@@ -5,12 +5,13 @@ import { glossaryPrompt } from '../ai/prompts';
 import { ensureReader, readerKey } from '../auth/sessions';
 import { DAY, RATES } from '../config';
 import type { App, Ctx } from '../context';
-import { backlinks, forkCounts, forks, junctionById } from '../db/junctions';
-import { allow } from '../db/limits';
+import { backlinks, forkCounts, junctionById } from '../db/junctions';
 import { type PassageRecord, passageById, passageBySlug, passagesByIds, publishedPassages } from '../db/passages';
-import { commitChoice, commitSinglePick, firstPicks, latestRun, restart, rewind, shelf, type Split, splits } from '../db/runs';
+import { commitChoice, commitSinglePick, firstPicks, latestRun, restart, rewind, type Split, splits } from '../db/runs';
 import { isSaved } from '../db/social';
+import { spend } from '../guards';
 import { decodePath, diffState, encodePath, type Replay, replay, type Step } from '../lib/engine';
+import { line, readForm } from '../lib/form';
 import { excerpt } from '../lib/text';
 import { notFound } from '../views/pages';
 import { page } from '../views/layout';
@@ -28,10 +29,8 @@ async function openPassage(c: Ctx, slug: string): Promise<PassageRecord | null> 
   const p = await passageBySlug(c.env.DB, slug);
   return p && canSee(c, p.status, p.author.id) ? p : null;
 }
-const form = async (c: Ctx) => (await c.req.parseBody()) as Record<string, string>;
 
-const chooseAllowed = (c: Ctx, reader: string) => allow(c.env.DB, `choose:${reader}`, RATES.choose.limit, RATES.choose.window);
-const tooFast = (c: Ctx) => c.text('That is a great many choices in one hour. Please come back a little later.', 429);
+const tooFast = (c: Ctx, reader: string) => spend(c, `choose:${reader}`, RATES.choose, 'That is a great many choices in one hour. Please come back a little later.');
 
 read.get('/', async (c) => {
   const db = c.env.DB;
@@ -40,11 +39,9 @@ read.get('/', async (c) => {
   const reader = await readerKey(c);
   // The day's Passage goes round in publication order, so everyone sees the same one and nothing is ranked.
   const summary = all.length ? all[Math.floor(now / DAY) % all.length]! : null;
-  const [today, run, closest, newForks] = await Promise.all([
+  const [today, run] = await Promise.all([
     summary ? passageById(db, summary.id) : null,
     summary ? latestRun(db, reader, summary.id) : null,
-    shelf(db, 'even', 3),
-    forks(db, { status: 'published', limit: 3 }),
   ]);
   return page(
     c,
@@ -54,9 +51,7 @@ read.get('/', async (c) => {
       today={today}
       summary={summary}
       walk={today && replay(today.doc, run?.path ?? [])}
-      others={all.filter((p) => p.id !== summary?.id).slice(0, 6)}
-      shelf={closest}
-      forks={newForks}
+      others={all.filter((p) => p.id !== summary?.id).slice(0, 4)}
       firstTime={!reader}
     />,
   );
@@ -66,8 +61,9 @@ read.get('/p/:slug', async (c) => {
   const passage = await openPassage(c, c.req.param('slug'));
   if (!passage) return notFound(c);
   const db = c.env.DB;
+  const reader = await readerKey(c);
   const [run, saved, linkSets] = await Promise.all([
-    latestRun(db, await readerKey(c), passage.id),
+    latestRun(db, reader, passage.id),
     isSaved(db, c.get('user')?.id, 'passage', passage.id),
     Promise.all(passage.doc.junctions.map((j) => backlinks(db, j.id))),
   ]);
@@ -166,15 +162,16 @@ async function outcome(c: Ctx, passage: PassageRecord, walk: Replay, step: Step,
 read.post('/p/:slug/choose', async (c) => {
   const passage = await openPassage(c, c.req.param('slug'));
   if (!passage) return notFound(c);
-  const body = await form(c);
+  const body = await readForm(c, { step: line(3), choice: line(64) });
   const step = Number(body.step);
   // The choice is checked before a visitor is created, so a malformed request leaves nothing behind.
   if (!Number.isInteger(step) || !passage.doc.junctions.some((j) => j.choices.some((x) => x.id === body.choice))) {
     return c.redirect(`/p/${passage.slug}`, 303);
   }
   const reader = await ensureReader(c);
-  if (!(await chooseAllowed(c, reader))) return tooFast(c);
-  const result = await commitChoice(c.env.DB, reader, passage, step, body.choice!);
+  const refused = await tooFast(c, reader);
+  if (refused) return refused;
+  const result = await commitChoice(c.env.DB, reader, passage, step, body.choice);
   const at = result ? Math.min(step, result.steps.length + 1) : step;
   return c.redirect(`/p/${passage.slug}/${at}`, 303);
 });
@@ -182,7 +179,7 @@ read.post('/p/:slug/choose', async (c) => {
 read.post('/p/:slug/rewind', async (c) => {
   const passage = await openPassage(c, c.req.param('slug'));
   if (!passage) return notFound(c);
-  const keep = Number((await form(c)).keep);
+  const keep = Number((await readForm(c, { keep: line(3) })).keep);
   const reader = await readerKey(c);
   if (reader && Number.isInteger(keep)) await rewind(c.env.DB, reader, passage.id, keep);
   return c.redirect(`/p/${passage.slug}/${(Number.isInteger(keep) ? keep : 0) + 1}`, 303);
@@ -191,6 +188,7 @@ read.post('/p/:slug/rewind', async (c) => {
 read.post('/p/:slug/restart', async (c) => {
   const passage = await openPassage(c, c.req.param('slug'));
   if (!passage) return notFound(c);
+  await readForm(c, {});
   const reader = await readerKey(c);
   if (reader) await restart(c.env.DB, reader, passage.id);
   return c.redirect(`/p/${passage.slug}/1`, 303);
@@ -305,13 +303,14 @@ read.post('/j/:id/choose', async (c) => {
   const id = c.req.param('id');
   const record = await junctionById(c.env.DB, id);
   if (!record || !canSee(c, record.card.status, record.card.author.id)) return notFound(c);
-  const { choice } = await form(c);
+  const { choice } = await readForm(c, { choice: line(64) });
   const index = record.choices.findIndex((x) => x.id === choice);
   if (index < 0) return c.redirect(`/j/${id}`, 303);
   if (record.card.status === 'published') {
     const reader = await ensureReader(c);
-    if (!(await chooseAllowed(c, reader))) return tooFast(c);
-    await commitSinglePick(c.env.DB, reader, id, choice!);
+    const refused = await tooFast(c, reader);
+    if (refused) return refused;
+    await commitSinglePick(c.env.DB, reader, id, choice);
   }
   return c.redirect(`/j/${id}/o/${index + 1}`, 303);
 });

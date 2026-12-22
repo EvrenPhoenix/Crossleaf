@@ -11,7 +11,7 @@ function inline(raw: string, citations: number, prefix: string): string {
   // Links are lifted out first so that emphasis marks inside a URL are left alone.
   const held: string[] = [];
   const hold = (html: string) => `\u0001${held.push(html) - 1}\u0002`;
-  s = s.replace(/\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]{1,500})\)/g, (_, label: string, url: string) =>
+  s = s.replace(/\[([^\]\n]{1,200})\]\((https:\/\/[^\s)]{1,500})\)/g, (_, label: string, url: string) =>
     hold(`<a href="${url}" rel="noopener nofollow ugc">${label}</a>`),
   );
   s = s.replace(/\[\^(\d{1,2})\]/g, (_, n: string) =>

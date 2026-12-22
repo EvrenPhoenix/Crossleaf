@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "promise", "import"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "env": { "builtin": true, "browser": true, "node": true, "worker": true },
+  "rules": {
+    "eqeqeq": ["error", "smart"],
+    "no-console": "off",
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-script-url": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "off",
+    "no-shadow": "off",
+    "no-control-regex": "off",
+    "import/no-unassigned-import": "off",
+    "unicorn/consistent-function-scoping": "off"
+  },
+  "overrides": [{ "files": ["test/**"], "rules": { "typescript/no-explicit-any": "off", "no-script-url": "off" } }],
+  "ignorePatterns": ["dist", "public/assets", "seed/generated", "worker-configuration.d.ts"]
+}

@@ -54,7 +54,8 @@ describe('Quick Fork', () => {
   it('caps a new account at three a week, and lets a trusted one go on', async () => {
     for (let i = 0; i < 3; i++) expect((await author.post('/studio/fork', { ...FORK, title: `Fork ${i}`, intent: 'submit' })).status).toBe(303);
     const res = await author.post('/studio/fork', { ...FORK, title: 'One too many', intent: 'submit' });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(await res.text()).toContain('3 Forks a week');
     await env.DB.prepare(`UPDATE users SET standing = 'trusted' WHERE handle = 'author'`).run();
     expect((await author.post('/studio/fork', { ...FORK, title: 'Now trusted', intent: 'submit' })).status).toBe(303);
@@ -69,7 +70,7 @@ describe('Quick Fork', () => {
     expect(await author.text('/library')).toContain('branched off');
   });
   it('never renders markup or script supplied by an author', async () => {
-    const id = last(await author.post('/studio/fork', { ...FORK, title: '<img src=x onerror=alert(1)>', body: `<script>alert(1)</script> [x](javascript:alert(1)) ${words(60)}`, intent: 'draft' }));
+    const id = last(await author.post('/studio/fork', { ...FORK, title: '<img src=x onerror=alert(1)>', body: `<script>alert(1)</script> [x](javascript:alert(1)) ${words(60)}`, intent: 'save' }));
     const page = await author.text(`/j/${id}`);
     expect(page).not.toMatch(/<img|<script>alert|href="javascript/);
   });
@@ -149,7 +150,7 @@ describe('exports', () => {
     expect(file).toMatchObject({ format: 'crossleaf-export', version: 1, kind: 'passage' });
     expect(passageDocSchema.parse(file.content.document)).toEqual(doc);
 
-    const fork = last(await author.post('/studio/fork', { ...FORK, intent: 'draft' }));
+    const fork = last(await author.post('/studio/fork', { ...FORK, intent: 'save' }));
     const forkFile = (await (await author.get(`/studio/fork/${fork}/export.json`)).json()) as { content: { document: unknown } };
     expect(forkDocSchema.parse(forkFile.content.document)).toMatchObject({ title: FORK.title, type: 'CONTRADICTS' });
     expect(await author.text(`/studio/fork/${fork}/export.md`)).toContain('- Contradicts: Two sounds');
