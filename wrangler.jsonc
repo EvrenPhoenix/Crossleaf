@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "crossleaf",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": true,
+  "build": {
+    // Bundles the browser code and fonts into dist/client and writes the asset manifest.
+    "command": "node scripts/build.mjs",
+    "watch_dir": ["client", "src/lib"]
+  },
+  "assets": {
+    "directory": "./dist/client"
+  },
+  "d1_databases": [
+    {
+      // No database_id is committed. Wrangler either provisions the database on first deploy
+      // or records the ID here when you run `wrangler d1 create` (see README).
+      "binding": "DB",
+      "database_name": "crossleaf",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Plain-text settings only. Anything prefixed AI_ or ADMIN_ is a secret and must never
+  // be listed here: one name may not be both a var and a secret.
+  "vars": {
+    "APP_NAME": "Crossleaf",
+    "APP_BASE_URL": ""
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 0.25
+    }
+  }
+}

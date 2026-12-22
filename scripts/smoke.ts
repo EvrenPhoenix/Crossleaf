@@ -1,0 +1,109 @@
+/**
+ * Walks through a running Crossleaf from the outside, as a reader and then as an author.
+ *
+ *   npm run smoke                        against http://localhost:8787
+ *   npm run smoke -- https://example     against anywhere else
+ *
+ * It makes one account and deletes it at the end, and clears its own choices, so the splits end as they began.
+ */
+const base = (process.argv[2] ?? 'http://localhost:8787').replace(/\/$/, '');
+const jar = new Map<string, string>();
+let failures = 0;
+
+async function call(path: string, body?: Record<string, string> | string, method = body === undefined ? 'GET' : 'POST') {
+  const res = await fetch(base + path, {
+    method,
+    redirect: 'manual',
+    headers: {
+      cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+      ...(method !== 'GET' && { origin: base }),
+      ...(typeof body === 'string' && { 'content-type': 'application/json' }),
+    },
+    body: typeof body === 'object' ? new URLSearchParams(body) : body,
+  });
+  for (const line of res.headers.getSetCookie()) {
+    const [pair = ''] = line.split(';');
+    const at = pair.indexOf('=');
+    if (/max-age=0/i.test(line)) jar.delete(pair.slice(0, at));
+    else jar.set(pair.slice(0, at), pair.slice(at + 1));
+  }
+  return { status: res.status, location: res.headers.get('location') ?? '', type: res.headers.get('content-type') ?? '', text: await res.text() };
+}
+function check(what: string, ok: boolean, detail = '') {
+  if (!ok) failures++;
+  console.log(`${ok ? '  ok ' : 'FAIL '} ${what}${ok || !detail ? '' : ` (${detail})`}`);
+}
+const total = (html: string) => Number(/n = ([\d,]+) first visits/.exec(html)?.[1]?.replace(',', ''));
+
+console.log(`Crossleaf at ${base}\n\nReading`);
+const passage = '/p/the-listening-stick';
+for (const path of ['/', '/explore', passage, '/j/ls-1', '/library', '/studio', '/charter', '/sign-in', '/register', '/robots.txt', '/sitemap.xml', '/feed.xml', '/favicon.svg']) {
+  const { status } = await call(path);
+  check(`GET ${path}`, status === 200, String(status));
+}
+check('an unknown page is a tidy 404', (await call('/no-such-page')).status === 404);
+check('reading alone sets no cookie', jar.size === 0);
+
+console.log('\nChoosing and Rewind');
+await call(`${passage}/choose`, { step: "1", choice: 'ls-1-a' });
+const before = total((await call(`${passage}/1`)).text);
+check('the split shows an exact n', before > 0);
+await call(`${passage}/rewind`, { keep: '0' });
+await call(`${passage}/choose`, { step: "1", choice: 'ls-1-c' });
+check('a second pick after Rewind is not counted', total((await call(`${passage}/1`)).text) === before);
+await call(`${passage}/rewind`, { keep: '0' });
+for (const [i, choice] of ['ls-1-a', 'ls-2-a', 'ls-3-b', 'ls-5-b', 'ls-6-b'].entries()) await call(`${passage}/choose`, { step: String(i + 1), choice });
+check('the end page offers the path as a link', (await call(`${passage}/end`)).text.includes(`${passage}/path/1-1-2-2-2`));
+
+console.log('\nSearch, Forks and backlinks');
+check('search finds a Junction', (await call('/explore?q=nodding')).text.includes('Nodding'));
+check('awkward search input is harmless', (await call(`/explore?q=${encodeURIComponent('"NEAR( OR *')}`)).status === 200);
+check('a Junction lists its Fork', (await call('/j/ls-5')).text.includes('/j/fk_seed_metre'));
+check('the Fork links back', (await call('/j/fk_seed_metre')).text.includes('/j/ls-5'));
+
+console.log('\nAccount');
+const handle = `smoke-${crypto.randomUUID().slice(0, 8)}`;
+const password = crypto.randomUUID();
+const joined = await call('/register', { handle, name: 'Smoke test', password });
+check('registering shows a recovery code', /id="recovery-code">\w{5}(-\w{5}){3}</.test(joined.text), String(joined.status));
+check('the anonymous walk came along', (await call(`${passage}/end`)).status === 200);
+check('and was not counted twice', total((await call(`${passage}/1`)).text) === before);
+await call('/sign-out', {});
+check('signing out closes the account page', (await call('/account')).status === 303);
+await call('/sign-in', { handle, password });
+check('signing in opens it again', (await call('/account')).status === 200);
+await call('/prefs', { theme: 'ink', size: 'l', face: 'sans' });
+check('the theme is remembered', (await call('/')).text.includes('data-theme="ink"'));
+
+console.log('\nWriting');
+const lines = (n: number) => Array(n).fill('kettle').join(' ');
+const fork = await call('/studio/fork', {
+  from: 'ls-3', choice: '', title: 'Smoke test Fork', type: 'FORKS_INTO', stamp: 'SCENARIO', disclosure: 'human-written', domain: '',
+  body: lines(60), decision: lines(40), outcome: lines(40), intent: 'draft',
+});
+const forkId = fork.location.split('/').at(-1)!.split('?')[0]!;
+check('a Quick Fork saves as a draft', fork.status === 303 && forkId.startsWith('fk_'), String(fork.status));
+check('its Markdown export works', (await call(`/studio/fork/${forkId}/export.md`)).text.startsWith('# Smoke test Fork'));
+const started = await call('/studio/passage', { title: 'Smoke test Passage' });
+const passageId = started.location.split('/').at(-1)!;
+const exported = await call(`/studio/passage/${passageId}/export.json`);
+const doc = JSON.parse(exported.text).content.document;
+const saved = await call(`/api/passages/${passageId}`, JSON.stringify({ ...doc, standfirst: 'Saved by the smoke test.' }), 'PUT');
+check('the composer saves', saved.status === 200, String(saved.status));
+check('the validator stops an unfinished Passage', (await call(`/api/passages/${passageId}/submit`, {})).status === 422);
+
+console.log('\nAI');
+const ai = JSON.parse((await call('/api/capabilities')).text).ai;
+check(`capability flag reads ${ai.enabled ? 'active' : 'inactive'}, with ${ai.features.length} features`, ai.features.length === 10);
+if (!ai.enabled) check('inactive tools say so plainly', (await call(`/studio/passage/${passageId}`)).text.includes('add AI_API_KEY to activate'));
+
+console.log('\nLeaving');
+check('personal data exports', JSON.parse((await call('/account/export.json')).text).format === 'crossleaf-export');
+check('the account deletes', (await call('/account/delete', { password, writing: 'erase' })).status === 303);
+await call(`${passage}/choose`, { step: '1', choice: 'ls-1-b' });
+check('its choices left the splits', total((await call(`${passage}/1`)).text) === before);
+await call('/library/clear', {});
+check('the old sign-in no longer works', (await call('/sign-in', { handle, password })).status === 422);
+
+console.log(failures ? `\n${failures} failed` : '\nAll well');
+process.exitCode = failures ? 1 : 0;
