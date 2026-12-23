@@ -147,7 +147,7 @@ describe('signing in', () => {
     expect((await b.get('/account')).status).toBe(303);
     const { body } = await b.json<{ options: { allowCredentials?: unknown[] } }>('/api/auth/login/start');
     expect(body.options.allowCredentials ?? []).toHaveLength(0);
-    for (const [next, to] of [['/studio?x=1', '/studio?x=1'], ['https://evil.test', '/library'], ['//evil.test', '/library'], ['/\\evil.test', '/library'], ['javascript:alert(1)', '/library']]) {
+    for (const [next, to] of [['/create?x=1', '/create?x=1'], ['https://evil.test', '/library'], ['//evil.test', '/library'], ['/\\evil.test', '/library'], ['javascript:alert(1)', '/library']]) {
       expect((await b.signIn({ next })).body.next).toBe(to);
     }
     expect((await b.get('/account')).status).toBe(200);
@@ -477,7 +477,7 @@ describe('base URL', () => {
     const res = await custom.post('/prefs', { theme: 'ink' }, { origin: 'https://second.test' });
     expect(res.status).toBeLessThan(400);
     // Passkeys belong to one hostname, so signing in happens there.
-    expect((await custom.get('/sign-in?next=/studio')).headers.get('location')).toBe('https://second.test/sign-in?next=/studio');
+    expect((await custom.get('/sign-in?next=/create')).headers.get('location')).toBe('https://second.test/sign-in?next=/create');
     const home = new Browser({ APP_BASE_URL: 'https://second.test/' }, 'https://second.test');
     expect((await home.get('/register')).status).toBe(200);
     await home.register('Settled');
@@ -510,14 +510,14 @@ describe('ownership', () => {
     const [a, b] = [new Browser(), new Browser()];
     await a.register('AuthorA');
     await b.register('AuthorB');
-    const id = (await a.post('/studio/passage', { title: 'Private draft' })).headers.get('location')!.split('/').at(-1)!;
+    const id = (await a.post('/create/passage', { title: 'Private draft' })).headers.get('location')!.split('/').at(-1)!;
     expect((await a.put(`/api/passages/${id}`, samplePassage('own'))).status).toBe(200);
     const slug = (await env.DB.prepare('SELECT slug FROM passages WHERE id = ?').bind(id).first<string>('slug'))!;
-    for (const path of [`/studio/passage/${id}`, `/studio/passage/${id}/export.json`, `/p/${slug}`, '/j/jn_own_1']) expect((await b.get(path)).status).toBe(404);
+    for (const path of [`/create/passage/${id}`, `/create/passage/${id}/export.json`, `/p/${slug}`, '/j/jn_own_1']) expect((await b.get(path)).status).toBe(404);
     expect((await b.put(`/api/passages/${id}`, samplePassage('own'))).status).toBe(404);
 
     // Proposing somebody else's IDs inside a document of one's own is refused as well.
-    const mine = (await b.post('/studio/passage', { title: 'Mine' })).headers.get('location')!.split('/').at(-1)!;
+    const mine = (await b.post('/create/passage', { title: 'Mine' })).headers.get('location')!.split('/').at(-1)!;
     expect((await b.put(`/api/passages/${mine}`, samplePassage('own'))).status).toBe(409);
     const theft = samplePassage('new');
     theft.junctions[0]!.choices[0]!.id = 'ls-1-a';

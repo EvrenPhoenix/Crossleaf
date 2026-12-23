@@ -3,14 +3,7 @@ import type { PassageSummary } from '../db/passages';
 import type { Card } from '../db/junctions';
 import { formatDate, stampText } from './text';
 
-/**
- * Email is optional and not wired to a provider yet. `renderDigest` produces the finished plain-text message;
- * sending it needs only an implementation of `Mailer` and a Cron Trigger (see README.md).
- */
-export interface Mailer {
-  send(message: { to: string; subject: string; text: string }): Promise<void>;
-}
-
+/** The weekly email as plain text. No mail provider is connected yet, so for now readers see it as a preview (see README.md). */
 export function renderDigest(d: { site: { name: string; origin: string }; name: string; since: number; passages: PassageSummary[]; forks: Card[]; unfinished: HistoryEntry[] }) {
   const { origin, name } = d.site;
   const section = (title: string, lines: string[]) => (lines.length ? [title, '', ...lines, ''] : []);

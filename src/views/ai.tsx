@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { AiCapability, Answer, WebSource } from '../ai/service';
 import { DORMANT_NOTE, featureById } from '../ai/service';
 import type * as desk from '../ai/features/desk';
-import type * as studio from '../ai/features/studio';
+import type * as writing from '../ai/features/writing';
 import { formatDate } from '../lib/text';
 import { Panel } from './parts';
 
@@ -85,7 +85,7 @@ const Nothing = ({ list, children }: { list: unknown[]; children: string }) => (
 function body(feature: string, raw: unknown, sources: WebSource[]) {
   switch (feature) {
     case 'editor': {
-      const r = raw as Out<typeof studio.editor>;
+      const r = raw as Out<typeof writing.editor>;
       return (
         <>
           <p>{r.summary}</p>
@@ -95,7 +95,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
       );
     }
     case 'consistency': {
-      const r = raw as Out<typeof studio.consistency>;
+      const r = raw as Out<typeof writing.consistency>;
       return (
         <>
           <p>{r.summary}</p>
@@ -105,7 +105,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
       );
     }
     case 'privacy': {
-      const r = raw as Out<typeof studio.privacy>;
+      const r = raw as Out<typeof writing.privacy>;
       return (
         <>
           <p><strong>{{ low: 'Low', medium: 'Medium', high: 'High' }[r.risk]} risk.</strong> {r.summary}</p>
@@ -115,7 +115,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
       );
     }
     case 'citations': {
-      const r = raw as Out<typeof studio.citations>;
+      const r = raw as Out<typeof writing.citations>;
       return (
         <>
           <p><strong>{{ fits: 'The type of story fits.', doubtful: 'The type of story may be wrong.', 'does not fit': 'The type of story does not fit.' }[r.stampVerdict]}</strong> {r.summary}</p>
@@ -125,7 +125,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
       );
     }
     case 'translate': {
-      const r = raw as Out<typeof studio.translate>;
+      const r = raw as Out<typeof writing.translate>;
       return (
         <>
           <p>Translated from {r.sourceLanguage}.</p>

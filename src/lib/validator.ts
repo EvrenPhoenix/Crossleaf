@@ -19,7 +19,7 @@ export interface Issue {
 export const junctionWords = (j: Pick<JunctionDoc, 'body' | 'choices'>) =>
   countWords(j.body, ...j.choices.map((c) => c.label));
 
-export const forkWords = (f: Pick<ForkDoc, 'body' | 'decision' | 'outcome'>) =>
+const forkWords = (f: Pick<ForkDoc, 'body' | 'decision' | 'outcome'>) =>
   countWords(f.body, f.decision, f.outcome);
 
 const stepName = (i: number) => `Step ${i + 1}`;

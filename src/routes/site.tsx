@@ -33,7 +33,7 @@ site.get('/healthz', async (c) => {
 
 site.get('/robots.txt', (c) =>
   c.text(
-    ['User-agent: *', 'Disallow: /studio/', 'Disallow: /account', 'Disallow: /library', 'Disallow: /moderation', 'Disallow: /api/', 'Disallow: /report', '', `Sitemap: ${c.get('site').origin}/sitemap.xml`, ''].join('\n'),
+    ['User-agent: *', 'Disallow: /create/', 'Disallow: /account', 'Disallow: /library', 'Disallow: /moderation', 'Disallow: /api/', 'Disallow: /report', '', `Sitemap: ${c.get('site').origin}/sitemap.xml`, ''].join('\n'),
     200,
     { 'cache-control': 'public, max-age=3600' },
   ),
@@ -47,7 +47,7 @@ site.get('/sitemap.xml', async (c) => {
        UNION ALL SELECT '/j/' || id, updated_at FROM junction_cards WHERE status = 'published' LIMIT 40000`,
     ),
   );
-  const urls = [...['/', '/explore', '/studio', '/charter', '/privacy', '/terms'].map((path) => ({ path, at: 0 })), ...rows];
+  const urls = [...['/', '/today', '/explore', '/create', '/charter', '/privacy', '/terms'].map((path) => ({ path, at: 0 })), ...rows];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
     .map((u) => `<url><loc>${escapeHtml(origin + u.path)}</loc>${u.at ? `<lastmod>${new Date(u.at).toISOString()}</lastmod>` : ''}</url>`)
     .join('\n')}\n</urlset>\n`;

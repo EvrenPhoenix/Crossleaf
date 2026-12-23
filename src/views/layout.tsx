@@ -11,7 +11,9 @@ export interface PageOptions {
   /** Path of the canonical page, such as '/p/slug'. Defaults to the current path. */
   canonical?: string;
   noindex?: boolean;
-  section?: 'read' | 'explore' | 'library' | 'studio' | 'account';
+  section?: 'today' | 'explore' | 'library' | 'create' | 'account';
+  /** The Starter page: one screen with nothing under it, and no links in the bar but the menu. */
+  starter?: boolean;
   /** Spoken by screen readers after an in-page transition. */
   announce?: string;
   /** Leaves the scroll position alone after an in-page transition. */
@@ -42,7 +44,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
     <html lang="en-GB" data-theme={prefs.theme} data-size={prefs.size} data-face={prefs.face}>
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>{title}</title>
         <meta name="description" content={description} />
         <meta name="color-scheme" content={prefs.theme === 'ink' ? 'dark' : prefs.theme === 'paper' ? 'light' : 'light dark'} />
@@ -68,17 +70,19 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <script type="module" src={assets.app} nonce={nonce}></script>
         {o.script && <script type="module" src={assets[o.script]} nonce={nonce}></script>}
       </head>
-      <body>
+      <body class={o.starter ? 'starter' : undefined}>
         <a class="skip" href="#main">Skip to the text</a>
         <header class="bar">
           <div class="shell">
-            <a class="brand" href="/" data-site><Mark />{name}</a>
-            <nav aria-label="Main" class="links">
-              <a href="/#today">Today</a>
-              <a href="/explore" aria-current={current('explore')}>Explore</a>
-              <a href="/studio" aria-current={current('studio')}>Create</a>
-              {user ? <a href="/account" aria-current={current('account')}>Account</a> : <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
-            </nav>
+            <a class="brand" href="/" data-site aria-label={`${name}, front page`}><Mark />{name}</a>
+            {!o.starter && (
+              <nav aria-label="Main" class="links">
+                <a href="/today" aria-current={current('today')}>Today</a>
+                <a href="/explore" aria-current={current('explore')}>Explore</a>
+                <a href="/create" aria-current={current('create')}>Create</a>
+                {user ? <a href="/account" aria-current={current('account')}>Account</a> : <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
+              </nav>
+            )}
             <details class="menu" data-menu>
               <summary>
                 <span class="lines-mark" aria-hidden="true"></span>
@@ -86,17 +90,11 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
                 <span class="open-only">Close</span>
               </summary>
               <div class="menu-body">
-                <nav class="only-narrow" aria-label="Main, small screens">
-                  <a href="/#today" data-shut>Today</a>
+                <nav class="places" aria-label="Menu">
+                  <a href="/today" aria-current={current('today')}>Today’s Crossroads</a>
                   <a href="/explore" aria-current={current('explore')}>Explore</a>
-                  <a href="/studio" aria-current={current('studio')}>Create</a>
-                  {!user && <a href="/sign-in">Sign in</a>}
-                </nav>
-                <nav aria-label="Yours">
-                  <a href="/library" aria-current={current('library')}>Library</a>
-                  {user && <a href="/account" aria-current={current('account')}>Your account <span class="meta">@{user.handle}</span></a>}
-                  {user?.role === 'admin' && <a href="/moderation">Moderation</a>}
-                  <button type="button" class="quiet" data-help data-js>Keyboard shortcuts</button>
+                  <a href="/create" aria-current={current('create')}>Create</a>
+                  {user ? <a href="/account" aria-current={current('account')}>Account</a> : <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
                 </nav>
                 <form method="post" action="/prefs" data-prefs>
                   <input type="hidden" name="return" value={path} />
@@ -105,7 +103,17 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
                   <PrefGroup legend="Text size" name="size" value={prefs.size} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']]} />
                   <button class="btn" data-nojs>Apply</button>
                 </form>
-                {user && <form method="post" action="/sign-out"><button class="quiet">Sign out</button></form>}
+                <div class="rest">
+                  <nav aria-label="More">
+                    <a href="/library" aria-current={current('library')}>Library</a>
+                    {user?.role === 'admin' && <a href="/moderation">Moderation</a>}
+                    <button type="button" data-help data-js>Keyboard shortcuts</button>
+                    <a href="/charter">Charter</a>
+                    <a href="/privacy">Privacy</a>
+                    <a href="/terms">Terms</a>
+                  </nav>
+                  {user && <form method="post" action="/sign-out"><button>Sign out of @{user.handle}</button></form>}
+                </div>
               </div>
             </details>
           </div>
@@ -113,17 +121,19 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <main id="main" tabindex={-1} data-announce={o.announce} data-keep={o.keepScroll}>
           {children}
         </main>
-        <footer class="foot">
-          <div class="shell">
-            <p>No adverts, no comments and no endless feed.</p>
-            <nav aria-label="Site">
-              <a href="/charter">Charter</a>
-              <a href="/privacy">Privacy</a>
-              <a href="/terms">Terms</a>
-              <a href={REPOSITORY} rel="noopener">Source code</a>
-            </nav>
-          </div>
-        </footer>
+        {!o.starter && (
+          <footer class="foot">
+            <div class="shell">
+              <p>No adverts, no comments and no endless feed.</p>
+              <nav aria-label="Site">
+                <a href="/charter">Charter</a>
+                <a href="/privacy">Privacy</a>
+                <a href="/terms">Terms</a>
+                <a href={REPOSITORY} rel="noopener">Source code</a>
+              </nav>
+            </div>
+          </footer>
+        )}
         <div id="live" class="sr" aria-live="polite" role="status"></div>
         <dialog id="drawer" class="drawer" aria-label="Linked story">
           <form method="dialog"><button class="btn" aria-keyshortcuts="Escape">Close</button></form>

@@ -10,7 +10,6 @@ const fonts = {
   'source-serif.woff2': '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2',
   'source-serif-italic.woff2': '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2',
   'schibsted.woff2': '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2',
-  'plex-mono.woff2': '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
 };
 const sheets = ['tokens', 'base', 'parts', 'screens', 'motion'];
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 10);
@@ -35,6 +34,8 @@ for (const [name, from] of Object.entries(fonts)) urls[name] = await emit(name, 
 // Split bars use one class per whole percentage, which keeps inline styles out of the page and the CSP strict.
 const widths = Array.from({ length: 101 }, (_, i) => `.w-${i}{--w:${i / 100}}`).join('');
 let css = (await Promise.all(sheets.map((name) => readFile(`${root}client/styles/${name}.css`, 'utf8')))).join('\n') + widths;
+// Ink is written once in the stylesheet, and given again here to readers whose system is dark.
+css = css.replace(/:root\[data-theme='ink'\] (\{[^}]*\})/, (block, values) => `${block}\n@media (prefers-color-scheme: dark) { :root[data-theme='auto'] ${values} }`);
 for (const [name, url] of Object.entries(urls)) css = css.replaceAll(`url("${name}")`, `url("${url}")`);
 css = (await transform(css, { loader: 'css', minify: true, target: ['chrome111', 'safari16.4', 'firefox115'] })).code;
 

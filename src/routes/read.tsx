@@ -6,17 +6,18 @@ import { ensureReader, readerKey } from '../auth/sessions';
 import { DAY, RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { backlinks, forkCounts, junctionById } from '../db/junctions';
-import { type PassageRecord, passageById, passageBySlug, passagesByIds, publishedPassages } from '../db/passages';
+import { minutes, type PassageRecord, passageById, passageBySlug, passagesByIds, publishedPassages } from '../db/passages';
 import { commitChoice, commitSinglePick, firstPicks, latestRun, restart, rewind, type Split, splits } from '../db/runs';
 import { isSaved } from '../db/social';
 import { spend } from '../guards';
 import { decodePath, diffState, encodePath, type Replay, replay, type Step } from '../lib/engine';
 import { line, readForm } from '../lib/form';
-import { excerpt, plural } from '../lib/text';
-import { notFound } from '../views/pages';
-import { page } from '../views/layout';
+import type { JunctionDoc } from '../lib/schema';
+import { excerpt, formatDate, plural } from '../lib/text';
+import { page, type PageOptions } from '../views/layout';
+import { Message, notFound } from '../views/pages';
 import { readersOf, shares } from '../views/parts';
-import { CoverView, DecideView, EndView, HomeView, JunctionPage, OutcomeView, type PathRow, SharedPathView } from '../views/read';
+import { CoverView, DecideView, EndView, JunctionPage, OutcomeView, type PathRow, SharedPathView, StarterView, TodayDoneView } from '../views/read';
 
 export const read = new Hono<App>();
 
@@ -32,28 +33,25 @@ async function openPassage(c: Ctx, slug: string): Promise<PassageRecord | null> 
 
 const tooFast = (c: Ctx, reader: string) => spend(c, `choose:${reader}`, RATES.choose, 'You have made a lot of choices in one hour. Please come back later.');
 
-read.get('/', async (c) => {
+read.get('/', (c) => page(c, { starter: true }, <StarterView />));
+
+/** The day's story goes round in publication order, so everyone sees the same one and nothing is ranked. */
+read.get('/today', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
-  const all = await publishedPassages(db);
-  const reader = await readerKey(c);
-  // The day's Passage goes round in publication order, so everyone sees the same one and nothing is ranked.
-  const summary = all.length ? all[Math.floor(now / DAY) % all.length]! : null;
-  const [today, run] = await Promise.all([
-    summary ? passageById(db, summary.id) : null,
-    summary ? latestRun(db, reader, summary.id) : null,
-  ]);
-  return page(
-    c,
-    { section: 'read', canonical: '/' },
-    <HomeView
-      now={now}
-      today={today}
-      summary={summary}
-      walk={today && replay(today.doc, run?.path ?? [])}
-      others={all.filter((p) => p.id !== summary?.id).slice(0, 4)}
-    />,
-  );
+  const about = { title: 'Today’s Crossroads', section: 'today' as const };
+  const every = await publishedPassages(db);
+  const summary = every[Math.floor(now / DAY) % every.length];
+  const passage = summary && (await passageById(db, summary.id));
+  if (!passage) {
+    return page(c, about, <Message title="Today’s Crossroads"><p>There are no stories yet. <a href="/create">Write the first one</a>.</p></Message>);
+  }
+  const run = await latestRun(db, await readerKey(c), passage.id);
+  const walk = replay(passage.doc, run?.path ?? []);
+  const date = formatDate(now);
+  const options = { ...about, title: `${about.title}: ${passage.doc.title}`, description: passage.doc.standfirst };
+  if (walk.current) return decide(c, options, passage, walk, walk.current, { date, minutes: minutes(summary) });
+  return page(c, options, <TodayDoneView date={date} passage={passage} others={every.filter((p) => p.id !== passage.id).slice(0, 3)} />);
 });
 
 read.get('/p/:slug', async (c) => {
@@ -73,7 +71,7 @@ read.get('/p/:slug', async (c) => {
   const summary = (await passagesByIds(db, [passage.id]))[0] ?? draftSummary(passage);
   return page(
     c,
-    { title: passage.doc.title, description: passage.doc.standfirst, section: 'read', noindex: passage.status !== 'published' },
+    { title: passage.doc.title, description: passage.doc.standfirst, noindex: passage.status !== 'published' },
     <CoverView passage={passage} summary={summary} run={run} walk={replay(passage.doc, run?.path ?? [])} saved={saved} links={links} preview={passage.status !== 'published'} />,
   );
 });
@@ -105,23 +103,33 @@ read.get('/p/:slug/:step{[0-9]{1,2}}', async (c) => {
   if (taken) return outcome(c, passage, walk, taken, number, reader);
   if (!walk.current) return c.redirect(`${base}/end`);
   if (number !== walk.steps.length + 1) return c.redirect(walk.steps.length ? `${base}/${walk.steps.length + 1}` : number === 0 ? base : `${base}/1`);
-  const [counts, notes] = await Promise.all([
-    forkCounts(db, [walk.current.id]),
-    peekFeature(c.env, glossary, glossaryPrompt(passage.doc.domain, walk.current)),
-  ]);
-  return page(
+  return decide(
     c,
     {
       title: `${walk.current.title || `Step ${number}`}, ${passage.doc.title}`,
       description: excerpt(walk.current.body),
       canonical: base,
-      section: 'read',
       noindex: passage.status !== 'published',
       announce: walk.current.choices.length ? `Step ${number}. ${walk.current.title}.` : `The end. ${walk.current.title}.`,
     },
-    <DecideView passage={passage} walk={walk} junction={walk.current} forks={counts.get(walk.current.id) ?? 0} ai={aiCapability(c.env)} signedIn={!!c.get('user')} glossary={notes ?? undefined} />,
+    passage,
+    walk,
+    walk.current,
   );
 });
+
+/** The step this reader has reached and has not decided yet. */
+async function decide(c: Ctx, options: PageOptions, passage: PassageRecord, walk: Replay, junction: JunctionDoc, today?: { date: string; minutes: number }) {
+  const [counts, notes] = await Promise.all([
+    forkCounts(c.env.DB, [junction.id]),
+    peekFeature(c.env, glossary, glossaryPrompt(passage.doc.domain, junction)),
+  ]);
+  return page(
+    c,
+    options,
+    <DecideView passage={passage} walk={walk} junction={junction} forks={counts.get(junction.id) ?? 0} ai={aiCapability(c.env)} signedIn={!!c.get('user')} glossary={notes ?? undefined} today={today} />,
+  );
+}
 
 const percentOf = (step: Pick<Step, 'junction' | 'choice'>, split: Split) =>
   shares(step.junction.choices, split)[step.junction.choices.indexOf(step.choice)] ?? 0;
@@ -149,7 +157,6 @@ async function outcome(c: Ctx, passage: PassageRecord, walk: Replay, step: Step,
     {
       title: `${junction.title}, ${passage.doc.title}`,
       canonical: `/p/${passage.slug}`,
-      section: 'read',
       noindex: true,
       keepScroll: true,
       announce: [`You chose: ${choice.label}.`, split.total ? `Also chosen by ${share}% of ${readersOf(split)}.` : '', ...changes].join(' '),
@@ -225,8 +232,8 @@ read.get('/p/:slug/end', async (c) => {
   const share = `I read ‘${passage.doc.title}’ on ${name} and made a different choice from most readers at ${apart} of ${plural(rows.length, 'step')}.\n${origin}/p/${passage.slug}/path/${code}`;
   return page(
     c,
-    { title: `Your path, ${passage.doc.title}`, section: 'read', noindex: true, announce: `The end of ${passage.doc.title}. Your path has ${rows.length} choices.` },
-    <EndView passage={passage} walk={walk} rows={rows} run={run} code={code} share={share} next={next} links={links.slice(0, 8)} ai={aiCapability(c.env)} signedIn={!!c.get('user')} />,
+    { title: `Your path, ${passage.doc.title}`, noindex: true, announce: `The end of ${passage.doc.title}. Your path has ${rows.length} choices.` },
+    <EndView passage={passage} walk={walk} rows={rows} run={run} share={share} next={next} links={links.slice(0, 8)} ai={aiCapability(c.env)} signedIn={!!c.get('user')} />,
   );
 });
 
@@ -242,9 +249,8 @@ read.get('/p/:slug/path/:code', async (c) => {
       title: `One path through ${passage.doc.title}`,
       description: `This reader parted from the largest group at ${apart} of ${plural(rows.length, 'step')}. Read it yourself first.`,
       canonical: `/p/${passage.slug}`,
-      section: 'read',
     },
-    <SharedPathView passage={passage} rows={rows} finished={walk.finished} />,
+    <SharedPathView passage={passage} rows={rows} />,
   );
 });
 
@@ -275,7 +281,6 @@ async function junctionPage(c: Ctx, id: string, chosen: number | null) {
       title: card.title,
       description: chosen && choice ? `‘${choice.label}’: chosen by ${share}% of ${readersOf(split)}.` : excerpt(card.body),
       canonical: `/j/${id}`,
-      section: 'read',
       noindex: card.status !== 'published',
       keepScroll: !!chosen,
       announce: choice ? `${choice.label}. Chosen by ${share}% of ${readersOf(split)}.` : undefined,

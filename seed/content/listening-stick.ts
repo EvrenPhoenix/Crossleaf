@@ -22,25 +22,32 @@ export const listeningStick = passage({
     {
       id: 'ls-1',
       title: 'The night line',
-      body: `At one in the morning, a town should use almost no water. The meter at the edge of the district should be low
-        and steady. Tonight it is too high, by fourteen cubic metres an hour.
+      body: `At one in the morning, a town should use almost no water. The meter at the edge of the district should be
+        low and steady. Tonight it is too high, by fourteen cubic metres an hour.
 
-        You cannot see any water on the streets. It has probably found a drain, and it is escaping quietly underground.
+        You cannot see any water on the streets. It has probably found a drain, and it is escaping quietly
+        underground.
 
-        There are eleven hundred homes here and nine miles of pipe. Dil is in the second van, and a digging crew is ready
-        to come. You also have a listening stick. It is a steel rod with an earpiece, and it has hardly changed in a
+        There are eleven hundred homes here and nine miles of pipe. Dil is in the second van, and a digging crew
+        is ready to come.
+
+        You also have a listening stick. It is a steel rod with an earpiece, and it has hardly changed in a
         hundred years.
 
         At six the town wakes up. People turn on their taps, and you will not hear anything useful.
 
-        You can close one street at a time and watch the meter. You can walk and listen at every tap. Or you can lower the
-        water pressure. That slows the leak at once, but it also makes the leak harder to hear.`,
+        You can close one street at a time and watch the meter.
+
+        You can walk and listen at every tap. Or you can lower the water pressure. That slows the leak at once,
+        but it also makes the leak harder to hear.`,
       options: [
         {
           label: 'Shut the streets off in turn and watch the meter',
-          outcome: `When you close the ninth valve, the line on the meter suddenly drops. The leak is in Weir Street or
-            Tanner’s Lane. You now have four hundred yards to search and not nine miles. But you have also shaken some
-            very old pipes.`,
+          outcome: `When you close the ninth valve, the line on the meter suddenly drops. The leak is in Weir Street
+            or Tanner’s Lane.
+
+            You now have four hundred yards to search and not nine miles. But you have also shaken some very
+            old pipes.`,
           to: 'ls-2',
           split: 71,
           change: { hours: -1 },
@@ -69,29 +76,36 @@ export const listeningStick = passage({
       body: `Nobody had turned the valve in Weir Street for years. It moved in jumps, and each jump shook rust loose
         inside the pipe. The street is now closed, and the water in its pipes is the colour of tea.
 
-        The control room calls you. A man at number 31 uses a kidney machine at home at night. His machine has lost its
-        water and has stopped, as it should. He is safe, but his treatment has stopped too. He should have had a warning.
-        The list was a month old, and his name was not on it.
+        The control room calls you. A man at number 31 uses a kidney machine at home at night. His machine has
+        lost its water and has stopped, as it should.
 
-        You need the street closed for twenty more minutes. Then you will know if the leak is here or in Tanner’s Lane.
+        He is safe, but his treatment has stopped too. He should have had a warning. The list was a month old,
+        and his name was not on it.
 
-        If you open the valve now, you lose that answer. The first water through the pipe will also be full of rust, and
-        his machine cannot use it. To clean the pipe, you must let water run into the street for most of an hour.`,
+        You need the street closed for twenty more minutes. Then you will know if the leak is here or in
+        Tanner’s Lane.
+
+        If you open the valve now, you lose that answer. The first water through the pipe will also be full of
+        rust, and his machine cannot use it.
+
+        To clean the pipe, you must let water run into the street for most of an hour.`,
       options: [
         {
           label: 'Open the valve and run the water until it is clean',
-          outcome: `You stand by the noisy hydrant with a jar and a torch, and hold each jar up to the light. The fourth
-            one is clear. He starts his treatment again. You never get your answer from the meter, so now you have to use
-            your ears.`,
+          outcome: `You stand by the noisy hydrant with a jar and a torch, and hold each jar up to the light.
+
+            The fourth one is clear. He starts his treatment again. You never get your answer from the
+            meter, so now you have to use your ears.`,
           to: 'ls-3',
           split: 88,
           change: { hours: -1, street: 1 },
         },
         {
           label: 'Keep it closed for twenty minutes, and go to his door yourself',
-          outcome: `He opens the door in his dressing gown. He is polite, and that makes it harder. You explain. He phones
-            his kidney nurse, and they agree to make tonight’s treatment shorter. The meter gives you a clear answer:
-            Tanner’s Lane.`,
+          outcome: `He opens the door in his dressing gown. He is polite, and that makes it harder.
+
+            You explain. He phones his kidney nurse, and they agree to make tonight’s treatment shorter. The
+            meter gives you a clear answer: Tanner’s Lane.`,
           to: 'ls-3',
           split: 52,
           change: { hours: -1, street: -1 },
@@ -110,18 +124,20 @@ export const listeningStick = passage({
     {
       id: 'ls-3',
       title: 'Two sounds',
-      body: `Tanner’s Lane is short and steep. You put the stick on the tap outside the chemist’s shop and hear a steady
-        hiss.
+      body: `Tanner’s Lane is short and steep. You put the stick on the tap outside the chemist’s shop and hear a
+        steady hiss.
 
-        Forty steps down the hill, by the garden wall of number 8, there is another sound. It is lower, more like a thud,
-        and it comes and goes.
+        Forty steps down the hill, by the garden wall of number 8, there is another sound. It is lower, more
+        like a thud, and it comes and goes.
 
-        Dil puts a sensor at each end of the lane. A machine compares when the noise reaches each one. It says that the
-        leak is twenty-three metres from the top, outside the chemist’s.
+        Dil puts a sensor at each end of the lane. A machine compares when the noise reaches each one. It says
+        that the leak is twenty-three metres from the top, outside the chemist’s.
 
-        But the machine needs to know what the pipe is made of. The map says iron all the way. Yet by number 8 there is a
-        square of newer road, about the size of a repair. Repairs are often plastic, and plastic hides sound. If someone
-        fixed this pipe and never changed the map, the machine is wrong and does not know it.
+        But the machine needs to know what the pipe is made of. The map says iron all the way. Yet by number 8
+        there is a square of newer road, about the size of a repair.
+
+        Repairs are often plastic, and plastic hides sound. If someone fixed this pipe and never changed the
+        map, the machine is wrong and does not know it.
 
         Each hole needs a crew and a permit. You can only dig two.`,
       options: [
@@ -155,23 +171,29 @@ export const listeningStick = passage({
     {
       id: 'ls-4',
       title: 'A dry hole',
-      body: `A dry hole makes everyone quiet. The crew leader leans on his shovel and says nothing. Dil finds a job to do
-        in the van. You can only dig one more.
+      body: `A dry hole makes everyone quiet. The crew leader leans on his shovel and says nothing. Dil finds a job to
+        do in the van. You can only dig one more.
 
-        A woman comes out of the house next to the chemist’s, with a coat over her nightdress. She is not angry. She asks
-        if this is about her cellar. It has been wet since before Christmas, and she has been carrying boxes up the stairs
-        one at a time.
+        A woman comes out of the house next to the chemist’s, with a coat over her nightdress. She is not angry.
 
-        It may be your leak. Water runs downhill and comes out in surprising places. Or it may be a leak on her own pipe.
-        Then she will have to pay for it, and you will be the person who told her. Or it may just be a damp cellar.
+        She asks if this is about her cellar. It has been wet since before Christmas, and she has been carrying
+        boxes up the stairs one at a time.
 
-        If you look properly, you lose time that you need for the sound by number 8. You could also stop now, keep the
-        pressure low and leave the problem for the day team.`,
+        It may be your leak. Water runs downhill and comes out in surprising places. Or it may be a leak on her
+        own pipe.
+
+        Then she will have to pay for it, and you will be the person who told her. Or it may just be a damp
+        cellar.
+
+        If you look properly, you lose time that you need for the sound by number 8. You could also stop now,
+        keep the pressure low and leave the problem for the day team.`,
       options: [
         {
           label: 'Go down and look at the cellar',
           outcome: `The wall is wet up to your knee, and you can see where the water comes from. It is coming from the
-            side near number 8. She holds the torch while you mark the line in chalk. She thanks you for believing her.`,
+            side near number 8.
+
+            She holds the torch while you mark the line in chalk. She thanks you for believing her.`,
           to: 'ls-5',
           split: 66,
           change: { hours: -1, street: 1 },
@@ -197,20 +219,24 @@ export const listeningStick = passage({
     {
       id: 'ls-5',
       title: 'Whose pipe?',
-      body: `You have found it. An old lead pipe joins the tap for number 8, and clear water is spraying out of the joint.
-        You could fix it in forty minutes with the tools in your van.
+      body: `You have found it. An old lead pipe joins the tap for number 8, and clear water is spraying out of the
+        joint. You could fix it in forty minutes with the tools in your van.
 
-        The problem is where it is. The company looks after every pipe up to the edge of the garden. After that, the pipe
-        belongs to the owner of the house. This joint is on his side of the wall, by the width of your hand.
+        The problem is where it is. The company looks after every pipe up to the edge of the garden.
 
-        The owner is in his eighties. He has come out with a tray of tea. He tells you, before you ask, that he has no
-        insurance for this.
+        After that, the pipe belongs to the owner of the house. This joint is on his side of the wall, by the
+        width of your hand.
 
-        The company offers one free repair, but the office needs about ten working days to approve it. Until then, the
-        water keeps running. A private plumber might come tomorrow and charge nine hundred pounds.
+        The owner is in his eighties. He has come out with a tray of tea. He tells you, before you ask, that he
+        has no insurance for this.
 
-        The crew is here and the hole is open. Dil says, to nobody in particular, that it is hard to measure a hand’s
-        width in the dark.`,
+        The company offers one free repair, but the office needs about ten working days to approve it.
+
+        Until then, the water keeps running. A private plumber might come tomorrow and charge nine hundred
+        pounds.
+
+        The crew is here and the hole is open. Dil says, to nobody in particular, that it is hard to measure a
+        hand’s width in the dark.`,
       options: [
         {
           label: 'Fix it now, and write that it was on the company’s side',
@@ -245,15 +271,18 @@ export const listeningStick = passage({
       body: `Lights are coming on in the kitchens up the hill. You sit in the van with the heater on and write your
         report.
 
-        You know two things. First, the meter will still be a little too high, whatever you fixed tonight. There is a
-        second, smaller leak somewhere, and you never got near it.
+        You know two things. First, the meter will still be a little too high, whatever you fixed tonight. There
+        is a second, smaller leak somewhere, and you never got near it.
 
-        Second, the map is wrong. Someone replaced part of this pipe with plastic and did not write it down. The next
-        person who trusts the map will dig in the wrong place.
+        Second, the map is wrong. Someone replaced part of this pipe with plastic and did not write it down. The
+        next person who trusts the map will dig in the wrong place.
 
-        Your managers count finished jobs. A closed job looks good. An open job looks like a problem. If you report the
-        map, the job stays open under your name, perhaps for months. And you did not see the whole repair. You only saw
-        the edges of the new road, so you cannot say exactly where the plastic starts.
+        Your managers count finished jobs. A closed job looks good. An open job looks like a problem.
+
+        If you report the map, the job stays open under your name, perhaps for months. And you did not see the
+        whole repair.
+
+        You only saw the edges of the new road, so you cannot say exactly where the plastic starts.
 
         The form has one box for ‘status’ and a tiny box for ‘remarks’.`,
       options: [
@@ -267,8 +296,9 @@ export const listeningStick = passage({
         {
           label: 'Leave the job open, and report that the map is wrong',
           outcome: `Your name is at the top of the late list until May. Then two people with ground radar find sixty
-            metres of plastic pipe that nobody had recorded. In the same week they find the second leak, at the far end of
-            it.`,
+            metres of plastic pipe that nobody had recorded.
+
+            In the same week they find the second leak, at the far end of it.`,
           to: null,
           split: 83,
           change: { loss: -2 },

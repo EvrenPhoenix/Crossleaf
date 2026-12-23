@@ -6,8 +6,8 @@ import type { ForkDoc, PassageDoc } from './schema';
 import { formatDate } from './text';
 
 /** Portable copies of an author's work. The JSON form can be read back by `passageDocSchema` or `forkDocSchema`. */
-export const EXPORT_FORMAT = 'crossleaf-export';
-export const EXPORT_VERSION = 1;
+const EXPORT_FORMAT = 'crossleaf-export';
+const EXPORT_VERSION = 1;
 
 export const envelope = <T>(kind: 'passage' | 'fork' | 'account', source: string, content: T) => ({
   format: EXPORT_FORMAT,
@@ -19,7 +19,7 @@ export const envelope = <T>(kind: 'passage' | 'fork' | 'account', source: string
   content,
 });
 
-export interface Meta {
+interface Meta {
   author: string;
   status: string;
   publishedAt: number | null;

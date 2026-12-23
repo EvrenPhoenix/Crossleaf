@@ -5,8 +5,8 @@ import { drift, ease, type Field, GOLD, hash, type Ink, LAND, mix, SKY } from '.
  * headland to a tower with its lamp lit. Somebody has stopped where they part. In Ink it is a clear moonlit night; in
  * Paper, the pale hour when the moon is still up and the sky has begun to warm.
  *
- * It is drawn for a grid of about 264 by 204 and never shrunk. A narrower or wider grid shows a little less or more of
- * the edges, so everything that matters keeps clear of them.
+ * It is drawn for a grid of about 264 by 204 and never shrunk. A grid of another shape shows less or more of the edges:
+ * more sky on a tall phone, more coast on a wide screen. Everything that matters keeps inside the middle 200 by 180.
  */
 export const HERO = { w: 264, h: 204 };
 /** The palest tone of each ink. The stylesheet's ramps have one more colour than this. */
@@ -78,11 +78,12 @@ function sky(f: Field, night: boolean) {
   f.wash((x, y) => {
     const fall = Math.max(0, y) / HORIZON;
     const halo = Math.max(0, 1 - Math.hypot(x - MOON.x, (y - MOON.y) * 1.08) / 96);
-    return night ? 0.25 + 2.5 * fall ** 1.7 + 2.3 * halo ** 2.1 : 0.7 + 4.5 * fall ** 1.15 + 1.1 * halo ** 1.8;
+    return night ? 2.4 * fall ** 1.5 + 2.6 * halo ** 1.9 : 0.7 + 4.5 * fall ** 1.15 + 1.1 * halo ** 1.8;
   }, SKY);
   if (night) {
-    for (let i = 0; i < 130; i++) {
-      const [x, y] = [Math.floor(hash(i, 1) * 420) - 78, Math.floor(hash(i, 2) ** 1.4 * 92) - 12];
+    // The first hundred and thirty are over the bay. The rest are higher up, where only a tall frame shows them.
+    for (let i = 0; i < 360; i++) {
+      const [x, y] = [Math.floor(hash(i, 1) * 420) - 78, i < 130 ? Math.floor(hash(i, 2) ** 1.4 * 92) - 12 : -Math.floor(hash(i, 2) * 200) - 10];
       if (Math.hypot(x - MOON.x, y - MOON.y) > 34) f.dot(x, y, hash(i, 3) > 0.72 ? 5 : hash(i, 3) > 0.35 ? 4 : 3, SKY);
     }
     // A few bright ones, drawn as small crosses.
@@ -104,8 +105,10 @@ function sky(f: Field, night: boolean) {
   cloud(f, 232, 30, 46, 6, 37, night);
   cloud(f, 4, 32, 44, 5, 41, night);
   cloud(f, 262, 74, 40, 4, 59, night);
+  cloud(f, 168, -34, 50, 5, 71, night);
+  cloud(f, 70, -78, 44, 4, 83, night);
 }
-export const STARS: readonly Point[] = [[52, 17], [157, 22], [178, 52], [226, 58], [24, 66], [143, 9], [251, 12]];
+const STARS: readonly Point[] = [[52, 17], [157, 22], [178, 52], [226, 58], [24, 66], [143, 9], [251, 12], [182, -24], [84, -46], [222, -66], [138, -92], [58, -118], [196, -138]];
 
 /** A long flat cloud. The moon lights the side that faces it. */
 function cloud(f: Field, cx: number, base: number, half: number, tall: number, seed: number, night: boolean) {
@@ -464,8 +467,8 @@ export function stirHero(f: Field, still: Field, t: number, night: boolean) {
   const breath = 0.5 + 0.5 * Math.sin(t / 8);
   // Light in the air, and then on the road.
   f.lamp(TOWER.x, 39, 17, 15, (night ? 0.72 : 0.5) + breath * 0.06, TOP);
-  f.lamp(LAMP.x, LAMP.y, 17, 15, (night ? 1.1 : 0.7) + breath * 0.08, TOP);
-  f.lamp(LAMP.x + 4, LAMP.y + 13, night ? 46 : 32, night ? 17 : 11, (night ? 1.05 : 0.8) + breath * 0.1, TOP);
+  f.lamp(LAMP.x, LAMP.y, 17, 15, (night ? 0.8 : 0.6) + breath * 0.08, TOP);
+  f.lamp(LAMP.x + 4, LAMP.y + 13, night ? 50 : 32, night ? 18 : 11, (night ? 0.66 : 0.6) + breath * 0.07, TOP);
   // The traveller stands in front of it.
   TRAVELLER.forEach((row, j) => [...row].forEach((c, i) => {
     const from = still.cell(WHO.x + i, WHO.y + j);

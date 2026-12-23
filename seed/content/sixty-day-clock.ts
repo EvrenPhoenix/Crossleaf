@@ -73,18 +73,22 @@ export const sixtyDayClock = passage({
       options: [
         {
           label: 'Trust the three years of use in Europe',
-          outcome: `This is not what happened. Kelsey later thought that success in Europe was the reason the application
-            was so poor. The company had expected ‘a sort of pushover’. She and her colleagues read what was really in the
-            file.[^1]`,
+          outcome: `This is not what happened. Kelsey later thought that success in Europe was the reason the
+            application was so poor.
+
+            The company had expected ‘a sort of pushover’. She and her colleagues read what was really in
+            the file.[^1]`,
           to: 'sd-2',
           split: 42,
         },
         {
           label: 'Ask each reviewer to list exactly what is missing',
           onRecord: true,
-          outcome: `All three found gaps. Lee Geismar, the chemist, read the original German papers and found mistakes in
-            the translation. The pharmacologist had another question. Were the animals unharmed only because their bodies
-            took in so little of the drug? Kelsey thought the company’s claims were too good for the evidence.[^1]`,
+          outcome: `All three found gaps. Lee Geismar, the chemist, read the original German papers and found mistakes
+            in the translation. The pharmacologist had another question.
+
+            Were the animals unharmed only because their bodies took in so little of the drug? Kelsey
+            thought the company’s claims were too good for the evidence.[^1]`,
           to: 'sd-2',
           split: 116,
           change: { pressure: 1 },
@@ -103,19 +107,21 @@ export const sixtyDayClock = passage({
     {
       id: 'sd-2',
       title: 'The fifty-ninth day',
-      body: `On the fifty-ninth day, somebody at the agency always reminds the reviewer. Everyone is afraid that a file
-        will be forgotten and a drug will approve itself. Kelsey understood that this had happened once.[^1]
+      body: `On the fifty-ninth day, somebody at the agency always reminds the reviewer.
+
+        Everyone is afraid that a file will be forgotten and a drug will approve itself. Kelsey understood that
+        this had happened once.[^1]
 
         She cannot say that Kevadon is dangerous, because she has no proof. She can say that the application is
         incomplete. That stops the clock. It starts again when the company answers.
 
-        The reviewers know that this power could be misused. An objection has to be specific. It was also thought unfair
-        to keep one back and then ‘sneak that incomplete in’ at the end.[^1]
+        The reviewers know that this power could be misused. An objection has to be specific. It was also
+        thought unfair to keep one back and then ‘sneak that incomplete in’ at the end.[^1]
 
         The company already has plans for the winter. Doctors in Europe prescribe this pill every day.
 
-        If Kelsey sends the letter, she is saying something difficult. She is saying that thirty doctors and several
-        governments were less careful than she is. She has been in the job for three months.`,
+        If Kelsey sends the letter, she is saying something difficult. She is saying that thirty doctors and
+        several governments were less careful than she is. She has been in the job for three months.`,
       options: [
         {
           label: 'Say the application is incomplete, and list the problems',
@@ -129,8 +135,9 @@ export const sixtyDayClock = passage({
         {
           label: 'Approve it, if the company promises better studies later',
           outcome: `This is not what happened, and the law made it a bad deal. Once a drug was approved, taking the
-            approval back was ‘quite a tedious procedure’. Kelsey thought every problem should be solved first. The letter
-            went out on 10 November.[^1][^4]`,
+            approval back was ‘quite a tedious procedure’.
+
+            Kelsey thought every problem should be solved first. The letter went out on 10 November.[^1][^4]`,
           to: 'sd-3',
           split: 22,
           change: { letters: 1 },
@@ -151,23 +158,27 @@ export const sixtyDayClock = passage({
       body: `Dr Joseph Murray works for Merrell. He is a bacteriologist, and his job is to get this drug approved. He
         phones, he visits, and later he will complain to her manager.[^5]
 
-        He is truly frustrated. The company wanted the drug on sale by Christmas, which is apparently the best season for
-        sedatives. Christmas has now passed. Every time he answers one question, he feels that she asks another.[^1]
+        He is truly frustrated. The company wanted the drug on sale by Christmas, which is apparently the best
+        season for sedatives.
 
-        Kelsey does not see him as an enemy. She said later that drug companies often honestly believe they have something
-        good. They have worked on it for years and ‘their hopes are riding high’.[^1]
+        Christmas has now passed. Every time he answers one question, he feels that she asks another.[^1]
+
+        Kelsey does not see him as an enemy. She said later that drug companies often honestly believe they have
+        something good. They have worked on it for years and ‘their hopes are riding high’.[^1]
 
         But people will talk about a new officer who delays a popular drug for months because of paperwork.
 
-        She could ask her managers to sign the letters, so that the refusals no longer come from her. She could allow a
-        small release, perhaps only to hospitals. Or she could keep answering the phone.`,
+        She could ask her managers to sign the letters, so that the refusals no longer come from her. She could
+        allow a small release, perhaps only to hospitals. Or she could keep answering the phone.`,
       options: [
         {
           label: 'Keep answering his calls, and keep asking for the studies',
           onRecord: true,
-          outcome: `She answered the calls. The company sent more information. The reviewers still found it too weak, and
-            they sent the application back again. Many years later, someone asked if the companies had had too much access
-            to her. She said that you had to be fair and see their side too.[^1]`,
+          outcome: `She answered the calls. The company sent more information. The reviewers still found it too weak,
+            and they sent the application back again.
+
+            Many years later, someone asked if the companies had had too much access to her. She said that
+            you had to be fair and see their side too.[^1]`,
           to: 'sd-4',
           split: 109,
           change: { letters: 1, pressure: 1 },
@@ -183,8 +194,10 @@ export const sixtyDayClock = passage({
         {
           label: 'Allow a small release while she waits for answers',
           outcome: `She did not agree to this. But much later, people learned that something like it was already
-            happening. The company was giving the tablets to doctors as an experimental drug. The agency did not know how
-            many.[^1]`,
+            happening.
+
+            The company was giving the tablets to doctors as an experimental drug. The agency did not know
+            how many.[^1]`,
           to: 'sd-4',
           split: 33,
           change: { letters: 1 },
@@ -195,34 +208,40 @@ export const sixtyDayClock = passage({
     {
       id: 'sd-4',
       title: 'A letter in the BMJ',
-      body: `Medical journals arrive late. The *British Medical Journal* of 31 December only reaches Washington at the end
-        of January or the start of February 1961. Kelsey is turning the pages when she sees a letter from a Dr Leslie
-        Florence.[^1]
+      body: `Medical journals arrive late. The *British Medical Journal* of 31 December only reaches Washington at the
+        end of January or the start of February 1961.
 
-        Some of the doctor’s patients have taken thalidomide for a long time. Now they have a painful tingling in their
-        hands and feet. The drug has damaged their nerves, and the damage may never heal.
+        Kelsey is turning the pages when she sees a letter from a Dr Leslie Florence.[^1]
 
-        It is one letter about a few patients. All of them took the drug for months, and most people take a sleeping pill
-        for only a week or two.
+        Some of the doctor’s patients have taken thalidomide for a long time. Now they have a painful tingling
+        in their hands and feet. The drug has damaged their nerves, and the damage may never heal.
 
-        But to Kelsey it ‘did not seem the sort of side effect that should come from a simple sleeping pill’.[^1]
+        It is one letter about a few patients. All of them took the drug for months, and most people take a
+        sleeping pill for only a week or two.
+
+        But to Kelsey it ‘did not seem the sort of side effect that should come from a simple sleeping
+        pill’.[^1]
 
         Something else worries her. Murray has phoned several times recently, and he has not mentioned this.`,
       options: [
         {
           label: 'Ask the company what it knew, and when it knew it',
           onRecord: true,
-          outcome: `She asked for more information and more proof of safety. By about the third phone call, Murray agreed
-            that he had seen the report. On 25 May 1961 she wrote to the company. She said that it seemed to know about
-            the harm, but had not ‘forthrightly disclosed’ it. Murray thought the letter was close to libel.[^1]`,
+          outcome: `She asked for more information and more proof of safety. By about the third phone call, Murray
+            agreed that he had seen the report.
+
+            On 25 May 1961 she wrote to the company. She said that it seemed to know about the harm, but had
+            not ‘forthrightly disclosed’ it. Murray thought the letter was close to libel.[^1]`,
           to: 'sd-5',
           split: 128,
           change: { pressure: 1, letters: 1, known: 'Nerve damage' },
         },
         {
           label: 'Accept a warning on the label against long use',
-          outcome: `This is not what happened. The company was willing to print a warning, but Kelsey said that it ‘never
-            quite satisfied our demands’. She wanted to know how many people were affected, and if they got better.[^1]`,
+          outcome: `This is not what happened. The company was willing to print a warning, but Kelsey said that it
+            ‘never quite satisfied our demands’.
+
+            She wanted to know how many people were affected, and if they got better.[^1]`,
           to: 'sd-5',
           split: 39,
           change: { known: 'Nerve damage' },
@@ -244,33 +263,40 @@ export const sixtyDayClock = passage({
       body: `The nerve damage makes Kelsey think about something else. This drug can hurt an adult in three or four
         months. What could it do to an unborn child in nine?
 
-        During the war she worked on quinine. She found that adult rabbits could break the drug down easily, but unborn
-        rabbits could not do it at all.
+        During the war she worked on quinine. She found that adult rabbits could break the drug down easily, but
+        unborn rabbits could not do it at all.
 
-        Her colleagues are starting to ask the same question about many medicines. When a pregnant woman takes a drug, she
-        said, ‘you are exposing, in fact, two people’.[^1]
+        Her colleagues are starting to ask the same question about many medicines. When a pregnant woman takes a
+        drug, she said, ‘you are exposing, in fact, two people’.[^1]
 
-        A doctor might easily give a mild sleeping pill to a pregnant woman. The company says it knows of no problem. But
-        it has only studied the drug in late pregnancy, to help mothers sleep. It does not want to run another study. It
-        offers a label that says safety in pregnancy is not proven.
+        A doctor might easily give a mild sleeping pill to a pregnant woman.
 
-        Nobody, anywhere, has reported harm to an unborn child. She would be stopping the drug because of a question.`,
+        The company says it knows of no problem. But it has only studied the drug in late pregnancy, to help
+        mothers sleep.
+
+        It does not want to run another study. It offers a label that says safety in pregnancy is not proven.
+
+        Nobody, anywhere, has reported harm to an unborn child. She would be stopping the drug because of a
+        question.`,
       options: [
         {
           label: 'Insist on proof that it is safe in pregnancy',
           onRecord: true,
-          outcome: `She did not give way. In September 1961 the company brought its own researchers to meet the agency.
-            Somebody asked, ‘Is thalidomide safe in pregnancy?’ The criticism stopped. The people in the room realised
-            that nobody had the data.[^1]`,
+          outcome: `She did not give way. In September 1961 the company brought its own researchers to meet the
+            agency.
+
+            Somebody asked, ‘Is thalidomide safe in pregnancy?’ The criticism stopped. The people in the
+            room realised that nobody had the data.[^1]`,
           to: 'sd-6',
           split: 119,
           change: { pressure: 1 },
         },
         {
           label: 'Accept the label, because it is honest about what nobody knows',
-          outcome: `This is not what happened, although they discussed it. Other drugs had used similar words. The agency
-            asked for the records of women who had taken the drug all through pregnancy. By the end of November, none had
-            arrived.[^1]`,
+          outcome: `This is not what happened, although they discussed it. Other drugs had used similar words.
+
+            The agency asked for the records of women who had taken the drug all through pregnancy. By the
+            end of November, none had arrived.[^1]`,
           to: 'sd-6',
           split: 46,
         },
@@ -287,27 +313,30 @@ export const sixtyDayClock = passage({
     {
       id: 'sd-6',
       title: 'The list',
-      body: `On 30 November 1961 Murray phones. The German company has stopped selling the drug. There may be a link with
-        babies born with badly damaged arms and legs. Kelsey said that she was ‘very surprised’.[^1]
+      body: `On 30 November 1961 Murray phones. The German company has stopped selling the drug. There may be a link
+        with babies born with badly damaged arms and legs. Kelsey said that she was ‘very surprised’.[^1]
 
-        Merrell stops its trials. In December it writes to the thirty or forty doctors named in its application. The
-        agency believes that only these doctors have the drug. In March 1962 Merrell formally withdraws the application.
-        On paper, the case is closed.
+        Merrell stops its trials. In December it writes to the thirty or forty doctors named in its application.
 
-        But the company also mentions another letter, sent to *all* the doctors who received the drug. That word matters.
-        It suggests that December’s letter did not reach everyone.
+        The agency believes that only these doctors have the drug. In March 1962 Merrell formally withdraws the
+        application. On paper, the case is closed.
 
-        Then Dr Helen Taussig, a children’s heart specialist, comes back from Germany with photographs. On 6 April Kelsey
-        drives to Baltimore to see them.[^1]
+        But the company also mentions another letter, sent to *all* the doctors who received the drug. That word
+        matters. It suggests that December’s letter did not reach everyone.
+
+        Then Dr Helen Taussig, a children’s heart specialist, comes back from Germany with photographs. On 6
+        April Kelsey drives to Baltimore to see them.[^1]
 
         The drug was never approved. So how many doctors still have some in a drawer?`,
       options: [
         {
           label: 'Make the company name every doctor who received the drug',
           onRecord: true,
-          outcome: `The agency wrote on 11 April 1962. The list that came back had more than a thousand names. Inspectors
-            visited the doctors one by one. Kelsey remembered ten American children who were harmed by tablets from those
-            trials, and at least seven who were harmed by tablets from abroad.[^1]`,
+          outcome: `The agency wrote on 11 April 1962. The list that came back had more than a thousand names.
+            Inspectors visited the doctors one by one.
+
+            Kelsey remembered ten American children who were harmed by tablets from those trials, and at
+            least seven who were harmed by tablets from abroad.[^1]`,
           to: null,
           split: 134,
           change: { status: 'Withdrawn', known: 'Birth defects' },

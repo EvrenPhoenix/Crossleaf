@@ -8,7 +8,7 @@ export const LAND = 0;
 export const SKY = 1;
 export const GOLD = 2;
 
-export const BAYER = (() => {
+const BAYER = (() => {
   let m = [[0]];
   while (m.length < 8) {
     const n = m.length;
@@ -19,7 +19,7 @@ export const BAYER = (() => {
   return m.map((row) => row.map((v) => (v + 0.5) / 64));
 })();
 
-export type Tone = number | null | undefined;
+type Tone = number | null | undefined;
 
 /** A grid of cells. Everything is placed by its position in the scene, and `left` and `top` say where the grid starts. */
 export class Field {

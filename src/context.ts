@@ -14,7 +14,6 @@ export interface Prefs {
   size: 's' | 'm' | 'l' | 'xl';
   face: 'serif' | 'sans';
 }
-export const DEFAULT_PREFS: Prefs = { theme: 'auto', size: 'm', face: 'serif' };
 
 export interface App {
   Bindings: Env;

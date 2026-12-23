@@ -46,10 +46,12 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 
 The decisions that shaped it:
 
+- **The front page is one screen.** `/` never scrolls, on any device or at any text size. The words take the room they need, in sizes that follow the window's height as well as its width, and the picture fills what is left. Only at around 400% zoom, where the words cannot fit, does it scroll like any other page. It reads nothing from the database.
+- **Every page is one step from it.** `/today` opens the day's story at the step the reader has reached, `/explore` lists the rest and `/create` is for writing. The brand always leads back to `/`. Old `/studio` addresses redirect.
 - **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
 - **One primary action a screen.** Buttons come in three kinds: solid for the one main action, outlined for supporting ones and plain text for the rest. Reading keeps to a single 660px column, and whatever is wanted later, such as Forks, sources or AI notes, waits below a rule in a labelled row that opens in place.
-- **Every colour, size and space is a token.** `client/styles/tokens.css` holds the Paper and Ink palettes, one champagne gold accent, the type scale and an 8px rhythm. Source Serif 4, with its optical sizes, sets headings and prose, Schibsted Grotesk controls and IBM Plex Mono numbers. All are served from the site itself.
-- **The one picture is a program.** The front page scene is painted cell by cell and drawn to a canvas, with every cell a whole number of the screen's own pixels. Shapes are flat and crisp, and an 8 by 8 Bayer screen blends only light and slopes. It is cropped to fit a phone and never shrunk. Its three inks, for land, sky and lamplight, are read from the tokens, so Paper gets a pale dawn and Ink a clear night. It moves gently, can be paused and stays still for anyone who asks for reduced motion. It appears nowhere else, and nothing else on the site is drawn in pixels.
+- **Every colour, size and space is a token.** `client/styles/tokens.css` holds the Paper and Ink palettes, one champagne gold accent, the type scale and an 8px rhythm. Ink is written once, and the build repeats it for readers whose system is dark. Source Serif 4, with its optical sizes, sets headings and prose, and Schibsted Grotesk sets controls. Both are served from the site itself.
+- **The one picture is a program.** The front page scene is painted cell by cell and drawn to a canvas, with every cell a whole number of the screen's own pixels. Shapes are flat and crisp, and an 8 by 8 Bayer screen blends only light and slopes. It is never shrunk: a tall phone shows more sky and a wide screen more coast. It uses eight colours in each theme, read from the tokens, so Paper gets a pale dawn and Ink a clear night. It moves gently, can be paused and stays still for anyone who asks for reduced motion. It appears nowhere else, and nothing else on the site is drawn in pixels.
 - **Corners have three sizes.** Things to press are fully round, boxes to fill are soft (`--radius`) and frames are softer still (`--frame`).
 - **Movement is calm and cheap.** `client/styles/motion.css` holds all of it. Entrances take 550 to 850 ms and settle slowly, controls answer in about 240 ms, and only `transform`, `opacity` and `clip-path` ever change. A test checks this. Readers who ask for reduced motion get none.
 - **The words are plain.** Sentences are short, active and in everyday British English, without losing facts or weight. The same rule is in the AI instructions in `src/ai/feature.ts`.
@@ -69,7 +71,7 @@ The flow is Rank Zero's, rebuilt for browsers. It needs no password, email addre
 - **Passkeys.** Signing in asks for no username. The device must verify the person. Each challenge works once and lasts five minutes. An account can hold ten passkeys, and the last cannot be removed.
 - **Recovery key.** 32 characters, shown once, with a check that it was saved. Only a salted PBKDF2 verifier is stored. Using it replaces every passkey, ends every session and issues a new key. Five wrong keys lock recovery for 15 minutes.
 - **Fresh checks.** Changing the username, passkeys or recovery key, or deleting the account, needs the passkey again. Each check allows one action.
-- **Sessions.** 60 days from the last visit, listed with browser and country, and ended at once from the account page.
+- **Sessions.** 30 days from the last visit and 90 days at most, listed with browser and country, and ended at once from the account page.
 
 Where Crossleaf differs, and why:
 

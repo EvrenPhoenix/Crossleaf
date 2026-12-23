@@ -27,7 +27,7 @@ beforeEach(async () => {
 
 describe('Quick Fork', () => {
   it('goes from form to review to publication, and tells the author', async () => {
-    const id = last(await author.post('/studio/fork', { ...FORK, intent: 'submit' }));
+    const id = last(await author.post('/create/fork', { ...FORK, intent: 'submit' }));
     expect((await new Browser().get(`/j/${id}`)).status).toBe(404);
     expect(await admin.text('/moderation')).toContain('The noise was a fridge');
     await admin.post(`/moderation/junction/${id}`, { decision: 'publish' });
@@ -41,44 +41,44 @@ describe('Quick Fork', () => {
     expect(await count('SELECT COUNT(*) AS n FROM moderation_log')).toBe(1);
   });
   it('keeps a draft and says what is missing', async () => {
-    const res = await author.post('/studio/fork', { ...FORK, body: 'Too short.', decision: '', outcome: '', intent: 'submit' });
+    const res = await author.post('/create/fork', { ...FORK, body: 'Too short.', decision: '', outcome: '', intent: 'submit' });
     expect(res.status).toBe(422);
     expect(await res.text()).toContain('words long');
     expect(await count(`SELECT COUNT(*) AS n FROM junctions WHERE kind = 'fork' AND status = 'draft'`)).toBe(1);
   });
   it('gives a reason when returned, and refuses to return without one', async () => {
-    const id = last(await author.post('/studio/fork', { ...FORK, intent: 'submit' }));
+    const id = last(await author.post('/create/fork', { ...FORK, intent: 'submit' }));
     expect((await admin.post(`/moderation/junction/${id}`, { decision: 'return' })).status).toBe(422);
     await admin.post(`/moderation/junction/${id}`, { decision: 'return', note: 'Please say which town.' });
-    expect(await author.text(`/studio/fork/${id}`)).toContain('Please say which town.');
+    expect(await author.text(`/create/fork/${id}`)).toContain('Please say which town.');
   });
   it('caps a new account at three a week, and lets a trusted one go on', async () => {
-    for (let i = 0; i < 3; i++) expect((await author.post('/studio/fork', { ...FORK, title: `Fork ${i}`, intent: 'submit' })).status).toBe(303);
-    const res = await author.post('/studio/fork', { ...FORK, title: 'One too many', intent: 'submit' });
+    for (let i = 0; i < 3; i++) expect((await author.post('/create/fork', { ...FORK, title: `Fork ${i}`, intent: 'submit' })).status).toBe(303);
+    const res = await author.post('/create/fork', { ...FORK, title: 'One too many', intent: 'submit' });
     expect(res.status).toBe(429);
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(await res.text()).toContain('3 Forks a week');
     await env.DB.prepare(`UPDATE users SET standing = 'trusted' WHERE handle = 'author'`).run();
-    expect((await author.post('/studio/fork', { ...FORK, title: 'Now trusted', intent: 'submit' })).status).toBe(303);
+    expect((await author.post('/create/fork', { ...FORK, title: 'Now trusted', intent: 'submit' })).status).toBe(303);
   });
   it('tells the author of the step that was forked', async () => {
-    const parent = last(await author.post('/studio/fork', { ...FORK, intent: 'submit' }));
+    const parent = last(await author.post('/create/fork', { ...FORK, intent: 'submit' }));
     await admin.post(`/moderation/junction/${parent}`, { decision: 'publish' });
     const other = new Browser();
     await other.register('other');
-    const child = last(await other.post('/studio/fork', { ...FORK, from: parent, choice: '', title: 'Ours was a pump', intent: 'submit' }));
+    const child = last(await other.post('/create/fork', { ...FORK, from: parent, choice: '', title: 'Ours was a pump', intent: 'submit' }));
     await admin.post(`/moderation/junction/${child}`, { decision: 'publish' });
     expect(await author.text('/library')).toContain('branched off');
   });
   it('never renders markup or script supplied by an author', async () => {
-    const id = last(await author.post('/studio/fork', { ...FORK, title: '<img src=x onerror=alert(1)>', body: `<script>alert(1)</script> [x](javascript:alert(1)) ${words(60)}`, intent: 'save' }));
+    const id = last(await author.post('/create/fork', { ...FORK, title: '<img src=x onerror=alert(1)>', body: `<script>alert(1)</script> [x](javascript:alert(1)) ${words(60)}`, intent: 'save' }));
     const page = await author.text(`/j/${id}`);
     expect(page).not.toMatch(/<img|<script>alert|href="javascript/);
   });
 });
 
 describe('Passage composer', () => {
-  const start = async () => last(await author.post('/studio/passage', { title: 'Kettle' }));
+  const start = async () => last(await author.post('/create/passage', { title: 'Kettle' }));
   it('saves, validates, submits and publishes', async () => {
     const id = await start();
     expect((await author.post(`/api/passages/${id}/submit`)).status).toBe(422);
@@ -163,19 +163,19 @@ describe('reports', () => {
 
 describe('exports', () => {
   it('writes JSON that reads back as the same document', async () => {
-    const id = last(await author.post('/studio/passage', { title: 'Kettle' }));
+    const id = last(await author.post('/create/passage', { title: 'Kettle' }));
     const doc = samplePassage('exp');
     await author.put(`/api/passages/${id}`, doc);
-    const res = await author.get(`/studio/passage/${id}/export.json`);
+    const res = await author.get(`/create/passage/${id}/export.json`);
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename=".+\.json"$/);
     const file = (await res.json()) as { format: string; version: number; kind: string; content: { document: unknown } };
     expect(file).toMatchObject({ format: 'crossleaf-export', version: 1, kind: 'passage' });
     expect(passageDocSchema.parse(file.content.document)).toEqual(doc);
 
-    const fork = last(await author.post('/studio/fork', { ...FORK, intent: 'save' }));
-    const forkFile = (await (await author.get(`/studio/fork/${fork}/export.json`)).json()) as { content: { document: unknown } };
+    const fork = last(await author.post('/create/fork', { ...FORK, intent: 'save' }));
+    const forkFile = (await (await author.get(`/create/fork/${fork}/export.json`)).json()) as { content: { document: unknown } };
     expect(forkDocSchema.parse(forkFile.content.document)).toMatchObject({ title: FORK.title, type: 'CONTRADICTS' });
-    expect(await author.text(`/studio/fork/${fork}/export.md`)).toContain('- Disagrees with: Two sounds');
+    expect(await author.text(`/create/fork/${fork}/export.md`)).toContain('- Disagrees with: Two sounds');
   });
   it('writes Markdown with constraints, choices, routes, dates and sources', () => {
     const md = passageToMarkdown(broadStreet.doc, { author: 'Record Office', status: 'published', publishedAt: Date.UTC(2026, 11, 11), url: 'https://atlas.test/p/x' });
