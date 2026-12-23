@@ -21,24 +21,24 @@ export const LibraryView = (p: {
       <div class="page-head"><h1>Your Library</h1></div>
       {!p.user && (
         <p class="standfirst intro">
-          {p.history.length ? 'This browser remembers where you have been. ' : 'Your path will appear here once you have made a choice. '}
-          <a href="/register">Create an account</a> to keep it, save entries and write Forks.
+          {p.history.length ? 'This browser remembers what you have read. ' : 'Your stories will appear here after you make your first choice. '}
+          <a href="/register">Create an account</a> to keep your place, save stories and write your own.
         </p>
       )}
 
       <section>
-        <h2>Passages you have read</h2>
+        <h2>Stories you have read</h2>
         {p.history.length ? (
           <ul class="lines">
             {p.history.map((h) => (
               <li>
                 <a href={`/p/${h.slug}${h.completedAt ? '/end' : ''}`}>{h.title}</a>
-                <span class="meta">{h.completedAt ? `Finished ${formatDate(h.completedAt)}` : `${plural(h.steps, 'choice')} in, last read ${formatDate(h.updatedAt)}`}</span>
+                <span class="meta">{h.completedAt ? `Finished ${formatDate(h.completedAt)}` : `${plural(h.steps, 'choice')} made, last read ${formatDate(h.updatedAt)}`}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p>None yet. <a href="/#today">Today’s Crossroads</a> is a good place to begin.</p>
+          <p>You have not read any yet. <a href="/#today">Start with today’s story</a>.</p>
         )}
       </section>
 
@@ -60,21 +60,21 @@ export const LibraryView = (p: {
                   {p.saved.cards.map((s) => <li><a href={`/j/${s.id}`}>{s.title}</a><span class="meta">{stampText(s)}, {placeOf(s)}</span></li>)}
                 </ul>
               ) : (
-                <p>Nothing saved. Look for ‘Save to Library’ on any entry.</p>
+                <p>You have not saved anything. Press ‘Save to Library’ on any story to keep it here.</p>
               )}
             </Panel>
             <Panel title="Your writing" note={p.drafts.length || 'Nothing yet'}>
               {p.drafts.length ? (
                 <ul class="lines">{p.drafts.map((d) => <li><a href={d.href}>{d.title || 'Untitled'}</a><span class="meta">{d.status}, {formatDate(d.updatedAt)}</span></li>)}</ul>
               ) : (
-                <p>No drafts. The <a href="/studio">Studio</a> is where they begin.</p>
+                <p>You have no drafts. <a href="/studio">Start one</a>.</p>
               )}
             </Panel>
           </>
         )}
         {p.picks.length > 0 && (
-          <Panel title="Choices worth another look" note={p.picks.length}>
-            <p class="hint">Your first choices that the fewest other readers shared.</p>
+          <Panel title="Your most unusual choices" note={p.picks.length}>
+            <p class="hint">Few other readers made these choices.</p>
             <ul class="lines">
               {p.picks.map((x) => (
                 <li>
@@ -87,17 +87,17 @@ export const LibraryView = (p: {
         )}
         {p.user && (
           <Panel id="digest" title="Weekly digest" note={p.user.digest ? 'On' : 'Off'}>
-            <p>One plain-text email a week: new Passages, new Forks and anything you left unfinished. {!p.user.email && 'You will need to add an email address to your account.'}</p>
+            <p>One short email a week, with new stories and any you have not finished. {!p.user.email && 'You will need to add an email address to your account.'}</p>
             <form method="post" action="/library/digest">
               <label class="check"><input type="checkbox" name="digest" value="1" checked={p.user.digest} /> <span>Send me the weekly digest</span></label>
               <p class="row"><button class="btn">Save preference</button> <a class="quiet" href="/library/digest.txt">Preview this week’s</a></p>
             </form>
-            <p class="hint">Email delivery is not connected on this site until its owner adds a provider. Your preference is kept for then.</p>
+            <p class="hint">This site cannot send email yet. We will keep your choice for when it can.</p>
           </Panel>
         )}
         {p.history.length > 0 && (
           <Panel title="Clear reading history">
-            <p>This removes your paths and takes your choices out of the totals. It cannot be undone.</p>
+            <p>This deletes your reading history and removes your choices from the totals. You cannot undo it.</p>
             <form method="post" action="/library/clear"><button class="btn danger">Clear my history</button></form>
           </Panel>
         )}

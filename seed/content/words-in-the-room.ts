@@ -6,52 +6,57 @@ export const wordsInTheRoom = passage({
   author: 'interpreters-table',
   published: '2026-12-04',
   title: 'Words in the Room',
-  standfirst: `You are the only person in the consulting room who understands everything that is said. Your job is to add nothing,
+  standfirst: `You are the only person in the doctor’s room who understands everything. Your job is to add nothing,
     leave nothing out and change nothing.`,
   pillar: 'trades',
   domain: 'Hospital interpreting',
   setting: 'A teaching hospital, a Thursday in spring',
   stamp: 'SCENARIO',
   state: [
-    { key: 'minutes', label: 'Until next booking', kind: 'number', initial: 45, suffix: 'min', min: 0 },
+    { key: 'minutes', label: 'Time left', kind: 'number', initial: 45, suffix: 'min', min: 0 },
     { key: 'family', label: 'Family’s trust', kind: 'number', initial: 3, min: 0, max: 5 },
-    { key: 'clinic', label: 'Clinic’s trust', kind: 'number', initial: 3, min: 0, max: 5 },
-    { key: 'reserves', label: 'Your reserves', kind: 'number', initial: 4, min: 0, max: 5 },
+    { key: 'clinic', label: 'Doctors’ trust', kind: 'number', initial: 3, min: 0, max: 5 },
+    { key: 'reserves', label: 'Your energy', kind: 'number', initial: 4, min: 0, max: 5 },
   ],
   junctions: [
     {
       id: 'wr-1',
       title: 'Before the door',
-      body: `The booking says ‘results, 45 minutes’. In the corridor a woman of about thirty stands up when she sees your badge.
-        She has worked out who you are, and she speaks quickly in your shared language before anyone else can arrive.
+      body: `The booking says ‘results, 45 minutes’. In the corridor, a woman of about thirty sees your badge and stands
+        up. She knows that you are the interpreter. She speaks quickly in the language you share, before anyone else
+        comes.
 
-        Her father is inside. She has read the letter and he has not. ‘They are going to say cancer,’ she says. ‘Please don’t
-        say it. Say a growth. If he hears that word he will turn his face to the wall. My uncle did.’ She isn’t being foolish.
-        She has known him for thirty years and you have known him for none.
+        Her father is inside. She has read the hospital’s letter, but he has not.
 
-        Your code of practice is short. You interpret what is said, all of it, and you do not take sides. It says nothing about
-        what to do with a daughter’s hand on your sleeve. The consultant is running late, and through the glass you can see a man
-        in a pressed shirt with his cap on his knee.`,
+        ‘They are going to say cancer,’ she says. ‘Please don’t say it. Say a growth. If he hears that word, he will give
+        up. My uncle did.’
+
+        She is not being silly. She has known him for thirty years. You have never met him.
+
+        Your rules are short. You interpret everything that people say, and you do not take sides. The rules do not tell
+        you what to do when a daughter is holding your sleeve.
+
+        The doctor is late. Through the glass you can see a man in a clean, ironed shirt. His cap is on his knee.`,
       options: [
         {
-          label: 'Tell her you must interpret everything, and that she can ask the doctor herself',
-          outcome: `She takes her hand away. ‘Then why do they send you,’ she says, ‘and not a machine?’ She does not ask the
-            doctor. She sits beside her father and looks at the floor.`,
+          label: 'Tell her that you must interpret everything, but she can ask the doctor',
+          outcome: `She takes her hand away. ‘Then why do they send you,’ she says, ‘and not a machine?’ She does not ask
+            the doctor. She sits next to her father and looks at the floor.`,
           to: 'wr-2',
           split: 69,
           change: { family: -1 },
         },
         {
-          label: 'Go in ahead and tell the consultant what the daughter has asked',
-          outcome: `The consultant puts down her pen. ‘Right. Then I’ll begin by asking him how much he wants to know.’ The
-            daughter sees you come out and understands that you have told.`,
+          label: 'Go in first, and tell the doctor what the daughter asked',
+          outcome: `The doctor puts down her pen. ‘Right. Then I’ll start by asking him how much he wants to know.’ The
+            daughter sees you come out, and understands that you have told.`,
           to: 'wr-3',
           split: 92,
           change: { family: -1, clinic: 1, minutes: -5 },
         },
         {
           label: 'Say only that you have heard her, and go in',
-          outcome: `She takes it for a yes. You know she has, and you let the door close on it.`,
+          outcome: `She thinks that you have said yes. You know that she does, and you let the door close.`,
           to: 'wr-2',
           split: 27,
           change: { family: 1, reserves: -1 },
@@ -61,38 +66,41 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-2',
       title: 'The word',
-      body: `The consultant is kind and does not dawdle. ‘I’m sorry to tell you that it is cancer, and it has spread to the liver.
-        We can’t cure it. I’d like to talk about palliative treatment.’
+      body: `The doctor is kind, and she does not wait. ‘I’m sorry to tell you that it is cancer, and it has spread to the
+        liver. We can’t cure it. I’d like to talk about palliative treatment.’
 
-        You say the first part plainly, because there is a plain word for it. The daughter shuts her eyes. Her father nods.
+        The first part is easy to say, because your language has a simple word for it. The daughter closes her eyes. Her
+        father nods.
 
-        The second part is harder. Your language has no everyday word for ‘palliative’. The dictionary offers one that people know
-        from the sign over a hospice gate at home, and what it says to anyone who hears it is ‘the place you go when they have
-        given up’. That is not what the consultant means. She means tablets, scans, perhaps two decent years.
+        The second part is harder. Your language has no everyday word for ‘palliative’. The dictionary gives one, but
+        people know it from the sign outside a hospice back home. To them it means ‘the place you go when the doctors have
+        given up’.
 
-        She has stopped and is waiting for you. A pause from an interpreter is loud. Everyone in the room is now looking at your
-        mouth.`,
+        The doctor does not mean that. She means tablets, scans and perhaps two good years.
+
+        She has stopped, and she is waiting for you. When an interpreter stops talking, everyone notices. Now the whole
+        room is looking at you.`,
       options: [
         {
           label: 'Use the dictionary word, because it is the word she used',
-          outcome: `It lands as you knew it would. He asks how many weeks. The consultant, startled, spends five minutes undoing a
-            word she did not know she had said.`,
+          outcome: `It goes badly, as you knew it would. He asks how many weeks he has. The doctor is surprised. She
+            spends five minutes correcting a word that she did not know she had said.`,
           to: 'wr-3',
           split: 38,
           change: { minutes: -10, reserves: -1 },
         },
         {
-          label: 'Ask her, aloud, to say what she means by ‘palliative’',
-          outcome: `‘Treatment that won’t cure it but should give him more time, and better time,’ she says. You can say that. It
-            costs you nothing except the small pride of having seemed fluent.`,
+          label: 'Ask her, aloud, what she means by ‘palliative’',
+          outcome: `‘Treatment that won’t cure it, but should give him more time, and better time,’ she says. You can say
+            that. You only lose a little pride, because now everyone knows that you had to ask.`,
           to: 'wr-3',
           split: 104,
           change: { minutes: -5, clinic: 1 },
         },
         {
-          label: 'Put it in your own words, then tell her what you said',
-          outcome: `You say ‘medicine to hold it back and keep you comfortable’. Then, in English: ‘The interpreter has explained
-            the term.’ She nods and moves on. It was a good phrase. It was also yours.`,
+          label: 'Explain it in your own words, then tell her what you said',
+          outcome: `You say ‘medicine to slow it down and keep you comfortable’. Then you say in English: ‘The interpreter
+            has explained the term.’ She nods and continues. They were good words. But they were your words, not hers.`,
           to: 'wr-3',
           split: 51,
           change: { clinic: -1 },
@@ -102,38 +110,42 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-3',
       title: '‘What would you do?’',
-      body: `He has been looking at the consultant’s hands. Now he turns his chair a few degrees, and it is you he speaks to.
+      body: `He has been looking at the doctor’s hands. Now he turns his chair a little and speaks to you.
 
-        ‘You are from the coast,’ he says. ‘I can hear it. My wife was from the coast.’ Then, in the same tone: ‘You sit in these
-        rooms every day. You have seen how it goes with the ones who take the medicine and the ones who don’t. What would you do,
-        in my place?’
+        ‘You are from the coast,’ he says. ‘I can hear it. My wife was from the coast.’
 
-        The consultant hears a long sentence and waits for the English. The daughter has turned to you as well.
+        Then he says, in the same voice: ‘You sit in these rooms every day. You have seen people who take the medicine and
+        people who don’t. What would you do in my place?’
 
-        You have in fact seen how it goes. You have also been told, in training, that the patient may treat you as a friend, a
-        niece or a doctor, and that you are none of these. But he has asked a human question, and he has asked it of the only
-        person in the room he can talk to.`,
+        The doctor hears a long sentence and waits for the English. The daughter is looking at you too.
+
+        It is true that you have seen what happens. You have also learned a rule in your training. A patient may treat you
+        like a friend, a niece or a doctor. You are none of these.
+
+        But he has asked a human question. And you are the only person outside his family that he can really talk to in
+        this room.`,
       options: [
         {
-          label: 'Interpret the question aloud, as though he had asked the room',
-          outcome: `The consultant leans in. ‘That’s a fair thing to ask. Shall I tell you what I’d want to know?’ She answers him
-            well. He listens to her through you, still looking at you, a little let down.`,
+          label: 'Interpret the question aloud, as if he had asked everyone',
+          outcome: `The doctor leans forward. ‘That’s a fair question. Shall I tell you what I would want to know?’ She
+            gives him a good answer. He listens to it through you. He is still looking at you, and he is a little
+            disappointed.`,
           to: 'wr-4',
           split: 87,
           change: { clinic: 1, minutes: -5 },
         },
         {
-          label: 'Tell him you may not advise, then tell the doctor what he asked',
-          outcome: `‘Of course,’ he says. ‘You have your rules.’ It is correct and complete, and something he had begun to unfold
-            is folded up again.`,
+          label: 'Tell him you cannot give advice, then tell the doctor what he asked',
+          outcome: `‘Of course,’ he says. ‘You have your rules.’ You have done everything correctly. But he had started to
+            open up, and now he has stopped.`,
           to: 'wr-4',
           split: 63,
           change: { family: -1, minutes: -5 },
         },
         {
           label: 'Answer him: ‘I would ask how I will feel, not only how long’',
-          outcome: `He considers it, then asks the consultant exactly that. It is the best question of the afternoon. She
-            compliments him on it, and you interpret the compliment.`,
+          outcome: `He thinks about it, then asks the doctor exactly that. It is the best question of the afternoon. She
+            tells him so, and you interpret her praise.`,
           to: 'wr-4',
           split: 44,
           change: { family: 1, reserves: -1 },
@@ -144,39 +156,39 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-4',
       title: 'Nodding',
-      body: `A registrar comes in with the consent form for a biopsy on Monday. He is young and fast. Bleeding, infection, a small
-        chance of a collapsed lung, any questions? The father nods at each one. He nodded in the same way when he was told about
-        the parking.
+      body: `A younger doctor comes in with a form. The father needs a small operation on Monday, and he has to sign for
+        it. The doctor is in a hurry. Bleeding, infection, a small chance of a collapsed lung, any questions?
 
-        You know that nod. Where you both grew up it means ‘I am listening, please go on’. It is what you give a teacher or an
-        official. It does not mean ‘I agree’, and it certainly does not mean ‘I have understood that my lung may collapse’.
+        The father nods at each one. He nodded in the same way when someone told him about the parking.
 
-        The registrar is reading it as consent. He has turned the form round and put a pen on it.
+        You know that nod. Where you both grew up, it means ‘I am listening, please continue’. You give it to a teacher or
+        an official. It does not mean ‘I agree’. It does not mean ‘I understand that my lung may collapse’.
 
-        If you say what you think the nod means, you are no longer interpreting. You are giving evidence about a man’s mind on
-        the strength of having grown up near him, and you might be wrong. If you say nothing, you are the only one in the room
-        who knows there is something to say.`,
+        The doctor thinks it means yes. He has put the form and a pen in front of him.
+
+        If you explain the nod, you are no longer interpreting. You are telling people what a man thinks, only because you
+        grew up near him. You could be wrong. If you say nothing, nobody else will know that there is a problem.`,
       options: [
         {
           label: 'Say: ‘The interpreter would like to add that a nod may only mean he is listening’',
-          outcome: `The registrar goes pink and starts again, slower. The father watches this with interest. ‘What did you tell
-            him?’ he asks. You tell him. He laughs for the first time, and then asks what a collapsed lung is.`,
+          outcome: `The doctor’s face goes red. He starts again, more slowly. The father watches with interest. ‘What did
+            you tell him?’ he asks, and you tell him. He laughs for the first time. Then he asks what a collapsed lung is.`,
           to: 'wr-5',
           split: 97,
           change: { minutes: -10, clinic: 1 },
         },
         {
-          label: 'Suggest that the registrar ask him to say it back in his own words',
-          outcome: `It takes three goes. The first is ‘they will take a photograph’. By the third he has it, and has decided he
-            wants his daughter to sign as well, for company.`,
+          label: 'Suggest that the doctor asks him to explain it in his own words',
+          outcome: `He needs three tries. First he says, ‘They will take a photograph.’ By the third try he understands
+            it. He also decides that he wants his daughter to sign with him, for company.`,
           to: 'wr-5',
           split: 71,
           change: { minutes: -15 },
         },
         {
-          label: 'Interpret the words and leave the nod to the doctors',
-          outcome: `He signs. It is a beautiful signature. The daughter takes his arm, and they are gone before the registrar has
-            capped his pen.`,
+          label: 'Interpret the words, and leave the nod to the doctors',
+          outcome: `He signs. His signature is beautiful. The daughter takes his arm, and they leave before the doctor has
+            put the top back on his pen.`,
           to: 'wr-6',
           split: 26,
           change: { reserves: -1 },
@@ -187,40 +199,44 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-5',
       title: 'The lift',
-      body: `The daughter goes ahead to find the car. You and he wait for the lift, which you are not supposed to do. Interpreters
-        are advised to leave separately.
+      body: `The daughter goes ahead to find the car. You and her father wait for the lift together. You are not supposed
+        to do this. Interpreters are told to leave alone.
 
-        ‘The thin tablets,’ he says. ‘For my heart. The young one asked if I take anything, and I said no.’ He is watching the
-        numbers over the door. ‘I stopped them in January and then I started again, because my daughter counts them. I didn’t
-        want her to hear that I had stopped. Don’t tell them. It’s nothing.’
+        ‘The small tablets,’ he says. ‘For my heart. The young doctor asked if I take anything, and I said no.’ He watches
+        the numbers above the door.
 
-        You are not a nurse, but you have interpreted the question often enough to know why it is asked before a needle goes in.
-        If those tablets thin his blood, somebody needs to know by Monday.
+        ‘I stopped them in January. Then I started again, because my daughter counts them. I didn’t want her to hear that
+        I had stopped. Don’t tell them. It’s nothing.’
 
-        He told you outside the room, as one person to another. Your code says that what you hear is confidential. It has an
-        exception for serious harm, and leaves you to decide what serious means. The lift is one floor away.`,
+        You are not a nurse. But you have interpreted that question many times, and you know why doctors ask it. If those
+        tablets thin his blood, he could bleed badly on Monday.
+
+        He told you this outside the room, as one person to another. Your rules say that you must keep private what you
+        hear. You may only break that rule to prevent serious harm, and you have to decide what ‘serious’ means.
+
+        The lift is one floor away.`,
       options: [
         {
-          label: 'Ask him to come back up with you and say it himself',
-          outcome: `‘You are worse than my daughter,’ he says, and comes. The nurse writes down the name of the tablet and gives
-            him a date to stop it. It takes four minutes and he makes you promise not to look pleased.`,
+          label: 'Ask him to go back with you and tell them himself',
+          outcome: `‘You are worse than my daughter,’ he says, and he comes. The nurse writes down the name of the tablet
+            and tells him when to stop it. It takes four minutes. He makes you promise not to look pleased.`,
           to: 'wr-6',
           split: 101,
           change: { minutes: -10, family: 1 },
           requires: [{ key: 'minutes', op: 'gte', value: 10 }],
         },
         {
-          label: 'See him off, then tell the nurse without his agreement',
-          outcome: `She rings him that evening through a telephone interpreter. The biopsy is safe. At the next appointment he
-            asks for someone else, and does not say why.`,
+          label: 'Say goodbye, then tell the nurse without his permission',
+          outcome: `She calls him that evening with an interpreter on the phone. The operation is safe. At the next
+            appointment, he asks for a different interpreter. He does not say why.`,
           to: 'wr-6',
           split: 58,
           change: { family: -2, clinic: 1 },
         },
         {
-          label: 'Keep his confidence, and tell him plainly why he should ring them',
-          outcome: `He listens to all of it and says he will. You write the clinic’s number on the back of your card. The lift
-            doors close on him looking at it. You will not find out whether he rang.`,
+          label: 'Keep his secret, but tell him clearly why he should call them',
+          outcome: `He listens to everything and says that he will call. You write the clinic’s number on the back of your
+            card. The lift doors close while he is looking at it. You will never know if he called.`,
           to: 'wr-6',
           split: 47,
           change: { reserves: -2 },
@@ -230,40 +246,41 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-6',
       title: 'The next room',
-      body: `Your telephone has the next job on it: maternity, third floor, a woman in early labour who speaks no English. It
-        starts more or less now.
+      body: `Your phone shows the next job. It is on the maternity ward, on the third floor. A woman is starting to give
+        birth, and she speaks no English. The job starts now.
 
-        Doctors here have a room where they can sit down after a consultation like that one. It has a kettle and a sign asking
-        people to be quiet. You have never been told whether you are allowed in it. You are paid by the hour, by an agency, and
-        the hour is up.
+        After a conversation like that one, doctors can sit in a quiet room with a kettle. Nobody has ever told you if you
+        may use it. An agency pays you by the hour, and the hour is over.
 
-        You are still carrying him. You have said ‘I’m sorry, it is cancer’ in the first person, because that is how it is done,
-        and in twenty minutes you may be saying ‘push’. If you hand the job back, the ward will use the telephone service, which
-        works, and which will be a voice from a speaker on a trolley during the most frightening hours of someone’s life. You
-        would also lose the fee, and the agency notices.
+        You are still thinking about him. Interpreters say ‘I’ when the doctor says ‘I’. So you were the one who said ‘I’m
+        sorry, it is cancer’. In twenty minutes, you may be the one who says ‘push’.
 
-        The feedback form has a box marked ‘Anything we should know?’`,
+        If you refuse the job, the ward will use an interpreter on the phone. It works. But in the most frightening hours
+        of her life, she will hear a voice from a speaker on a trolley. You would also lose the money, and the agency
+        would notice.
+
+        The feedback form has a box: ‘Is there anything we should know?’`,
       options: [
         {
-          label: 'Wash your face and take the booking',
-          outcome: `A girl, at ten past nine. You say ‘she’s here’ in the first person too. On the bus home you find that you
-            cannot remember which of today’s sentences were yours.`,
+          label: 'Wash your face and take the job',
+          outcome: `It is a girl, born at ten past nine. You are the one who says ‘she’s here’. On the bus home, you
+            cannot remember which of today’s sentences were your own.`,
           to: null,
           split: 78,
           change: { reserves: -1 },
         },
         {
-          label: 'Hand it back and go and sit somewhere quiet',
-          outcome: `The ward manages. The agency sends an automated message about reliability. You sit by the canal until it is
-            nearly dark, and you are good at your job the next day.`,
+          label: 'Refuse the job, and go and sit somewhere quiet',
+          outcome: `The ward manages. The agency sends you an automatic message about being reliable. You sit by the canal
+            until it is nearly dark. The next day, you are good at your job.`,
           to: null,
           split: 54,
           change: { reserves: 2 },
         },
         {
-          label: 'Take it, and afterwards fill in the box',
-          outcome: `You write that interpreters need five minutes and a chair. Seven weeks later a laminated notice goes up by
-            the kettle: ‘Clinical staff and interpreters’. It is a small notice.`,
+          label: 'Take the job, and fill in the box afterwards',
+          outcome: `You write that interpreters need five minutes and a chair. Seven weeks later there is a new sign by
+            the kettle: ‘Clinical staff and interpreters’. It is a small sign.`,
           to: null,
           split: 84,
           change: { reserves: -1, clinic: 1 },

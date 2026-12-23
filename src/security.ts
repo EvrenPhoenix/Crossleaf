@@ -24,7 +24,7 @@ export const sameOriginOnly: MiddlewareHandler<App> = async (c, next) => {
     const origin = c.req.header('origin') ?? originOf(c.req.header('referer'));
     const site = c.req.header('sec-fetch-site');
     const ok = (origin || site) && (!origin || allowedOrigins(c.env, c.req.url).has(origin)) && (!site || site === 'same-origin');
-    if (!ok) return c.text('This request did not come from a page on this site, so it was not carried out.', 403);
+    if (!ok) return c.text('This request did not come from a page on this site, so we did not act on it.', 403);
   }
   await next();
 };

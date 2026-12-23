@@ -47,10 +47,10 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         <meta name="description" content={description} />
         <meta name="color-scheme" content={prefs.theme === 'ink' ? 'dark' : prefs.theme === 'paper' ? 'light' : 'light dark'} />
         {prefs.theme !== 'ink' && (
-          <meta name="theme-color" content="#f8f6f1" media={prefs.theme === 'auto' ? '(prefers-color-scheme: light)' : undefined} />
+          <meta name="theme-color" content="#f7f4ee" media={prefs.theme === 'auto' ? '(prefers-color-scheme: light)' : undefined} />
         )}
         {prefs.theme !== 'paper' && (
-          <meta name="theme-color" content="#111110" media={prefs.theme === 'auto' ? '(prefers-color-scheme: dark)' : undefined} />
+          <meta name="theme-color" content="#0e0f0e" media={prefs.theme === 'auto' ? '(prefers-color-scheme: dark)' : undefined} />
         )}
         {o.noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
         <meta property="og:site_name" content={name} />
@@ -77,12 +77,12 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
               <a href="/#today">Today</a>
               <a href="/explore" aria-current={current('explore')}>Explore</a>
               <a href="/studio" aria-current={current('studio')}>Create</a>
-              {!user && <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
+              {user ? <a href="/account" aria-current={current('account')}>Account</a> : <a href="/sign-in" aria-current={current('account')}>Sign in</a>}
             </nav>
             <details class="menu" data-menu>
               <summary>
-                <span class="when-wide">{user ? 'Account' : 'Display'}</span>
-                <span class="when-narrow shut">Menu</span>
+                <span class="lines-mark" aria-hidden="true"></span>
+                <span class="shut-only">Menu</span>
                 <span class="open-only">Close</span>
               </summary>
               <div class="menu-body">
@@ -95,13 +95,13 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
                 <nav aria-label="Yours">
                   <a href="/library" aria-current={current('library')}>Library</a>
                   {user && <a href="/account" aria-current={current('account')}>Your account <span class="meta">@{user.handle}</span></a>}
-                  {user?.role === 'admin' && <a href="/moderation">Moderation desk</a>}
+                  {user?.role === 'admin' && <a href="/moderation">Moderation</a>}
                   <button type="button" class="quiet" data-help data-js>Keyboard shortcuts</button>
                 </nav>
                 <form method="post" action="/prefs" data-prefs>
                   <input type="hidden" name="return" value={path} />
                   <PrefGroup legend="Theme" name="theme" value={prefs.theme} options={[['auto', 'System'], ['paper', 'Paper'], ['ink', 'Ink']]} />
-                  <PrefGroup legend="Reading typeface" name="face" value={prefs.face} options={[['serif', 'Serif'], ['sans', 'Sans']]} />
+                  <PrefGroup legend="Story font" name="face" value={prefs.face} options={[['serif', 'Serif'], ['sans', 'Sans']]} />
                   <PrefGroup legend="Text size" name="size" value={prefs.size} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Largest']]} />
                   <button class="btn" data-nojs>Apply</button>
                 </form>
@@ -115,7 +115,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
         </main>
         <footer class="foot">
           <div class="shell">
-            <p>No adverts, no comment threads and no endless feed.</p>
+            <p>No adverts, no comments and no endless feed.</p>
             <nav aria-label="Site">
               <a href="/charter">Charter</a>
               <a href="/privacy">Privacy</a>
@@ -125,18 +125,18 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
           </div>
         </footer>
         <div id="live" class="sr" aria-live="polite" role="status"></div>
-        <dialog id="drawer" class="drawer" aria-label="Linked entry">
+        <dialog id="drawer" class="drawer" aria-label="Linked story">
           <form method="dialog"><button class="btn" aria-keyshortcuts="Escape">Close</button></form>
           <div data-drawer-body></div>
         </dialog>
         <dialog id="help" class="sheet" aria-labelledby="help-title">
           <h2 id="help-title">Keyboard shortcuts</h2>
           <dl>
-            <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Pick a choice</dd>
+            <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Make a choice</dd>
             <dt><kbd>→</kbd></dt><dd>Continue</dd>
-            <dt><kbd>R</kbd></dt><dd>Rewind one step</dd>
+            <dt><kbd>R</kbd></dt><dd>Go back one step</dd>
             <dt><kbd>/</kbd></dt><dd>Search</dd>
-            <dt><kbd>Esc</kbd></dt><dd>Close a drawer</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Close this panel or the menu</dd>
           </dl>
           <form method="dialog"><button class="btn">Close</button></form>
         </dialog>

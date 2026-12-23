@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listeningStick } from '../seed/content/listening-stick';
-import { applyEffects, decodePath, describeCondition, diffState, encodePath, formatValue, initialState, isOpen, meets, replay } from '../src/lib/engine';
+import { applyEffects, decodePath, describeCondition, diffState, encodePath, formatValue, initialState, isOpen, meets, replay, stepsAhead } from '../src/lib/engine';
 import { type PassageDoc, type StateVar, stateVarSchema } from '../src/lib/schema';
 
 const vars: StateVar[] = [
@@ -84,6 +84,15 @@ describe('replay', () => {
   });
   it('stops quietly at a choice that no longer exists', () => {
     expect(replay(doc, ['ls-1-a', 'gone', 'ls-3-a']).path).toEqual(['ls-1-a']);
+  });
+  it('counts the longest way still to go, and is not caught by a loop', () => {
+    expect(stepsAhead(doc, doc.start)).toBe(6);
+    expect(stepsAhead(doc, 'ls-6')).toBe(1);
+    expect(stepsAhead(doc, null)).toBe(0);
+    const loop = structuredClone(doc);
+    loop.junctions[5]!.choices[0]!.next = 'ls-1';
+    loop.junctions[5]!.choices[0]!.ending = false;
+    expect(stepsAhead(loop, loop.start)).toBe(6);
   });
   it('round-trips a path through its public code', () => {
     const r = replay(doc, ['ls-1-a', 'ls-2-b', 'ls-3-b']);

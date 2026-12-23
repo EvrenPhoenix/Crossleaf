@@ -10,19 +10,19 @@ export const forks: SeedFork[] = [
     type: 'FORKS_INTO',
     stamp: 'LIVED REPORT',
     title: 'I wrote down exactly where it was',
-    domain: 'Water leakage',
-    body: `Ours was a full metre inside the boundary, under a widow’s rose bed, so there was no pretending. It was half past four,
-      the ground was open and the fitting was in my hand. I had been told off the month before for doing a favour and had
-      promised not to do another.`,
-    decision: `I fixed it, and I wrote ‘customer side, one metre, repaired’ on the sheet. I took a photograph with a tape measure in
-      it so that nobody could say I had been vague.`,
-    outcome: `She was billed £312. I had not known that they could do that. I rang to complain and was told, quite kindly, that my
-      sheet was the reason they could. She paid it in instalments and sent me a Christmas card. The charge was dropped for
-      repairs under two metres the following year, and somebody told me that my photograph was in the meeting. I have never
-      worked out whether I did right by her.`,
+    domain: 'Water repairs',
+    body: `In my case, the leak was a full metre inside the garden, under a widow’s roses. I could not pretend it was on
+      our side. It was half past four in the morning. The hole was open and I had the new part in my hand. The month
+      before, my manager had been angry with me for doing someone a favour. I had promised not to do it again.`,
+    decision: `I fixed it. On the sheet I wrote ‘customer side, one metre, repaired’. I took a photograph with a tape
+      measure in it, so that nobody could say I had been unclear.`,
+    outcome: `The company sent her a bill for £312. I did not know that they could do that. I phoned to complain. A kind
+      person told me that they could charge her because of my sheet. She paid it in instalments and sent me a Christmas
+      card. The next year, the company stopped charging for repairs under two metres. Somebody told me that they had
+      looked at my photograph in the meeting. I still do not know if I did the right thing for her.`,
     choices: [
-      { label: 'Pay the bill quietly yourself', outcome: 'She finds out, and is more upset by that than by the bill.' },
-      { label: 'Help her to appeal', outcome: 'It takes five months and three forms. They halve it.' },
+      { label: 'Pay the bill yourself, and do not tell her', outcome: 'She finds out. That upsets her more than the bill did.' },
+      { label: 'Help her to complain', outcome: 'It takes five months and three forms. They cut the bill in half.' },
     ],
   }),
   fork({
@@ -32,19 +32,21 @@ export const forks: SeedFork[] = [
     parent: 'ls-1',
     type: 'CONTRADICTS',
     stamp: 'SCENARIO',
-    title: 'Nobody should be listening at all',
-    domain: 'Network operations',
-    body: `Suppose the company had spent the money. Every hydrant in the district has a sensor the size of a jam jar bolted inside,
-      and each night at two they listen for you and send in what they heard. No van, no stick and no valve shut on a man at
-      dialysis. At seven a planner opens a map with a red dot on it.`,
-    decision: `The planner has three hundred red dots across the region and crews enough for forty. She sorts them by litres lost.`,
-    outcome: `The big leaks are mended sooner than ever. Tanner’s Lane, at its modest rate, is two hundred and eleventh. It stays
-      there for nine weeks, correctly ranked, while a cellar beside the chemist’s fills to the second stair. Nobody has
-      made a mistake. In the old way of working there was a person standing in the lane who could be told about the cellar.
-      The planner would have cared about it too. It was not a column.`,
+    title: 'Nobody should have to listen at all',
+    domain: 'Water repairs',
+    body: `Imagine that the company had spent the money. Every hydrant in the district has a small sensor inside it. At
+      two each morning the sensors listen for leaks and send in what they hear. Nobody needs a van or a stick. Nobody
+      closes a valve on a man with a kidney machine. At seven, a planner opens a map and sees a red dot.`,
+    decision: `There are three hundred red dots across the region, and she only has enough crews for forty. She puts the
+      leaks that lose the most water first.`,
+    outcome: `The big leaks are fixed faster than ever. The leak in Tanner’s Lane is small, so it is number two hundred
+      and eleven. It stays there for nine weeks, in exactly the right place on the list. In that time, a cellar next to
+      the chemist’s fills with water up to the second stair. Nobody has made a mistake. In the old days, a person stood in
+      the lane, and a neighbour could tell them about the cellar. The planner would have cared too. But her list had no
+      space for it.`,
     choices: [
-      { label: 'Add a column for people affected', outcome: 'Streets that ring up rise in the list. Streets that don’t, sink.' },
-      { label: 'Keep the ranking and keep two vans', outcome: 'The vans look like waste in every annual review but one.' },
+      { label: 'Add a space for the number of people affected', outcome: 'Streets that phone the company move up the list. Streets that do not phone move down.' },
+      { label: 'Keep the list, and keep two vans as well', outcome: 'Every year but one, the vans look like a waste of money.' },
     ],
   }),
   fork({
@@ -54,16 +56,17 @@ export const forks: SeedFork[] = [
     parent: 'fk_seed_loggers',
     type: 'CONTRADICTS',
     stamp: 'LIVED REPORT',
-    title: 'The jam jars found what I had walked past',
-    domain: 'Water leakage',
-    body: `I was against the sensors. I had twenty-two years on the stick and I said so at every meeting. Then they fitted a trial
-      set on an estate that I had walked three times that winter and signed off as clear.`,
-    decision: `The first night, one of them reported a leak under the playing field. I told my manager that it was a pump in the
-      sports pavilion, and I offered to go out and prove it.`,
-    outcome: `It was a leak. It had been running into an old land drain for what they reckoned was four years, and the drain had
-      carried the sound off with it. I stood on the spot with my stick and could hear nothing, and I knew that I was right
-      above it. So I would not say nobody should listen. I would say that I had been listening to the places where I expected
-      to hear something. These days I fit the sensors, and I tell the young ones where they are likely to be wrong.`,
+    title: 'The sensors found what I had missed',
+    domain: 'Water repairs',
+    body: `I did not want the sensors. I had used the listening stick for twenty-two years, and I said so at every
+      meeting. Then they tested some sensors on an estate that I knew well. I had walked it three times that winter and
+      said that it had no leaks.`,
+    decision: `On the first night, a sensor reported a leak under the playing field. I told my manager that it was only a
+      pump in the sports building. I offered to go out and prove it.`,
+    outcome: `It was a leak. They thought it had been running into an old drain for four years, and the drain had carried
+      the sound away. I stood exactly above it with my stick and heard nothing. So I would not say that nobody should
+      listen. I would say that I only listened in the places where I expected to hear something. These days I fit the
+      sensors. I also teach the younger workers where the sensors are likely to be wrong.`,
     links: [ref('ls-3')],
   }),
   fork({
@@ -76,14 +79,15 @@ export const forks: SeedFork[] = [
     stamp: 'LIVED REPORT',
     title: 'I was wrong about the nod',
     domain: 'Community interpreting',
-    body: `I did speak up once, in a housing case and not a hospital. An older man was nodding through his tenancy conditions, and I
-      knew that nod from my grandfather. I felt sure of it.`,
-    decision: `I stopped the meeting and explained that in our culture a nod could be a courtesy and might not mean that he
-      understood. I was careful and rather proud of how I put it.`,
-    outcome: `He asked me what I had said, so I told him. He had been a solicitor’s clerk for thirty years. He had understood every
-      clause and disagreed with two. He was perfectly polite to me for the rest of the hour, and I would have preferred him to
-      shout. We came from towns forty miles apart and I had turned him into my grandfather. I still think that somebody should
-      check. Now I ask the officer to ask, and I leave my theories about people out of it.`,
+    body: `I did speak up once. It was at a housing office, not a hospital. An older man was nodding while someone read
+      him the rules of his rental contract. I knew that nod from my grandfather. I felt sure what it meant.`,
+    decision: `I stopped the meeting. I explained that in our culture a nod can just be polite, and that he might not
+      understand. I chose my words carefully, and I was rather proud of them.`,
+    outcome: `He asked me what I had said, so I told him. He had worked in a lawyer’s office for thirty years. He had
+      understood every rule, and he disagreed with two of them. He was perfectly polite to me for the rest of the hour. I
+      would have preferred him to shout. We came from towns forty miles apart, and I had treated him as if he were my
+      grandfather. I still think that somebody should check. Now I ask the officer to ask, and I keep my guesses about
+      people to myself.`,
   }),
   fork({
     id: 'fk_seed_consent',
@@ -94,15 +98,16 @@ export const forks: SeedFork[] = [
     stamp: 'DOCUMENTED',
     title: 'What a signature is worth',
     domain: 'Medical law',
-    body: `In March 2015 the UK Supreme Court gave judgment in *Montgomery v Lanarkshire Health Board*. A mother had not been told of
-      a serious risk of vaginal birth in her circumstances, and her son was gravely injured. The court had to say what a
-      doctor owes a patient before treatment begins.[^1]`,
-    decision: `It held that a doctor must take reasonable care to see that the patient is aware of any material risks. The doctor’s
-      role involves dialogue, and ‘will only be performed effectively if the information provided is comprehensible’.[^1]`,
-    outcome: `The duty is not met, the court said, by bombarding a patient with technical information that she cannot reasonably be
-      expected to grasp, ‘let alone by routinely demanding her signature on a consent form’.[^1] The case was not about
-      interpreters, and it does not say who in the room should speak up. But it does settle what the registrar with the pen is
-      there to find out. A beautiful signature and a nod are not it.`,
+    body: `In March 2015 the UK Supreme Court decided a case called *Montgomery v Lanarkshire Health Board*. A mother was
+      at serious risk if she gave birth naturally, and nobody had told her. Her son was badly injured. The court had to
+      decide what a doctor must tell a patient before treatment starts.[^1]`,
+    decision: `The court said that doctors must take reasonable care to make sure that patients know about any important
+      risks. This has to be a conversation. It ‘will only be performed effectively if the information provided is
+      comprehensible’. In other words, the patient has to be able to understand it.[^1]`,
+    outcome: `The court also said what is not enough. A doctor cannot just give a patient a lot of technical facts that
+      she cannot be expected to understand, ‘let alone by routinely demanding her signature on a consent form’.[^1] This
+      case was not about interpreters. It does not say who in the room should speak up. But it does tell us what the
+      doctor with the pen needs to find out. A beautiful signature and a nod are not enough.`,
     citations: [
       {
         title: 'Montgomery v Lanarkshire Health Board [2015] UKSC 11, paragraphs 87 to 90',
@@ -120,17 +125,17 @@ export const forks: SeedFork[] = [
     choice: 1,
     type: 'FORKS_INTO',
     stamp: 'LIVED REPORT',
-    title: 'From the other end of the telephone',
+    title: 'From the other end of the phone',
     domain: 'Small ferries',
-    body: `I ran a passenger boat for eleven years, and I had that call, or one very like it. People think the wind makes the
-      decision. In fact you have usually decided by the time you have walked down the pier, and after that you are only
-      looking for permission to change your mind.`,
-    decision: `Somebody told me who was waiting. It was a man trying to get back before his mother died. I already had my hand on the
-      door to go home.`,
-    outcome: `I took him. We were never in danger, and I would say so to any inquiry. But I went at a sea that I would have refused
-      for a stranger, and I knew it all the way over. His mother lived until the Sunday. Afterwards I asked the office never to
-      tell me who was on the quay, only how many. They thought it cold. A new man took over from me and he likes to be told. We
-      have talked about it, and neither of us has budged.`,
+    body: `I was the captain of a passenger boat for eleven years, and I once had a call very like that one. People think
+      that the wind makes the decision. In fact, you have usually decided by the time you reach the end of the pier. After
+      that, you are only looking for a reason to change your mind.`,
+    decision: `Somebody told me who was waiting. It was a man who wanted to get home before his mother died. My hand was
+      already on the door, and I was ready to go home.`,
+    outcome: `I took him. We were never in danger, and I would say so to any official. But I would have refused that sea
+      for a stranger, and I knew it all the way across. His mother lived until the Sunday. After that, I asked the office
+      never to tell me who was waiting, only how many. They thought I was cold. The captain who replaced me likes to know.
+      We have talked about it, and neither of us has changed his mind.`,
     links: [ref('wr-5')],
   }),
   fork({
@@ -141,17 +146,17 @@ export const forks: SeedFork[] = [
     choice: 0,
     type: 'FORKS_INTO',
     stamp: 'SCENARIO',
-    title: 'Hands up, if you can follow this',
+    title: 'Raise your hand if you understand this',
     domain: 'Public meetings',
-    body: `Eleven people on the island came to work at the fish farm. They have been here for four years, they use the evening boat
-      more than anyone and none of them has said a word. They are sitting together by the wall bars. The chair is about to call
-      for a show of hands.`,
-    decision: `You were asked to come and interpret for them. You have kept up so far. Now one of them whispers: ‘If we vote, will the
-      farm hear how we voted?’ You interpret the question out loud, because that is the job.`,
-    outcome: `The hall goes quiet. The farm manager, two rows in front, turns round to say that of course it makes no difference, and
-      the turning round is the answer. The chair looks at the hands that were half raised and moves to a paper ballot, with
-      twenty minutes to find paper. The result is nearly the same. The turnout is higher by eleven, and also by a number of
-      other people who had not been going to put their hands up either.`,
+    body: `Eleven people came to the island to work at the fish farm. They have lived here for four years. They use the
+      evening boat more than anyone, and none of them has said a word. They are sitting together at the side of the hall.
+      The chair is about to ask people to vote by raising their hands.`,
+    decision: `You are here to interpret for them, and so far you have kept up. Now one of them whispers: ‘If we vote,
+      will the farm hear how we voted?’ You interpret the question out loud, because that is your job.`,
+    outcome: `The hall goes quiet. The farm manager is sitting two rows in front. He turns round and says that of course
+      it makes no difference. But he turned round, and that is the real answer. The chair looks at the hands that were
+      half raised. She decides on a secret vote on paper, and they have twenty minutes to find the paper. The result is
+      almost the same. But eleven more people vote. So do some others who had not planned to raise their hands.`,
     links: [ref('wr-1')],
   }),
   fork({
@@ -161,18 +166,19 @@ export const forks: SeedFork[] = [
     parent: 'bs-4',
     type: 'CONTRADICTS',
     stamp: 'DOCUMENTED',
-    title: 'The inspectors who blamed the gullies',
+    title: 'The inspectors who blamed the drains',
     domain: 'Public health',
-    body: `In September 1854 the General Board of Health sent three inspectors, Donald Fraser, Thomas Hughes and John Ludlow, from
-      house to house through the same streets. They were thorough. They heard about the Hampstead widow and her bottle of pump
-      water. They noted that the workhouse and the brewery had been spared.[^1]`,
-    decision: `They wrote that there were some cases ‘which we find ourselves unable to explain upon any other hypothesis than that of
-      the deleterious influence of this water’. Then they weighed it against everything else that they had seen and
-      smelt.[^1]`,
-    outcome: `They could not help thinking, they concluded, that the outbreak ‘mainly arose from the multitude of untrapped and
-      imperfectly trapped gullies and ventilating shafts’ in those streets.[^1] The well had been examined and no defect found,
-      and people had fallen ill who lived beyond its reach. They had much of the evidence that Snow had. They treated the pump as
-      one more bad thing in a bad place, and it is not obvious from their pages that they were being careless.`,
+    body: `In September 1854 the General Board of Health sent three inspectors to the same streets: Donald Fraser, Thomas
+      Hughes and John Ludlow. They went from house to house, and they were careful. They heard about the widow in
+      Hampstead and her bottle of pump water. They saw that the workhouse and the brewery had very few deaths.[^1]`,
+    decision: `They wrote that there were some cases ‘which we find ourselves unable to explain upon any other hypothesis
+      than that of the deleterious influence of this water’. In plain words, only bad water could explain them. Then they
+      compared this with everything else that they had seen and smelled.[^1]`,
+    outcome: `In the end, they decided that the outbreak ‘mainly arose from the multitude of untrapped and imperfectly
+      trapped gullies and ventilating shafts’ in those streets. They meant the open drains, and the bad air that came out
+      of them.[^1] The well had been checked, and nobody had found a fault. Some people who lived far from the pump had
+      also become ill. The inspectors had much of the same evidence as Snow. They saw the pump as one more bad thing in a
+      bad place. Their pages do not suggest that they were careless.`,
     citations: [
       {
         title: 'Report by the special investigators assigned to undertake house-to-house inquiries in the cholera outbreak area',
@@ -191,17 +197,17 @@ export const forks: SeedFork[] = [
     type: 'FORKS_INTO',
     stamp: 'DOCUMENTED',
     title: 'A country with no clock',
-    domain: 'Medicines regulation',
-    body: `In Britain there was no sixty-day rule, because there was no file. Thalidomide was made available to general practitioners
-      in 1958, with the brand name Distaval. In June 1962, after it had been withdrawn, a Member of Parliament asked in the
-      Commons how that had come about.[^1]`,
-    decision: `Edith Pitt, for the Ministry of Health, set out the position. It was the manufacturer’s responsibility ‘to decide on the
-      extent of safety testing needed’, and the doctor’s to decide whether he was satisfied. It was not for the Minister to
+    domain: 'Drug safety',
+    body: `Britain had no sixty-day rule, because companies did not have to send an application at all. Family doctors
+      could prescribe thalidomide from 1958, under the name Distaval. It was later withdrawn. In June 1962 a Member of
+      Parliament asked in the House of Commons how this had happened.[^1]`,
+    decision: `Edith Pitt answered for the Ministry of Health. She said that the company had ‘to decide on the extent of
+      safety testing needed’. Then each doctor had to decide if that was enough. It was not the Minister’s job to
       judge.[^1]`,
-    outcome: `New legislation, she told the House, would be needed ‘to require the safety testing or scrutiny of all new drugs’. In
-      the same debate a letter was read out from a mother who had taken Distaval for insomnia during most of a pregnancy. Her
-      baby had died at two months. She still had some of the tablets in the house, and said that she would undoubtedly have used
-      them again. She had learnt of the danger by chance.[^1]`,
+    outcome: `She told the House that a new law would be needed ‘to require the safety testing or scrutiny of all new
+      drugs’. In the same debate, someone read out a letter from a mother. She had taken Distaval to help her sleep during
+      most of a pregnancy. Her baby died at two months. She still had some of the tablets at home, and said that she would
+      certainly have used them again. She only learned of the danger by chance.[^1]`,
     citations: [
       {
         title: 'New Drugs (Testing), House of Commons debate, volume 661, columns 897 to 912',
@@ -221,14 +227,14 @@ export const forks: SeedFork[] = [
     stamp: 'LIVED REPORT',
     title: 'The box at the back of the cupboard',
     domain: 'Community pharmacy',
-    body: `I worked behind a pharmacy counter when a recall came through for a common inhaler. The notice was clear. We checked the
-      shelves, sent back what we had and filled in the form before lunch. By the measure we were given, we had done it.`,
-    decision: `I kept thinking about the ones that had already gone out. I asked if we could ring round. The manager said that patients
-      had been told to look at the website, and that we had forty prescriptions waiting.`,
-    outcome: `I rang people on my own breaks for a week. Most had finished theirs. Seven had not heard. One man had three put by for
-      an emergency, in a tin on top of the wardrobe, and was very pleased with himself for having thought of it. Nothing had gone
-      wrong for any of them. I was told that it had been kind of me and that it was not a process. A recall gets the stock back.
-      I am not sure what the word is for the rest.`,
+    body: `I was working in a pharmacy when a common inhaler was recalled. The instructions were clear. We checked the
+      shelves, sent back what we had and filled in the form before lunch. According to the rules, our job was done.`,
+    decision: `I kept thinking about the inhalers that people had already taken home. I asked if we could phone them. The
+      manager said that patients had been told to check the website. He also said that forty prescriptions were waiting.`,
+    outcome: `For a week, I phoned people during my own breaks. Most had finished their inhalers. Seven had not heard
+      about the recall. One man had saved three for an emergency, in a tin on top of his wardrobe. He was very proud of
+      his idea. None of them had been hurt. My manager told me that I had been kind, but that it was not our process. A
+      recall brings back what is on the shelves. I do not know the word for bringing back the rest.`,
     links: [ref('ls-6')],
   }),
 ];

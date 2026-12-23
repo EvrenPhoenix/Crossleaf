@@ -1,205 +1,244 @@
-import { BLACK, BLUE, ease, type Field, hash, mix, noise } from './field';
+import { ease, type Field, GOLD, hash, LAND, mix, SKY } from './field.ts';
 
 /**
- * The front page's picture: from inside a stone doorway, a road divides at a fingerpost and somebody has stopped
- * there. In Ink the same place is seen by moonlight.
+ * The front page's picture. A road divides in a quiet valley: one way goes down to the sea, the other climbs to a
+ * watchtower. Somebody has stopped where they part, and their lantern is the only warm light. In Ink it is a moonlit
+ * night; in Paper, the pale hour before sunrise.
+ *
+ * The scene is drawn on a plan of 264 by 198 and fitted to whatever grid it is given, so a phone gets a smaller
+ * drawing with pixels of the same size, never a shrunken one.
  */
-export const HERO = { w: 176, h: 132 };
-const CX = 88;
-const ARCH = { r: 60, y: 73 };
-const HORIZON = 70;
-const FORK = 101;
-const LAMP = { x: 82, y: 106 };
+export const HERO = { w: 264, h: 198 };
 
-const through = (x: number, y: number, r = ARCH.r) => (y >= ARCH.y ? Math.abs(x + 0.5 - CX) < r : Math.hypot(x + 0.5 - CX, y + 0.5 - ARCH.y) < r) && y < 123;
-const far = (x: number) => HORIZON - 7 - noise(x / 19, 3) * 9 - noise(x / 6, 4) * 2;
-const near = (x: number) => HORIZON + 1 - noise(x / 24, 8) * 5 + Math.max(0, x - 92) * 0.16;
-const shore = (x: number) => HORIZON + 9 - Math.max(0, x - 84) * 0.02 + noise(x / 9, 12) * 2;
+const HORIZON = 112;
+const MOON = { x: 86, y: 47, r: 14 };
+const TOWER = { x: 199, foot: 90, top: 43 };
+const FORK = { x: 131, y: 151 };
+const LAMP = { x: 113, y: 146 };
+
+/** A smooth line through a few points. */
+function curve(points: readonly (readonly [number, number])[]) {
+  return (x: number) => {
+    const i = Math.max(1, points.findIndex(([px]) => px >= x));
+    const [[x0, y0], [x1, y1]] = [points[i - 1]!, points[i]!];
+    return mix(y0, y1, ease(Math.min(1, Math.max(0, (x - x0) / (x1 - x0)))));
+  };
+}
+const far = curve([[-20, 104], [24, 92], [58, 105], [112, 109], [150, 100], [190, 108], [290, 104]]);
+const valley = curve([[-20, 117], [28, 122], [92, 131], [138, 121], [176, 96], [204, 89], [232, 91], [290, 103]]);
+const near = curve([[-20, 156], [50, 168], [120, 179], [200, 172], [290, 150]]);
+/** The middle of each road, from the fork (0) to its end (1). */
+const toSea = (t: number) => [FORK.x - 10 * t - 52 * ease(t), mix(FORK.y, 129, t ** 0.72)] as const;
+const toTower = (t: number) => [FORK.x + 12 * t + 50 * ease(t) + Math.sin(t * Math.PI * 2) * 9, mix(FORK.y, 92, t ** 0.86)] as const;
+
+/** Turns places on the plan into places on the grid, and back. */
+function plan(f: Field) {
+  const s = f.w / HERO.w;
+  const v = f.h / HERO.h;
+  return { s, x: (n: number) => Math.round((n - 132) * s + f.w / 2), y: (n: number) => Math.round(n * v), ux: (n: number) => (n + 0.5 - f.w / 2) / s + 132, uy: (n: number) => (n + 0.5) / v, long: (n: number) => Math.max(1, Math.round(n * s)) };
+}
 
 export function paintHero(f: Field, night: boolean) {
-  const sun = night ? { x: 110, y: 34, r: 7.5 } : { x: 98, y: 55, r: 11 };
+  const p = plan(f);
+  const moon = { x: p.x(MOON.x), y: p.y(MOON.y), r: MOON.r * p.s };
 
-  // Sky, brightest around the sun or moon, with long flat clouds.
+  // The sky. One even gradient down to the horizon and one halo, and nothing else for the eye to trip on.
   f.wash((x, y) => {
-    const d = Math.hypot((x - sun.x) * 0.8, y - sun.y);
-    const band = noise(x / 26 + y * 0.35, 40 + ((y / 4) | 0)) * noise(x / 9, 60 + ((y / 3) | 0));
-    if (night) return 0.09 + 0.3 * Math.max(0, 1 - d / 46) ** 1.6 + ((y / HORIZON) ** 3) * 0.3 + (band > 0.5 ? 0.1 : 0);
-    return Math.min(d < sun.r + 4 ? 0.8 : 0.95, 0.42 + 0.55 * Math.max(0, 1 - d / 80) + (band > 0.44 ? 0.2 : 0));
-  }, BLUE, 0, 0, f.w, HORIZON + 12);
+    const [ux, uy] = [p.ux(x), p.uy(y)];
+    const fall = uy / HORIZON;
+    const halo = Math.max(0, 1 - Math.hypot(ux - MOON.x, uy - MOON.y) / 74) ** 2.2;
+    return night ? 0.13 + 0.3 * fall ** 2.2 + 0.34 * halo : 0.4 + 0.42 * fall ** 1.3 + 0.2 * halo;
+  }, SKY);
   if (night) {
-    for (let i = 0; i < 46; i++) {
-      const [x, y] = [28 + hash(i, 1) * 120, 8 + hash(i, 2) * 44];
-      if (Math.hypot(x - sun.x, y - sun.y) > 16) f.dot(x, y, hash(i, 3) > 0.35 ? 1 : 0.6, BLUE);
+    for (const [x, y, bright] of [[18, 20, 1], [43, 58, 0], [52, 14, 0], [128, 18, 1], [139, 60, 0], [158, 33, 1], [176, 14, 0], [181, 66, 0], [222, 24, 1], [236, 57, 0], [250, 13, 0], [247, 78, 0], [112, 76, 0], [16, 78, 0]] as const) {
+      f.dot(p.x(x), p.y(y), bright ? 1 : 0.76, SKY);
     }
   }
-  f.disc(sun.x, sun.y, sun.r, 1);
-  if (night) {
-    f.disc(sun.x - 2, sun.y - 1, 1.6, 0.8);
-    f.disc(sun.x + 3, sun.y + 2, 1.2, 0.8);
-  }
-
-  // Far hills, then the sea with the light lying across it.
-  f.wash((x, y) => (y > far(x) ? mix(night ? 0.26 : 0.52, night ? 0.36 : 0.7, (y - far(x)) / 12) : null), BLUE, 0, 48, f.w, HORIZON + 12);
-  f.wash((x, y) => (y > HORIZON - 2 && x > 80 ? seaLight(x, y, 0, night, sun.x) : null), BLUE, 0, HORIZON - 2, f.w, HORIZON + 14);
-
-  // A headland and its lighthouse.
-  f.wash((x, y) => (y > HORIZON - 1 - ((x - 118) / 6) * 1.2 - noise(x / 4, 5) * 2 ? (night ? 0 : 0.334) : null), BLACK, 119, 56, f.w, HORIZON + 1);
-  f.box(131, 46, 4, 18, night ? 0.5 : 0.96);
-  f.box(134, 46, 1, 18, night ? 0.2 : 0.5);
-  f.box(131, 52, 4, 3, night ? 0.12 : 0.3, BLUE);
-  f.box(130, 45, 6, 1, 0);
-  f.box(131, 42, 4, 3, night ? 1 : 0.7);
-  f.box(131, 41, 4, 1, 0);
-  f.dot(132, 40, 0);
-  f.dot(133, 40, 0);
-
-  // The near ground, with furrows running to the horizon.
-  f.wash((x, y) => {
-    const edge = x < 88 ? near(x) : shore(x);
-    if (y < edge) return null;
-    const depth = (y - HORIZON) / (f.h - HORIZON);
-    if (y < edge + 1) return night ? 0 : 0.334;
-    // Flat tone, cut with furrows that run together at the horizon, and darker towards the door.
-    const run = Math.abs((((x - CX) / (0.35 + depth) / 9) % 1 + 1) % 1 - 0.5);
-    const cut = run < 0.09 + depth * 0.06;
-    const shade = Math.max(0, depth - 0.55) * 0.9;
-    return night ? (cut ? 0 : 0.334 - shade * 0.5) : (cut ? 0.334 : 0.667) - shade;
-  }, BLACK, 0, HORIZON - 6);
-
-  // A house at the end of the left-hand road, among poplars.
-  const dark = 0;
-  for (const [x, top, r] of [[33, 47, 2.6], [39, 43, 3], [45, 50, 2.2], [66, 55, 2]] as const) {
-    f.wash((px, py) => {
-      const t = (py - top) / (HORIZON + 4 - top);
-      const lit = px > x + 1 ? 0.334 : 0;
-      return t >= 0 && t <= 1 && Math.abs(px - x) <= r * Math.sin(Math.PI * Math.min(0.98, t * 0.75 + 0.12)) + hash(px, py) * 0.7 ? dark + (night ? 0 : lit) : null;
-    }, BLACK, x - 5, top, x + 6, HORIZON + 5);
-  }
-  f.wash((x, y) => (y >= 57 + Math.abs(x - 55) * 0.62 ? 0.04 : null), BLACK, 48, 56, 63, 62);
-  f.box(49, 61, 13, 11, night ? 0.334 : 1);
-  f.box(57, 61, 5, 11, night ? 0.17 : 0.667);
-  f.box(51, 64, 3, 3, night ? 1 : 0.05);
-  f.box(58, 66, 3, 6, night ? 0.02 : 0.06);
-  f.box(58, 54, 2, 5, 0.04);
-
-  // The road, and the two it becomes.
-  const road = night ? 0.62 : 1;
-  const lay = (cx: number, y: number, half: number) => {
-    for (let x = Math.floor(cx - half); x <= cx + half; x++) {
-      const e = Math.abs(x + 0.5 - cx) / half;
-      f.dot(x, y, e > 1 - 1 / half ? 0 : (hash(x, y) > 0.95 ? road - 0.334 : road) - (e > 0.7 ? 0.1 : 0));
+  f.disc(moon.x, moon.y, moon.r, 1, SKY);
+  // Two long clouds, as flat as cut paper. One crosses the foot of the moon.
+  const cloud = (x0: number, x1: number, y: number, tone: number) => {
+    for (let row = 0; row < 3; row++) {
+      const inset = [16, 0, 26][row]!;
+      f.box(p.x(x0 + inset), p.y(y) + row, p.x(x1 - inset * 0.7) - p.x(x0 + inset), 1, tone, SKY);
     }
   };
-  for (let y = FORK + 3; y > HORIZON + 3; y--) {
-    const s = (FORK + 3 - y) / (FORK - HORIZON);
-    lay(CX - 34 * ease(s) - Math.sin(s * 6) * 3 * s, y, mix(9, 1.4, s ** 0.7));
-    if (y > HORIZON + 10) lay(CX + 46 * ease(s * 0.98) + Math.sin(s * 5) * 2, y, mix(9, 1.5, s ** 0.7));
-  }
-  for (let y = FORK; y < f.h; y++) lay(CX + Math.sin((y - FORK) / 9) * 1.5, y, mix(10, 31, (y - FORK) / 26));
-  // Grass in the angle between them.
-  for (let i = 0; i < 110; i++) {
-    const x = 28 + hash(i, 21) * 120;
-    const y = HORIZON + 12 + hash(i, 22) * 40;
-    if (f.at(x, y) < 0.7) f.line(x, y, x + (hash(i, 23) > 0.5 ? 1 : 0), y - 1 - hash(i, 24) * 2, night ? 0.334 : hash(i, 25) > 0.3 ? 0 : 1);
-  }
+  cloud(28, 122, 54, night ? 0.5 : 0.75);
+  cloud(136, 214, 80, night ? 0.25 : 0.75);
 
-  // The fingerpost.
-  f.box(CX - 1, 70, 3, 31, 0.02);
-  f.box(CX + 1, 72, 1, 28, night ? 0.6 : 0.55);
-  const arm = (x: number, y: number, dir: 1 | -1) => {
-    for (let i = 0; i < 20; i++) {
-      const tip = Math.max(0, i - 16);
-      for (let j = tip - 1; j <= 6 - tip + 0; j++) f.dot(x + dir * i, y + j, j === tip - 1 || j === 6 - tip || i === 19 ? 0 : night ? 0.667 : 1);
-    }
-    for (let i = 3; i < 15; i++) if (hash(i, y) > 0.28) f.dot(x + dir * i, y + 2 + (hash(i, y + 1) > 0.5 ? 1 : 0), 0.05);
+  // Hills beyond the water, in one flat tone, and the sea in front of them.
+  f.wash((x, y) => (p.uy(y) > far(p.ux(x)) ? (night ? 0.25 : 0.5) : null), SKY, 0, p.y(84), f.w, p.y(HORIZON));
+  f.wash((x, y) => sea(p.ux(x), p.uy(y), x, y, 0, night), SKY, 0, p.y(HORIZON), f.w, p.y(136));
+
+  // The valley floor, rising on the right to the headland. Moonlight catches its edge and nothing more.
+  f.wash((x, y) => {
+    const [ux, uy] = [p.ux(x), p.uy(y)];
+    const top = valley(ux);
+    if (uy < top) return null;
+    if (uy - top < 1 / p.s) return night ? 0.667 : 0;
+    return 0.334;
+  }, LAND, 0, p.y(84));
+
+  // The roads. They are widest at the reader's feet and thin to a single cell where they end.
+  const road = (y: number) => (night ? mix(0.667, 0.4, (y - 160) / 34) : mix(1, 0.74, (y - 158) / 40));
+  const lay = (cx: number, cy: number, half: number) => {
+    const [x0, x1] = [p.x(cx - half), Math.max(p.x(cx + half), p.x(cx - half) + 1)];
+    for (let x = x0; x < x1; x++) f.dot(x, p.y(cy), night && x === x0 && half > 2 && cy < 168 ? 1 : road(cy));
   };
-  arm(CX - 1, 74, -1);
-  arm(CX + 2, 83, 1);
-  f.wash((x, y) => (Math.abs(x - CX) <= y - 68 ? 0 : null), BLACK, CX - 2, 68, CX + 3, 71);
-
-  // Somebody deciding, with their back to us and a long shadow.
-  const px = 73;
-  for (let i = 0; i < 15; i++) f.line(px - 1 - i * 0.7, 119 + i * 0.25, px + 5 - i * 0.6, 119 + i * 0.25, night ? 0.334 : 0.667);
-  f.disc(px + 2.5, 95, 2.4, 0.02);
-  f.box(px - 1, 93, 8, 1, 0);
-  f.box(px + 1, 91, 4, 2, 0);
-  f.wash((x, y) => {
-    const t = (y - 97) / 16;
-    const half = mix(2.6, 4.6, t);
-    return Math.abs(x + 0.5 - px - 2.6) < half ? (x === px + 5 && y > 98 ? 0.334 : 0) : null;
-  }, BLACK, px - 4, 97, px + 10, 113);
-  f.box(px, 113, 2, 7, 0);
-  f.box(px + 4, 113, 2, 7, 0);
-  f.line(px + 6, 100, LAMP.x, 103, 0.02);
-
-  // The doorway. Its inner face catches the light; the wall around it does not.
-  f.wash((x, y) => {
-    if (through(x, y)) return null;
-    const dx = x + 0.5 - CX;
-    const dy = y + 0.5 - ARCH.y;
-    const r = y >= ARCH.y ? Math.abs(dx) : Math.hypot(dx, dy);
-    const along = y >= ARCH.y ? y - ARCH.y : (Math.atan2(-dy, Math.abs(dx)) * ARCH.r);
-    if (y >= 123) {
-      // A worn step, lit from outside.
-      const spill = Math.max(0, 1 - Math.abs(dx) / 66);
-      if (y < 125) return Math.abs(dx) < ARCH.r + 6 ? (night ? 0.5 : 1) : 0;
-      return y === 125 ? 0 : spill * (night ? 0.3 : 0.75) * (1 - (y - 125) / 9);
+  for (const [path, thin] of [[toSea, 1.2], [toTower, 0.9]] as const) {
+    for (let i = 0; i <= 400; i++) {
+      const t = i / 400;
+      const [x, y] = path(t);
+      lay(x, y, mix(7.5, thin, t ** 0.55));
     }
-    if (r < ARCH.r + 9) {
-      // The face of the arch: a bright edge, a flat tone, then one dark line, with a joint between each stone.
-      const joint = Math.abs(along % 14) < 1;
-      if (r < ARCH.r + 1.2) return joint ? 0 : night ? (dx < 0 ? 0.667 : 0.334) : 1;
-      if (r < ARCH.r + 7) return joint ? 0 : night ? (dx < 0 ? 0.334 : 0.17) : dx < 0 ? 0.667 : 0.5;
-      return 0;
-    }
-    // The wall is almost all ink. Each course shows only the light along its upper edge.
-    const course = Math.floor(y / 10);
-    const across = x + (course % 2) * 11;
-    if (y % 10 === 0 || across % 22 === 0) return 0;
-    const lip = y % 10 === 1 || across % 22 === 1;
-    return lip ? (night ? 0.2 : 0.334) : hash((across / 22) | 0, course) > 0.72 && hash(x, y) > 0.8 ? 0.334 : 0;
-  }, BLACK);
-  // Ivy, over one shoulder of the arch.
-  for (let i = 0; i < 260; i++) {
-    const t = hash(i, 31);
-    const a = 2.15 + t * 0.95;
-    const r = ARCH.r + 2 + hash(i, 32) * 12 * (1 - t * 0.5) - 5 * hash(i, 33);
-    const [x, y] = [CX + Math.cos(a) * r, ARCH.y - Math.sin(a) * r + t * 10 * hash(i, 34)];
-    f.box(x, y, 2, 1, hash(i, 35) > 0.55 ? (night ? 0.42 : 0.62) : 0.12, BLUE);
   }
+  for (let y = FORK.y; y < HERO.h; y += 0.5) {
+    const t = (y - FORK.y) / (HERO.h - FORK.y);
+    lay(FORK.x + 1 + Math.sin(t * 2.6) * 7, y, mix(9, 30, t ** 1.25));
+  }
+
+  // The watchtower: a slender, tapering shaft with one lit side.
+  const foot = p.y(TOWER.foot + 1);
+  const head = p.y(TOWER.top);
+  const tx = p.x(TOWER.x);
+  const half = Math.max(2, Math.round(5.4 * p.s));
+  for (let y = head; y <= foot; y++) {
+    const w = half + (y > foot - 3 * p.s ? 1 : 0);
+    for (let x = tx - w; x < tx + w; x++) {
+      const across = (x - tx + w) / (2 * w);
+      f.dot(x, y, night ? (across < 0.3 ? 1 : across < 0.5 ? 0.667 : 0.334) : across < 0.4 ? 1 : across < 0.65 ? 0.667 : 0.334);
+    }
+  }
+  const lip = half + p.long(2);
+  f.box(tx - lip, head - 1, lip * 2, p.long(3), night ? 0.334 : 0.1);
+  f.box(tx - lip, head - 1, lip * 2, 1, night ? 0.667 : 0.334);
+  // Battlements, then three small windows.
+  for (let i = 0; i < 4; i++) f.box(tx - lip + Math.round((i * (lip * 2 - p.long(3))) / 3), head - 1 - p.long(3), p.long(3), p.long(3), night ? (i < 1 ? 1 : 0.334) : 0.05);
+  for (const y of [54, 67]) f.box(tx, p.y(y), Math.max(1, p.long(1.6)), p.long(4), 0);
+  f.box(tx - 1, foot - p.long(7), p.long(4), p.long(7), 0);
+
+  // A bank in shadow, so that we stand somewhere.
+  f.wash((x, y) => {
+    const [ux, uy] = [p.ux(x), p.uy(y)];
+    const edge = near(ux);
+    const width = 21 + (uy - 172) * 0.55;
+    if (uy < edge || Math.abs(ux - FORK.x - 6) < width) return null;
+    return uy - edge < 1 / p.s ? (night ? 0.334 : 0.2) : 0;
+  });
+
+  // A fingerpost with two plain arms.
+  const post = p.x(147);
+  const base = p.y(153);
+  f.box(post, p.y(122), p.long(2), base - p.y(122), 0);
+  if (night) f.box(post, p.y(122), 1, base - p.y(122), 0.334);
+  const arm = (y: number, dir: -1 | 1, size: number) => {
+    const long = p.long(size);
+    const deep = p.long(4.4);
+    for (let i = 0; i < long; i++) {
+      const nip = Math.max(0, i - (long - Math.ceil(deep / 2)));
+      for (let j = nip; j < deep - nip; j++) f.dot(post + (dir < 0 ? 0 : p.long(2) - 1) + dir * i, p.y(y) + j, j === nip ? (night ? 1 : 0.334) : 0);
+    }
+  };
+  arm(125, -1, 17);
+  arm(132, 1, 17);
+
+  // Somebody deciding, with their back to us and a lantern held out towards the left-hand road.
+  const who = p.s > 0.8 ? FIGURE : SMALL_FIGURE;
+  const left = p.x(123) - (who[0]!.length >> 1);
+  const crown = p.y(163) - who.length;
+  who.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && f.dot(left + x, crown + y, c === 'o' ? (night ? 0.667 : 0.334) : 0)));
+  f.line(p.x(LAMP.x), p.y(LAMP.y) - p.long(5), left + 2, crown + Math.round(who.length * 0.36), 0);
 }
 
-function seaLight(x: number, y: number, t: number, night: boolean, sunX: number) {
-  const row = y - HORIZON + 3;
-  const wave = hash(((x + t * (y % 3 ? 1 : -1)) / (2 + row * 0.35)) | 0, y * 7 + ((t / 5) | 0));
-  const glint = Math.max(0, 1 - Math.abs(x - sunX - Math.sin(y) * 2) / (5 + row * 1.6));
-  return (night ? 0.2 : 0.55) + (wave > 0.62 ? 0.14 : 0) + glint * (wave > 0.35 ? 0.62 : 0.24);
+/** Drawn cell by cell. An o is an edge that the moon catches. */
+const FIGURE = [
+  '....###.....',
+  '...#####....',
+  '...o####....',
+  '.o########..',
+  '....###.....',
+  '....###.....',
+  '...o####....',
+  '..o######...',
+  '.o########..',
+  '.o########..',
+  '.o########..',
+  '.o########..',
+  '.o########..',
+  '.o########..',
+  '..o#######..',
+  '..o#######..',
+  '..o#######..',
+  '..o#######..',
+  '.o########..',
+  '.o########..',
+  '.o#########.',
+  '.o#########.',
+  'o##########.',
+  'o##########.',
+  '...##..##...',
+  '...##..##...',
+  '...##..##...',
+  '..###..###..',
+];
+const SMALL_FIGURE = [
+  '...##...',
+  '..o###..',
+  '.######.',
+  '...##...',
+  '..o###..',
+  '.o#####.',
+  '.o#####.',
+  '.o#####.',
+  '.o#####.',
+  '..o####.',
+  '..o####.',
+  '.o#####.',
+  '.o#####.',
+  '.o######',
+  'o#######',
+  '..#..#..',
+  '..#..#..',
+  '..##.##.',
+];
+
+/** The surface of the sea, darker towards the shore, with the moon laid across it in short level strokes. */
+function sea(ux: number, uy: number, x: number, y: number, t: number, night: boolean) {
+  const row = uy - HORIZON;
+  const still = night ? 0.27 - row * 0.004 : 0.72 - row * 0.008;
+  const away = Math.abs(ux - MOON.x) / (6 + row * 1.25);
+  if (away > 1) return still;
+  const stroke = hash(Math.floor((x + ((t / 6 + y * 1.7) | 0)) / (3 + (y % 3))), y * 13);
+  return stroke > 0.3 + away * 0.6 ? (night ? 1 : 1) : still + (1 - away) * 0.22;
 }
 
-/** What moves: light on the sea, the lamps, and dust in the doorway. */
+/** What moves: the lantern breathes, the moon's path shimmers and, now and then, a mote of light drifts up. */
 export function stirHero(f: Field, still: Field, t: number, night: boolean) {
-  const sunX = night ? 110 : 98;
-  for (let y = HORIZON - 2; y < HORIZON + 9; y++) {
-    for (let x = 84; x < 150; x++) {
-      const i = y * f.w + x;
-      // Only where the sea still shows, and not under the fingerpost or the headland.
-      if (still.ink[i] === BLUE && through(x, y)) f.dot(x, y, seaLight(x, y, t, night, sunX), BLUE);
+  const p = plan(f);
+  for (let y = p.y(HORIZON); y < p.y(134); y++) {
+    for (let x = p.x(48); x < p.x(126); x++) {
+      if (still.ink[y * f.w + x] === SKY) f.dot(x, y, sea(p.ux(x), p.uy(y), x, y, t, night), SKY);
     }
   }
-  const beat = 0.8 + 0.2 * Math.sin(t / 3) + (hash(t, 5) > 0.9 ? -0.25 : 0);
-  f.glow(LAMP.x + 0.5, LAMP.y, night ? 17 : 9, (night ? 0.62 : 0.4) * beat);
-  f.box(LAMP.x - 1, LAMP.y - 2, 3, 5, 0);
-  f.dot(LAMP.x, LAMP.y - 1, 1);
-  f.dot(LAMP.x, LAMP.y, 1);
-  f.dot(LAMP.x, LAMP.y + 1, beat > 0.8 ? 1 : 0.5);
-  if (t % 40 > 34 || t === 0) {
-    f.box(131, 42, 4, 3, 1);
-    f.glow(133, 43.5, night ? 14 : 7, night ? 0.5 : 0.25);
+  const breath = 0.5 + 0.5 * Math.sin(t / 7);
+  const [lx, ly] = [p.x(LAMP.x), p.y(LAMP.y)];
+  f.lamp(lx, ly, (night ? 36 : 25) * p.s, (night ? 1.15 : 0.92) + breath * 0.14);
+  // The figure, the post and the bank stand in front of the light, so they keep their own colour.
+  for (let i = 0; i < still.light.length; i++) {
+    if (still.ink[i] === LAND && still.light[i]! < 0.06) {
+      f.light[i] = 0;
+      f.ink[i] = LAND;
+    }
   }
-  for (let i = 0; i < 14; i++) {
-    const life = (t * (0.35 + hash(i, 51) * 0.4) + hash(i, 52) * 90) % 90;
-    const x = 40 + hash(i, 53) * 96 + Math.sin(life / 9 + i) * 4;
-    const y = 118 - life;
-    if (through(x, y, ARCH.r - 2)) f.dot(x, y, life > 80 || life < 6 ? 0.7 : 1, BLUE);
+  const w = p.s > 0.8 ? 2 : 1;
+  const top = ly - p.long(4);
+  f.dot(lx, top - 1, 0);
+  f.box(lx - w, top, w * 2 + 1, 1, 0);
+  f.box(lx - w, top + 1, w * 2 + 1, p.long(5), 0.7, GOLD);
+  f.box(lx - w + 1, top + 1, w * 2 - 1, p.long(5), breath > 0.3 ? 1 : 0.85, GOLD);
+  f.box(lx - w, top + 1 + p.long(5), w * 2 + 1, 1, 0);
+  for (let i = 0; i < 3; i++) {
+    const life = (t * 0.32 + i * 47) % 140;
+    if (life > 44) continue;
+    f.dot(lx + Math.round(Math.sin(life / 8 + i) * 3 * p.s) - i * 2, ly - 6 - life * p.s, life > 34 ? 0.5 : 0.75, GOLD);
   }
 }

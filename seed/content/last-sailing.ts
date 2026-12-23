@@ -6,53 +6,56 @@ export const lastSailing = passage({
   author: 'island-minutes',
   published: '2026-12-08',
   title: 'The Last Sailing',
-  standfirst: `An island council of nine must decide the future of an evening ferry that carries, on average, nine people. You
-    chair the meeting.`,
+  standfirst: `Nine councillors on a small island must decide the future of an evening ferry. On an average night, it
+    carries nine people. You lead the meeting.`,
   pillar: 'turning-points',
   domain: 'Island transport',
   setting: 'A small island council, October to April',
   stamp: 'SCENARIO',
   state: [
-    { key: 'reserve', label: 'Reserve', kind: 'number', initial: 120, prefix: '£', suffix: ',000', min: 0 },
+    { key: 'reserve', label: 'Savings', kind: 'number', initial: 120, prefix: '£', suffix: ',000', min: 0 },
     { key: 'support', label: 'Public support', kind: 'number', initial: 3, min: 0, max: 5 },
     { key: 'evening', label: 'Evening boat', kind: 'text', initial: 'Daily' },
-    { key: 'pupils', label: 'School roll', kind: 'number', initial: 31, min: 0 },
+    { key: 'pupils', label: 'Pupils at the school', kind: 'number', initial: 31, min: 0 },
   ],
   junctions: [
     {
       id: 'sc-1',
-      title: 'The quotation',
-      body: `The ferry company’s letter is two pages long and very courteous. From April the evening sailing will cost the council
-        £140,000 a year, up from £85,000. The boat needs a second crew under the new rest rules and there is no way round that.
+      title: 'The new price',
+      body: `The ferry company’s letter is two pages long and very polite. From April, the evening ferry will cost the
+        council £140,000 a year. Now it costs £85,000. New rules on rest mean that the boat needs a second crew.
 
-        The clerk has added a table. The evening boat carries nine passengers on an average night. In February it carried four.
-        That is about £43 a head, each way, for a council that has just stopped mowing the cemetery.
+        The clerk has added some numbers. The evening boat carries nine passengers on an average night. In February it
+        carried four. That is about £43 for each person, each way. This council has just stopped cutting the grass in the
+        cemetery to save money.
 
-        The clerk is new and good at her job, and does not know what everyone at the table knows, which is who the nine are. Two
-        work late shifts at the mainland hospital. One visits his wife in a care home. Several are children who stay on for
-        orchestra or football. On an island of six hundred, an average is a list of names.
+        The clerk is new and good at her job. But she does not know what everyone else at the table knows: who the nine
+        people are.
 
-        You have £120,000 in reserve, meant for the pier.`,
+        Two work late at the hospital on the mainland. One visits his wife in a care home. Several are children who stay
+        for orchestra or football. Only six hundred people live here. An average is really a list of names.
+
+        You have £120,000 in savings. It is meant for the pier.`,
       options: [
         {
-          label: 'Cut the evening boat to Fridays and Sundays',
-          outcome: `The saving is real and the pier is safe. By the next morning there is a sheet of paper on the shop door
-            headed ‘Who voted for this’, with nine lines ruled on it.`,
+          label: 'Run the evening boat only on Fridays and Sundays',
+          outcome: `You save real money, and the pier is safe. By the next morning there is a sheet of paper on the shop
+            door. It says ‘Who voted for this’, and it has nine empty lines.`,
           to: 'sc-2',
           split: 49,
           change: { evening: 'Fri & Sun', support: -1 },
         },
         {
-          label: 'Keep it for a year and pay the difference from the reserve',
-          outcome: `There is applause, which makes you uneasy. The engineer who inspects the pier asks whether anyone has read
-            his last letter.`,
+          label: 'Keep it for a year, and pay the extra from your savings',
+          outcome: `People clap, and that worries you. The engineer who checks the pier asks if anyone has read his last
+            letter.`,
           to: 'sc-3',
           split: 86,
           change: { reserve: -55, support: 1 },
         },
         {
-          label: 'Keep it and raise every fare, day and night, by a fifth',
-          outcome: `The cost is spread thinly over everybody and everybody feels it. The haulier who brings the island’s feed
+          label: 'Keep it, and raise every fare, day and night, by a fifth',
+          outcome: `Everyone pays a little more, and everyone notices. The driver who brings animal feed to the island
             asks for a public meeting.`,
           to: 'sc-2',
           split: 61,
@@ -64,39 +67,40 @@ export const lastSailing = passage({
     {
       id: 'sc-2',
       title: 'Nine passengers',
-      body: `Two hundred people come to the school hall, a third of the island. The chairs are the children’s, so everyone sits
-        with their knees up.
+      body: `Two hundred people come to the school hall. That is a third of the island. They sit on the children’s small
+        chairs with their knees up.
 
-        A farmer says what others have been saying in the shop. The day boat brings his feed and takes his lambs, the day boat
-        pays its way, and he is tired of buying orchestra lessons. Some people clap. The nurse who works lates stands up in her
-        uniform, because she is going straight to the pier. She says that if the evening boat goes she will take a flat on the
-        mainland, and her two boys will go with her. She says it without heat, as information.
+        A farmer says what others have been saying in the shop. The day boat brings his feed and takes his lambs. It pays
+        for itself. He is tired of paying for other people’s orchestra lessons. Some people clap.
 
-        The school has thirty-one pupils. Below twenty-five it loses a teacher.
+        Then a nurse stands up in her uniform, because she is going straight to work. She says that if the evening boat
+        stops, she will move to the mainland and take her two boys with her. She is not angry. She is just telling you.
 
-        Someone calls for a show of hands, now, tonight. You are chairing, so it is in your gift. A vote would be clear. It would
-        also be taken in front of the nurse, by her neighbours, about her.`,
+        The school has thirty-one pupils. If it has fewer than twenty-five, it loses a teacher.
+
+        Someone asks for a vote now, with raised hands. You are leading the meeting, so you decide. A vote would give a
+        clear answer. But the nurse’s neighbours would be voting about her, in front of her.`,
       options: [
         {
-          label: 'Take the vote tonight',
-          outcome: `A hundred and four to eighty-one for keeping an evening boat of some kind. It settles the matter. The farmer
-            and the nurse’s husband, who used to share a trailer, stop sharing it.`,
+          label: 'Hold the vote tonight, with raised hands',
+          outcome: `A hundred and four people want to keep some kind of evening boat. Eighty-one do not. That gives you an
+            answer. The farmer and the nurse’s husband used to share a trailer. They stop sharing it.`,
           to: 'sc-3',
           split: 48,
           change: { support: 1, pupils: -1 },
         },
         {
-          label: 'Refuse the vote and ask for written views within a fortnight',
-          outcome: `There is some booing. The letters, when they come, are longer and kinder than the meeting. One is from a girl
-            of eleven who has costed a minibus.`,
+          label: 'Refuse the vote, and ask people to write to you within two weeks',
+          outcome: `Some people boo. When the letters come, they are longer and kinder than the meeting. One is from a
+            girl of eleven. She has worked out the cost of a minibus.`,
           to: 'sc-3',
           split: 77,
           change: { support: -1 },
         },
         {
-          label: 'Adjourn, and publish who uses the boat and why, without names',
-          outcome: `The clerk is careful. It makes no difference: ‘one passenger visits a relative in residential care’ is a name.
-            He tells you that he does not mind. The list changes several people’s views.`,
+          label: 'End the meeting, then publish who uses the boat and why, without names',
+          outcome: `The clerk is careful, but it does not help. Everyone knows who ‘one passenger visits a relative in a
+            care home’ is. He tells you that he does not mind. The list changes several people’s minds.`,
           to: 'sc-3',
           split: 71,
           change: { support: 1 },
@@ -106,38 +110,42 @@ export const lastSailing = passage({
     {
       id: 'sc-3',
       title: 'The other boat',
-      body: `A man who runs wildlife trips in summer has an offer. He will take evening passengers in his launch, on request, for
-        £45,000 a year. It has twelve seats and a cabin with a heater. If nobody books, it doesn’t sail and you don’t pay.
+      body: `A man who runs wildlife trips in summer makes you an offer. He will carry evening passengers in his small
+        boat, when they ask, for £45,000 a year. It has twelve seats and a warm cabin. If nobody books, he does not sail
+        and you do not pay.
 
-        He is honest about the rest. The launch stops at force five, where the ferry goes on to seven. Last winter there were
-        forty-one evenings between those two numbers. There is no ramp, so a wheelchair would have to be lifted, and he would
-        rather not do that in the dark. He has one engine and one licence, and both are his own.
+        He is honest about the problems. His boat stops when the wind reaches force five. The ferry can sail up to force
+        seven. Last winter, the wind was between those two on forty-one evenings.
 
-        The ferry company says it will not hold the evening slot open while you experiment. If you let it go, the crew are
-        reassigned, and getting it back would take a year and a new tender.
+        There is no ramp. Someone would have to lift a wheelchair on board, and he does not want to do that in the dark.
+        He has one engine and one licence, and no one to replace him.
 
-        The man who visits his wife uses two sticks. He says he could manage the step if someone gave him an arm.`,
+        The ferry company will not wait while you try this. If you stop the evening ferry, it will take a year to get it
+        back.
+
+        The man who visits his wife walks with two sticks. He says he could manage the step if someone gave him an arm.`,
       options: [
         {
-          label: 'Take the launch and give up the ferry’s evening slot',
-          outcome: `For six weeks it is better than the ferry. It leaves when people are ready and he knows everyone’s name. Then
-            the clocks go back and people start with the forecast. The ferry will still come out for a large party, at a price.`,
+          label: 'Take the small boat, and give up the evening ferry',
+          outcome: `For six weeks it is better than the ferry. It leaves when people are ready, and he knows everyone’s
+            name. Then winter comes, and people start every plan with the weather forecast. The ferry will still come for
+            a large group, but you have to pay.`,
           to: 'sc-4',
           split: 57,
           change: { evening: 'Launch', reserve: 20 },
         },
         {
-          label: 'Keep the ferry, but only on the evenings people depend on most',
-          outcome: `You settle on four evenings and spend a long night choosing which four. The orchestra moves to a Tuesday. The
-            hospital does not move anything.`,
+          label: 'Keep the ferry, but only on the evenings people need most',
+          outcome: `You agree on four evenings, and spend a long night choosing which four. The orchestra moves to a
+            Tuesday. The hospital does not move anything.`,
           to: 'sc-4',
           split: 82,
           change: { evening: 'Four a week', reserve: -20 },
         },
         {
-          label: 'Keep the ferry every evening and delay the pier again',
-          outcome: `The engineer sends a third letter. It has a photograph in it, and the photograph has a ruler in it, to show
-            the width of the crack.`,
+          label: 'Keep the ferry every evening, and delay the pier again',
+          outcome: `The engineer sends a third letter with a photograph. He has put a ruler in the picture to show how
+            wide the crack is.`,
           to: 'sc-4',
           split: 45,
           change: { evening: 'Daily', reserve: -45, support: 1 },
@@ -147,39 +155,43 @@ export const lastSailing = passage({
     {
       id: 'sc-4',
       title: 'Force six',
-      body: `It is a Thursday in December and you are washing up when the telephone goes. Fourteen children and a teacher are on
-        the mainland quay after a concert. The wind has got up faster than forecast. The skipper on tonight says it is right on
-        the line. He could go now, within the next twenty minutes, or not at all.
+      body: `It is a Thursday in December. You are washing the dishes when the phone rings.
 
-        He isn’t asking permission. Whether to sail is his decision alone, in law and by long custom, and nobody would respect
-        you for trying to take it from him. He has rung because putting fifteen people in a hotel costs money that only you can
-        release tonight.
+        Fourteen children and a teacher are waiting on the mainland after a concert. The wind has become strong faster
+        than anyone expected. Tonight’s captain says it is right at the limit. He can sail in the next twenty minutes, or
+        not at all.
 
-        He does not seem to know who is waiting. He says ‘a party’. The teacher has told you that one of the younger ones is
-        crying, and that the parents are ringing her one after another to ask if the boat is coming.
+        He is not asking for permission. By law, only the captain decides if a boat sails, and nobody would respect you
+        for trying to decide for him. He has called because fifteen people will need a hotel, and only you can approve the
+        money tonight.
 
-        Anything you add will be true, and he will be carrying it when he looks at the water.`,
+        He does not seem to know who is waiting. He says ‘a group’.
+
+        The teacher has told you that one of the younger children is crying. Parents keep calling her to ask if the boat
+        is coming.
+
+        Anything you tell him will be true. He will also be thinking about it when he looks at the water.`,
       options: [
         {
-          label: 'Release the money for the hotel and say nothing else',
-          outcome: `‘Right,’ he says. ‘Then I’ll not go.’ He sounds relieved. The parents are not. In the morning the sea is flat
-            and shining and several of them mention it to you.`,
+          label: 'Approve the hotel money, and say nothing else',
+          outcome: `‘Right,’ he says. ‘Then I won’t go.’ He sounds relieved. The parents are not. In the morning the sea
+            is flat and bright, and several of them mention it to you.`,
           to: 'sc-5',
           split: 81,
           change: { reserve: -2, support: -1 },
         },
         {
-          label: 'Release the money, and tell him it is fourteen children',
-          outcome: `A long breath on the line. ‘You might have let me decide first,’ he says. He doesn’t sail. He tells you in
-            spring that he very nearly did, and that he thinks about it.`,
+          label: 'Approve the money, and tell him that it is fourteen children',
+          outcome: `He is silent for a moment. ‘You could have let me decide first,’ he says. He does not sail. In spring
+            he tells you that he almost did, and that he still thinks about it.`,
           to: 'sc-5',
           split: 66,
           change: { reserve: -2 },
         },
         {
-          label: 'Tell him the money is there either way, and ask what he needs from you',
-          outcome: `‘Ring the parents,’ he says, ‘so that nobody rings me.’ You make fifteen calls. He watches the water for ten
-            more minutes, by himself, and ties up.`,
+          label: 'Tell him the money is there either way, and ask how you can help',
+          outcome: `‘Call the parents,’ he says, ‘so that nobody calls me.’ You make fifteen calls. He watches the water
+            alone for ten more minutes. Then he ties up the boat.`,
           to: 'sc-5',
           split: 72,
           change: { reserve: -2, support: 1 },
@@ -189,41 +201,42 @@ export const lastSailing = passage({
     },
     {
       id: 'sc-5',
-      title: 'The spring ledger',
-      body: `In April the clerk brings a new table. She has learnt a great deal over the winter and this one has fewer averages in
-        it.
+      title: 'The spring numbers',
+      body: `In April the clerk brings new numbers. She has learned a lot over the winter, and this time there are fewer
+        averages.
 
-        Two families have left, and one has come. Nobody can say that the boat did it: one couple separated, and one had always
-        meant to go. The school is nearer to losing its teacher. The nurse is still here, for the moment. The pier will need
-        something done within three years.
+        Two families have left and one has arrived. Nobody can prove that the boat was the reason. One couple separated,
+        and the other family had always planned to go. The school is closer to losing its teacher. The nurse is still
+        here, for now. The pier needs work within three years.
 
-        The ferry company, asked to tender afresh, offers a seven-year contract at a fixed price, or two years at a lower price with no promises after
-        that. And a group has met in the back room of the hotel with a different idea: buy a second-hand boat, train six
-        islanders and run the evening service as a community company. It would take most of what you have, and it would be yours
-        when it broke down.
+        The ferry company offers two contracts. One is for seven years at a fixed price. The other is for two years at a
+        lower price, with no promises after that.
 
-        You will not be in the chair in seven years. Someone in this room who is now fourteen might be.`,
+        A group of islanders has another idea. They want to buy a used boat, train six local people and run the evening
+        service themselves. It would use most of your savings. If the boat broke, it would be your problem.
+
+        You will not lead this council in seven years. Someone who is fourteen now might.`,
       options: [
         {
           label: 'Sign for seven years at the fixed price',
-          outcome: `Nobody has to come to another meeting in that hall for a long time. A family from the mainland reads the
-            timetable, sees that it runs to 2034 and buys the old schoolhouse.`,
+          outcome: `Nobody has to come to another meeting in that hall for a long time. A family on the mainland reads the
+            timetable and sees that it runs until 2034. They buy the old schoolhouse.`,
           to: 'sc-6',
           split: 76,
           change: { reserve: -30, pupils: 2, evening: 'Seven years' },
         },
         {
-          label: 'Sign for two years and keep the difference for the pier',
-          outcome: `It is prudent and everyone can see that it is. People begin to say ‘while we’ve still got the boat’, without
-            noticing that they say it.`,
+          label: 'Sign for two years, and save the difference for the pier',
+          outcome: `It is a careful choice, and everyone can see that. People start to say ‘while we still have the boat’.
+            They do not notice that they are saying it.`,
           to: 'sc-6',
           split: 58,
           change: { reserve: 15, pupils: -2, evening: 'Two years' },
         },
         {
-          label: 'Back the community boat',
-          outcome: `She is thirty years old and called *Margaret Ann*. Forty people turn up to paint her. On her second evening an
-            injector fails, and four of the forty know how to change it.`,
+          label: 'Support the islanders’ own boat',
+          outcome: `She is thirty years old and her name is *Margaret Ann*. Forty people come to paint her. On her second
+            evening a part of the engine fails. Four of the forty know how to change it.`,
           to: 'sc-6',
           split: 69,
           change: { reserve: -60, support: 1, evening: 'Community' },
@@ -237,38 +250,41 @@ export const lastSailing = passage({
     {
       id: 'sc-6',
       title: 'What the minutes say',
-      body: `The clerk sends you the draft minutes for the whole business, October to April, to approve before they go into the
-        bound book. They are accurate. They run to eleven pages, and a stranger could read them without learning that anyone had
-        been upset.
+      body: `The clerk sends you the minutes, the official record of every meeting from October to April. You must approve
+        them before they go into the council’s book.
 
-        The motion is there and so is the vote. The figure of nine passengers is there, twice. The nurse appears as ‘a member of
-        the public’. The night of the concert is a line under Finance: ‘emergency accommodation, £1,870’.
+        They are correct. They are eleven pages long. A stranger could read them and never learn that anyone was upset.
 
-        The book goes back to 1894. You have used it yourself. When you were new you looked up the winter the steamer was
-        withdrawn, hoping to find out how they had decided, and found a motion, a vote and the price of coal.
+        They record the proposal and the vote. They mention the nine passengers twice. The nurse is ‘a member of the
+        public’. The night of the concert is one line about money: ‘emergency hotel rooms, £1,870’.
 
-        Someone will open this one in the same spirit. They will probably be facing something like it. The clerk says, fairly,
-        that minutes record decisions and are not a memoir, and that anything you add can be quoted against the council.`,
+        The book goes back to 1894. When you were new, you looked up the winter when the island lost its steamship. You
+        wanted to know how the council had decided. You found a proposal, a vote and the price of coal.
+
+        One day someone will open this book for the same reason. They will probably have a similar problem.
+
+        The clerk makes a fair point. Minutes record decisions, not feelings. And people can use anything you add against
+        the council.`,
       options: [
         {
-          label: 'Approve them as they stand',
-          outcome: `They are bound in green like the others. In 2051 a councillor looks for the reasoning and finds a motion, a
-            vote and the price of a hotel.`,
+          label: 'Approve them as they are',
+          outcome: `They go into a green book like all the others. In 2051 a councillor looks for the reasons. She finds a
+            proposal, a vote and the price of a hotel.`,
           to: null,
           split: 34,
         },
         {
-          label: 'Add a page setting out the arguments, including those that lost',
-          outcome: `The clerk makes you cut the adjectives. The farmer reads his own case, fairly put, and says it is the first
-            time anyone has got it right.`,
+          label: 'Add a page with all the arguments, including the ones that lost',
+          outcome: `The clerk makes you remove the emotional words. The farmer reads his own argument, explained fairly.
+            He says that nobody has ever got it right before.`,
           to: null,
           split: 107,
           change: { support: 1 },
         },
         {
-          label: 'Leave the minutes alone and write your own account for the archive',
-          outcome: `You put in the nurse’s uniform, the ruler and the skipper’s long breath. You mark it closed for thirty years,
-            and then wonder whom you are protecting.`,
+          label: 'Leave the minutes alone, and write your own account for the archive',
+          outcome: `You write about the nurse’s uniform, the ruler in the photograph and the captain’s silence. You mark
+            it private for thirty years. Then you wonder who you are protecting.`,
           to: null,
           split: 62,
         },

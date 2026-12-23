@@ -5,10 +5,10 @@ import { defineFeature, HOUSE, webRefs } from '../feature';
 
 export const debrief = defineFeature({
   id: 'debrief',
-  version: 1,
+  version: 2,
   name: 'Path Debrief',
-  blurb: 'A short, private reading of the way you went: what you tended to protect, what you gave up for it, and where you left the crowd.',
-  action: 'Read my path back to me',
+  blurb: 'See what your choices have in common: what you tried to protect, what you gave up and where you differed from most readers. Only you can see it.',
+  action: 'Describe my path',
   audience: 'reader',
   maxTokens: 4000,
   effort: 'medium',
@@ -28,10 +28,10 @@ Use only the figures supplied for how others chose. Give two or three trade-offs
 
 export const glossary = defineFeature({
   id: 'glossary',
-  version: 2,
+  version: 3,
   name: 'Reading Notes',
-  blurb: 'Plain-English notes on the trade terms and background in this step, kept to a few lines.',
-  action: 'Explain the terms',
+  blurb: 'Short, simple explanations of the difficult words in this step.',
+  action: 'Explain the difficult words',
   audience: 'reader',
   maxTokens: 3000,
   effort: 'low',
@@ -50,9 +50,9 @@ Explain the words, not the story: say nothing about what is really going on here
 
 export const meaning = defineFeature({
   id: 'search',
-  version: 1,
+  version: 2,
   name: 'Search by Meaning',
-  blurb: 'Widens a search to entries that share the idea but not the words. Ordinary full-text search always works without it.',
+  blurb: 'Finds stories about the same idea, even if they use different words. Normal search works without it.',
   action: 'Search by meaning',
   audience: 'reader',
   maxTokens: 1500,
@@ -66,9 +66,9 @@ Your task: help a full-text search find entries that match the idea behind a que
 
 export const triage = defineFeature({
   id: 'triage',
-  version: 1,
+  version: 2,
   name: 'Moderation Triage',
-  blurb: 'Summarises a submission for a human reviewer and points to signs of bulk machine text, abuse or the wrong type of story. It never approves or rejects.',
+  blurb: 'Gives the reviewer a short summary and points out possible problems, such as spam, abuse or the wrong type of story. It never decides.',
   action: 'Summarise for review',
   audience: 'admin',
   maxTokens: 4000,

@@ -74,7 +74,7 @@ describe('Dead-End & Loop Validator', () => {
     const blank = samplePassage('v');
     for (const c of blank.junctions[2]!.choices) Object.assign(c, { label: '', next: null, ending: false });
     const about = validatePassage(blank).filter((i) => i.junctionId === blank.junctions[2]!.id && i.level === 'error');
-    expect(about.map((i) => i.message)).toEqual(['Step 3 has no choices yet. Add two, or mark it as an ending.']);
+    expect(about.map((i) => i.message)).toEqual(['Step 3 has no choices yet. Add two, or say that the story ends here.']);
   });
   it('reminds LIVED REPORT authors about privacy and spots contact details', () => {
     expect(broken((d) => (d.stamp = 'LIVED REPORT'))).toContain('privacy-reminder');

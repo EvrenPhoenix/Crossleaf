@@ -12,9 +12,9 @@ import { IssueList } from './studio';
 
 export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; week: Week; q: string }) => (
   <div class="column page">
-    <div class="page-head"><div><h1>Moderation desk</h1>
+    <div class="page-head"><div><h1>Moderation</h1>
     <p class="hint">
-      In the last seven days {plural(p.week.readers, 'reader')} began {plural(p.week.started, 'walk')} and finished {p.week.finished}. {plural(p.week.joined, 'person', 'people')} joined.
+      In the last seven days {plural(p.week.readers, 'reader')} started {plural(p.week.started, 'story', 'stories')} and finished {p.week.finished}. {plural(p.week.joined, 'person', 'people')} joined.
     </p></div></div>
     <section>
       <h2>Reports <span class="n">{p.reports.length}</span></h2>
@@ -22,11 +22,11 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
         <ul class="lines">
           {p.reports.map((r) => (
             <li>
-              <a href={`/moderation/${r.type}/${r.targetId}`}>{r.title ?? 'A deleted entry'}</a>
+              <a href={`/moderation/${r.type}/${r.targetId}`}>{r.title ?? 'A deleted story'}</a>
               <span class="meta">{REPORT_REASONS[r.reason]}, {formatDate(r.createdAt)}</span>
               {r.detail && <p>{r.detail}</p>}
               <form method="post" action={`/moderation/report/${r.id}`} class="row">
-                <button class="btn" name="status" value="upheld">Uphold</button>
+                <button class="btn" name="status" value="upheld">Accept report</button>
                 <button class="quiet" name="status" value="dismissed">Dismiss</button>
               </form>
             </li>
@@ -61,7 +61,7 @@ export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports
           </li>
         ))}
       </ul>
-      <p class="hint">Trusted authors have a higher weekly allowance. Their work is still reviewed. Suspending someone signs them out and keeps them out.</p>
+      <p class="hint">Trusted writers can send more each week. We still read their work first. If you suspend someone, we sign them out and they cannot sign in again.</p>
     </Panel>
     <Panel title="Recent decisions" note={p.log.length}>
       {p.log.length ? (
@@ -90,12 +90,12 @@ export const ReviewView = (p: {
   return (
     <div class="column">
       <article class="read">
-        <p><a class="quiet" href="/moderation">Back to the moderation desk</a></p>
+        <p><a class="quiet" href="/moderation">Back to moderation</a></p>
         <h1>{p.title}</h1>
         <p class="meta"><StampMark stamp={stamp} /> by <a href={`/u/${p.author.handle}`}>{p.author.name}</a>, {doc?.aiDisclosure ?? p.junction!.card.aiDisclosure}. Status: {p.status}.</p>
         {p.reports.map((r) => <p class="notice"><strong>{REPORT_REASONS[r.reason]}.</strong> {r.detail}</p>)}
         <div class="panels">
-          <Panel title="Automatic checks" note={p.issues.length || 'Clear'}>{p.issues.length ? <IssueList issues={p.issues} /> : <p>Every route reaches an ending and nothing is missing.</p>}</Panel>
+          <Panel title="Automatic checks" note={p.issues.length || 'Clear'}>{p.issues.length ? <IssueList issues={p.issues} /> : <p>Nothing is missing. Every path has an ending.</p>}</Panel>
           <AiTool ai={p.ai} feature="triage" fields={p.type === 'passage' ? { passage: p.id } : { fork: p.id }} signedIn />
         </div>
         {doc && (
@@ -125,7 +125,7 @@ export const ReviewView = (p: {
       <section class="verdict">
         <h2>Your decision</h2>
         <form method="post" action={`/moderation/${p.type}/${p.id}`}>
-          <Field label="Note to the author" name="note" rows={4} maxlength={600} hint="Needed when returning or hiding. Be specific and kind." />
+          <Field label="Note to the author" name="note" rows={4} maxlength={600} hint="You must write a note if you return or hide a story. Be clear and kind." />
           <div class="row">
             {p.status !== 'published' && <button class="btn primary" name="decision" value="publish">Publish</button>}
             {p.status === 'pending' && <button class="btn" name="decision" value="return">Return to author</button>}
@@ -139,14 +139,14 @@ export const ReviewView = (p: {
 
 export const ReportView = (p: { type: string; id: string; title: string; error?: string }) => (
   <div class="column task"><div class="task-card">
-    <h1>Report an entry</h1>
-    <p>About ‘{p.title}’. A person will read this. You do not need an account, and the author is not told who reported it.</p>
+    <h1>Report a story</h1>
+    <p>You are reporting ‘{p.title}’. A person will read your report. You do not need an account, and we do not tell the writer who you are.</p>
     {p.error && <div class="problems" role="alert"><p>{p.error}</p></div>}
     <form method="post" action="/report">
       <input type="hidden" name="type" value={p.type} />
       <input type="hidden" name="id" value={p.id} />
       <Select label="What is wrong?" name="reason" options={Object.entries(REPORT_REASONS)} />
-      <Field label="Anything that would help us" name="detail" rows={4} maxlength={1000} hint="Quote the words concerned if you can. Please leave out your own personal details." />
+      <Field label="What should we know?" name="detail" rows={4} maxlength={1000} hint="If you can, copy the words that are a problem. Do not include your own personal details." />
       <button class="btn primary">Send report</button>
     </form>
   </div></div>

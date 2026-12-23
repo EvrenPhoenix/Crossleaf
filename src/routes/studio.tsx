@@ -32,7 +32,7 @@ async function workOf(c: Ctx): Promise<Work[]> {
   ].toSorted((a, b) => b.updatedAt - a.updatedAt);
 }
 
-const ABOUT = { section: 'studio', description: 'Write a short story that stops at a choice, or add your own branch to one that is already here.' } as const;
+const ABOUT = { section: 'studio', description: 'Write a short story with choices, or add your own version to a story on this site.' } as const;
 
 /** A blank Passage is ready to type into at once. Nothing is stored until the author has written something. */
 studio.get('/studio', async (c) => {
@@ -186,7 +186,7 @@ studio.post('/studio/fork', async (c) => {
   const parent = await openParent(c, body.from);
   const n = choiceNumber(body.choice, parent);
   const { doc, issues } = forkFromForm(body, null);
-  if (!parent) issues.unshift({ level: 'error', code: 'parent', message: 'Choose the story you are branching from.' });
+  if (!parent) issues.unshift({ level: 'error', code: 'parent', message: 'Choose the story you want to add to.' });
   if (!doc.body) issues.push({ level: 'error', code: 'body', message: 'Say what happened in your case.' });
   if (!parent || issues.length) return forkPage(c, { parent, choiceNumber: n, doc, issues });
   const user = c.get('user')!;
@@ -210,7 +210,7 @@ async function afterSave(c: Ctx, id: string, intent: ForkForm['intent']) {
   const doc = forkDoc(record);
   const again = (issues: Issue[], status?: 429) => forkPage(c, { record, parent, choiceNumber: null, doc, issues, status, notice: 'Saved as a draft.' });
   const issues = validateFork(doc);
-  if (!record.fork!.parent) issues.unshift({ level: 'error', code: 'parent', message: 'The story this branched from is no longer there.' });
+  if (!record.fork!.parent) issues.unshift({ level: 'error', code: 'parent', message: 'The story you added this to is no longer here.' });
   if (hasErrors(issues)) return again(issues);
   const refused = await spendSubmission(c.env.DB, c.get('user')!, 'fork');
   if (refused) {
@@ -300,7 +300,7 @@ export async function ownPassage(c: Ctx, id: string): Promise<PassageRecord | nu
 studio.post('/studio/passage', async (c) => {
   const title = (await readForm(c, { title: line(120) })).title.trim();
   const user = c.get('user')!;
-  const refused = await spend(c, `create:${user.id}`, RATES.create, 'That is a lot of new drafts for one day. Please finish one of those first.');
+  const refused = await spend(c, `create:${user.id}`, RATES.create, 'You have started a lot of drafts today. Please finish one of them first.');
   if (refused) return refused;
   return c.redirect(`/studio/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
 });
@@ -308,7 +308,7 @@ studio.post('/studio/passage', async (c) => {
 studio.get('/studio/passage/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
-  return page(c, { title: passage.doc.title || 'Untitled Passage', section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} />);
+  return page(c, { title: passage.doc.title || 'Untitled story', section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} />);
 });
 
 studio.post('/studio/passage/:id/withdraw', async (c) => {

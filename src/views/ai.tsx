@@ -90,7 +90,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
         <>
           <p>{r.summary}</p>
           <Notes items={r.notes.slice(0, 8).map((n) => ({ head: n.where, tag: n.kind, lines: [n.concern, n.question] }))} />
-          {r.strongest && <p>Strongest: {r.strongest}</p>}
+          {r.strongest && <p>Best part: {r.strongest}</p>}
         </>
       );
     }
@@ -100,7 +100,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
         <>
           <p>{r.summary}</p>
           <Notes items={r.findings.slice(0, 12).map((n) => ({ head: n.where, tag: n.severity, lines: [n.problem, n.reason] }))} />
-          <Nothing list={r.findings}>No contradictions found.</Nothing>
+          <Nothing list={r.findings}>We found no contradictions.</Nothing>
         </>
       );
     }
@@ -118,7 +118,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
       const r = raw as Out<typeof studio.citations>;
       return (
         <>
-          <p><strong>The stamp {r.stampVerdict === 'doubtful' ? 'is doubtful' : r.stampVerdict}.</strong> {r.summary}</p>
+          <p><strong>{{ fits: 'The type of story fits.', doubtful: 'The type of story may be wrong.', 'does not fit': 'The type of story does not fit.' }[r.stampVerdict]}</strong> {r.summary}</p>
           <Notes items={r.claims.slice(0, 14).map((n) => ({ head: n.where, tag: n.status, lines: [n.claim, n.advice], refs: <Refs web={n.web} sources={sources} /> }))} />
           {r.sourceProblems.length > 0 && <ul>{r.sourceProblems.slice(0, 8).map((s) => <li>{s}</li>)}</ul>}
         </>
@@ -148,7 +148,7 @@ function body(feature: string, raw: unknown, sources: WebSource[]) {
               </li>
             ))}
           </ul>
-          <Nothing list={r.suggestions}>Nothing in the atlas is a close enough match yet.</Nothing>
+          <Nothing list={r.suggestions}>We found no similar stories yet.</Nothing>
         </>
       );
     }

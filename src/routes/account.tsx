@@ -48,7 +48,7 @@ const NOTICES: Record<string, string> = {
   renamed: 'Username changed.',
   added: 'New passkey added.',
   removed: 'Passkey removed.',
-  ended: 'Signed out there.',
+  ended: 'We signed that browser out.',
 };
 async function accountPage(c: Ctx, p: { error?: string; notice?: string } = {}) {
   const user = c.get('user')!;
@@ -75,7 +75,7 @@ account.post('/account/profile', async (c) => {
   const body = await readForm(c, { name: line(60), bio: line(300), email: line(200) });
   const user = c.get('user')!;
   const email = body.email.trim() || null;
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return accountPage(c, { error: 'That email address does not look right.' });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return accountPage(c, { error: 'Please check the email address. It does not look right.' });
   await updateProfile(c.env.DB, user.id, { name: body.name.trim() || user.handle, bio: body.bio.trim(), email });
   return c.redirect('/account?done=saved', 303);
 });
@@ -125,7 +125,7 @@ account.get('/account/export.md', async (c) => {
       ),
     ),
   ];
-  return c.body(parts.join('\n---\n\n') || 'Nothing written yet.\n', 200, {
+  return c.body(parts.join('\n---\n\n') || 'You have not written anything yet.\n', 200, {
     'content-type': 'text/markdown; charset=utf-8',
     'content-disposition': `attachment; filename="${user.handle}-writing.md"`,
   });

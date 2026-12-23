@@ -33,6 +33,9 @@ export const formatDate = (ms: number) => longDate.format(ms);
 /** Tuesday 22 December 2026 */
 export const formatDay = (ms: number) => `${weekday.format(ms)} ${longDate.format(ms)}`;
 
+/** A choice or step number as it is printed: 01, 02, 03. */
+export const numbered = (n: number) => String(n).padStart(2, '0');
+
 export const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 

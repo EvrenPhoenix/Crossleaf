@@ -36,7 +36,7 @@ export const requireToken: MiddlewareHandler<App> = async (c, next) => {
   if (!SAFE.includes(c.req.method)) {
     let sent: unknown = c.req.header(TOKEN_HEADER);
     if (!sent && FORM.test(c.req.header('content-type') ?? '')) sent = (await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>))[TOKEN_FIELD];
-    if (typeof sent !== 'string' || !(await safeEqual(sent, await csrfToken(c)))) throw new BadRequest('This page had been open for a while and has gone stale. Go back, reload it and try again. Nothing was changed.');
+    if (typeof sent !== 'string' || !(await safeEqual(sent, await csrfToken(c)))) throw new BadRequest('This page was open for too long. Go back, reload it and try again. We have not changed anything.');
   }
   await next();
 };

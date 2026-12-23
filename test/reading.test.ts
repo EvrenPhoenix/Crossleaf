@@ -21,8 +21,8 @@ describe('first-visit splits', () => {
     expect(await picks()).toBe(1);
 
     const page = await b.text(`/p/${SLUG}/1`);
-    expect(page).toContain('n = 181 first visits, of which 180 illustrative seed');
-    expect(page).toContain('Nobody loses a drop');
+    expect(page).toContain('Based on 181 first choices, 180 of them illustrative');
+    expect(page).toContain('Nobody loses any water');
     expect(await b.text('/j/ls-1/o/2')).not.toMatch(/\d+% of [\d,]+ first-time readers[^,]/);
     // The same Junction met on its own page is still the same Junction.
     await b.post('/j/ls-1/choose', { choice: 'ls-1-c' });
@@ -38,8 +38,8 @@ describe('first-visit splits', () => {
   it('holds back the outcomes until a choice is made', async () => {
     const page = await new Browser().text(`/p/${SLUG}/1`);
     expect(page).toContain('Shut the streets off in turn');
-    expect(page).not.toContain('falls off a ledge');
-    expect(page).not.toContain('first visits');
+    expect(page).not.toContain('the line on the meter suddenly drops');
+    expect(page).not.toContain('first choices');
   });
 
   it('sets no cookie for somebody who only reads', async () => {

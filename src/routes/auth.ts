@@ -69,7 +69,7 @@ auth.post('/api/auth/register/finish', async (c) => {
   const input = await body(c, answer);
   const { limit, window } = RATES.register;
   const key = `register:${await addressKey(c)}`;
-  if (!(await allow(c.env.DB, key, limit, window))) throw new AuthError(429, 'Too many accounts have been made from this connection today.', untilNext(window));
+  if (!(await allow(c.env.DB, key, limit, window))) throw new AuthError(429, 'People have made too many accounts from this connection today. Please try again tomorrow.', untilNext(window));
   const session = await newSession(c);
   try {
     const { userId, recoveryKey } = await getAuthProvider(c.env).register.finish(authContext(c), created(input), session.insert);

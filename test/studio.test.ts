@@ -141,7 +141,7 @@ describe('Passage composer', () => {
 describe('the desk', () => {
   it('shows a week of totals and nothing about anybody in particular', async () => {
     await new Browser().choose('the-listening-stick', 1, 'ls-1-a');
-    expect((await admin.text('/moderation')).replace(/<!--.*?-->/g, '')).toContain('1 reader began 1 walk and finished 0. 2 people joined.');
+    expect((await admin.text('/moderation')).replace(/<!--.*?-->/g, '')).toContain('1 reader started 1 story and finished 0. 2 people joined.');
   });
 });
 
@@ -175,12 +175,12 @@ describe('exports', () => {
     const fork = last(await author.post('/studio/fork', { ...FORK, intent: 'save' }));
     const forkFile = (await (await author.get(`/studio/fork/${fork}/export.json`)).json()) as { content: { document: unknown } };
     expect(forkDocSchema.parse(forkFile.content.document)).toMatchObject({ title: FORK.title, type: 'CONTRADICTS' });
-    expect(await author.text(`/studio/fork/${fork}/export.md`)).toContain('- Contradicts: Two sounds');
+    expect(await author.text(`/studio/fork/${fork}/export.md`)).toContain('- Disagrees with: Two sounds');
   });
   it('writes Markdown with constraints, choices, routes, dates and sources', () => {
     const md = passageToMarkdown(broadStreet.doc, { author: 'Record Office', status: 'published', publishedAt: Date.UTC(2026, 11, 11), url: 'https://atlas.test/p/x' });
     expect(md).toMatch(/^# Broad Street, September 1854\n/);
-    for (const part of ['- Type of story: Documented', 'published, 11 December 2026', '- The pump: In use', '### Choice 2: Set the water aside', 'Leads to ‘Eighty-three doors’', 'On record', '[^1]: On the Mode of Communication of Cholera']) {
+    for (const part of ['- Type of story: Documented', 'published, 11 December 2026', '- The pump: In use', '### Choice 2: Set the water aside', 'Leads to ‘Eighty-three doors’', 'What really happened', '[^1]: On the Mode of Communication of Cholera']) {
       expect(md).toContain(part);
     }
     expect(md).not.toMatch(/undefined|\[object|NaN/);

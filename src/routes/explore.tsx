@@ -53,7 +53,7 @@ explore.get('/explore', limited('RL_SEARCH', (c) => !!c.req.query('q')), async (
     c,
     {
       title: q ? `‘${q}’` : 'Explore',
-      description: 'Search every story, step and Fork, or browse where readers divided.',
+      description: 'Search every story, or see where readers disagreed.',
       section: 'explore',
       canonical: '/explore',
       noindex: !!q,

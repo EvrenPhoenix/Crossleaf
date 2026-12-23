@@ -17,13 +17,13 @@ export function renderDigest(d: { site: { name: string; origin: string }; name: 
   const text = [
     `Hello ${d.name},`,
     '',
-    `Here is the week at ${name}, from ${formatDate(d.since)}.`,
+    `Here is what is new on ${name} since ${formatDate(d.since)}.`,
     '',
-    ...section('NEW PASSAGES', d.passages.flatMap((p) => [`${p.title} (${stampText(p)})`, p.standfirst, `${origin}/p/${p.slug}`, ''])),
+    ...section('NEW STORIES', d.passages.flatMap((p) => [`${p.title} (${stampText(p)})`, p.standfirst, `${origin}/p/${p.slug}`, ''])),
     ...section('NEW FORKS', d.forks.flatMap((f) => [`${f.title} (${stampText(f)})`, `${origin}/j/${f.id}`, ''])),
-    ...section('WHERE YOU LEFT OFF', d.unfinished.map((u) => `${u.title}: ${origin}/p/${u.slug}`)),
-    ...(d.passages.length || d.forks.length ? [] : ['Nothing new was published this week.', '']),
-    `You asked for this digest. To stop it, visit ${origin}/library#digest.`,
+    ...section('STORIES YOU HAVE NOT FINISHED', d.unfinished.map((u) => `${u.title}: ${origin}/p/${u.slug}`)),
+    ...(d.passages.length || d.forks.length ? [] : ['There are no new stories this week.', '']),
+    `You asked us for this email. To stop it, go to ${origin}/library#digest.`,
   ].join('\n');
   return { subject: `${name}: the week in decisions`, text };
 }
