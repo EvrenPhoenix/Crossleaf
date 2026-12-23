@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 // Builds the browser code: hashed CSS, JavaScript and fonts in dist/client, plus the manifest the Worker imports.
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';

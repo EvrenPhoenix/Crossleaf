@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * Progressive enhancement for the whole site. Every feature here has a plain HTML equivalent: forms post and
  * links navigate without it. This makes the transitions instant and adds shortcuts, the drawer and copying.

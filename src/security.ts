@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 import type { MiddlewareHandler } from 'hono';
 import { type App, resolveSite } from './context';
 import { randomToken } from './lib/crypto';

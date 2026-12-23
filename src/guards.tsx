@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 import type { MiddlewareHandler } from 'hono';
 import type { App, Ctx } from './context';
 import { allow, ipKey } from './db/limits';

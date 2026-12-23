@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /** Passkeys in the browser: registering, signing in, recovering an account and managing it. */
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { extractKey, isKey, normaliseKey } from '../src/lib/recovery-key';

@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * The one place for brand and policy values. The name and base URL can also be overridden
  * at runtime through APP_NAME and APP_BASE_URL, so a rebrand needs no code change.

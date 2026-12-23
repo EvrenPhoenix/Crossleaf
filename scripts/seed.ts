@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * Compiles seed/content into one SQL file of upserts. It is safe to run any number of times: IDs and dates are
  * fixed, reader counts are never touched and an entry that a moderator has since hidden stays hidden.
