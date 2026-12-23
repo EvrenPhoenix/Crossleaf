@@ -2,7 +2,7 @@
 
 ### [Read it live at crossleaf.assistant-service.workers.dev](https://crossleaf.assistant-service.workers.dev)
 
-Crossleaf publishes short stories that stop at a hard decision. You choose, then see what happened and what other readers did. You can also read how the same moment went for someone else. There are no feeds, scores, comments or adverts, and only writing needs an account.
+Crossleaf publishes short stories that stop at a hard decision. You choose, then see what happened and what other readers did. You can also read how the same moment went for someone else. There are no feeds, scores, comments or adverts, and only publishing needs an account.
 
 ## Ownership & Public Access Notice
 
@@ -15,7 +15,7 @@ Unsolicited pull requests are not accepted. For written permission, email [evren
 ## What is in it
 
 - **Step**: a single moment, usually 40 to 250 words, with two to four defensible choices. The code calls it a junction.
-- **Passage**: 3 to 12 steps, five to ten minutes. Choices change up to five declared constraints.
+- **Passage**: 2 to 12 steps, counting the ending. Choices change up to five declared constraints.
 - **Fork**: another author's 'in my case it went differently', attached to the exact step where it parts.
 
 It runs on one Cloudflare Worker, one D1 database and static assets. It needs no API key, email service or other third party.
@@ -70,7 +70,7 @@ The decisions that shaped it:
 - **Movement is calm and cheap.** `client/styles/motion.css` holds all of it. Entrances take 550 to 850 ms and settle slowly, controls answer in about 240 ms, and only `transform`, `opacity` and `clip-path` ever change. A test checks this. Readers who ask for reduced motion get none.
 - **The words are plain.** Sentences are short, active and in everyday British English, without losing facts or weight. The same rule is in the AI instructions in `src/ai/feature.ts`.
 - **A walk is a list of choices.** State is replayed from that list each time, so Rewind is just a shorter list. Effects and conditions are data picked from fixed operations; nothing an author writes is ever evaluated.
-- **Writing starts with one box.** `client/composer.tsx` shows a title, one step and three buttons. Constraints, sources and checks wait in a drawer. Every rule a draft can break is written in `src/lib/validator.ts` as a sentence an author can act on, and choosing it goes to the box concerned.
+- **Writing reads like the story.** `client/composer.tsx` is one page, top to bottom: what happens, what a person could do, what comes of it and how it ends. Steps join themselves up (`src/lib/draft.ts`), so a branch is something an author can ask for and never has to arrange. The summary, the type of story and its sources are asked for only at 'Publish', and everything else waits under 'Options' or 'More tools'. A visitor can start without an account: the story stays in their browser and moves to their account when they sign in. Every rule a draft can break is written in `src/lib/validator.ts` as a sentence an author can act on, and choosing it goes to the box concerned.
 - **A first pick is a database key.** `first_picks` is keyed on reader and step, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.
 - **Every figure is a real reader.** Splits count first visits only and always give `n`. Below 20 readers (`ENOUGH` in `src/lib/instinct.ts`) they show plain counts, and percentages, remarks and the Majority or Contrarian line wait. The old `seed_n` column is no longer read and holds zeros.

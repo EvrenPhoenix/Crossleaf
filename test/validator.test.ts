@@ -47,7 +47,7 @@ describe('Dead-End & Loop Validator', () => {
     expect(broken((d) => (d.junctions[0]!.body = 'Too short.'))).toContain('length');
     expect(broken((d) => (d.junctions[0]!.body += ' [^3]'))).toContain('citation-missing');
     expect(broken((d) => (d.stamp = 'DOCUMENTED'))).toContain('no-sources');
-    expect(broken((d) => d.junctions.splice(0, 2))).toContain('junction-count');
+    expect(broken((d) => d.junctions.splice(0, 3))).toContain('junction-count');
   });
   it('takes a step with no choices as an ending, except the first', () => {
     const d = samplePassage('v');
@@ -72,9 +72,9 @@ describe('Dead-End & Loop Validator', () => {
     d.junctions[2]!.choices[1]!.ending = false;
     expect(validatePassage(d).map((i) => i.message)).toContain('Choice 2 in Step 3 does not lead anywhere yet.');
     const blank = samplePassage('v');
-    for (const c of blank.junctions[2]!.choices) Object.assign(c, { label: '', next: null, ending: false });
+    for (const c of blank.junctions[2]!.choices) Object.assign(c, { label: '', outcome: '', next: null, ending: false });
     const about = validatePassage(blank).filter((i) => i.junctionId === blank.junctions[2]!.id && i.level === 'error');
-    expect(about.map((i) => i.message)).toEqual(['Step 3 has no choices yet. Add two, or say that the story ends here.']);
+    expect(about.map((i) => i.message)).toEqual(['Step 3 has no choices yet. Say what they could do.']);
   });
   it('reminds LIVED REPORT authors about privacy and spots contact details', () => {
     expect(broken((d) => (d.stamp = 'LIVED REPORT'))).toContain('privacy-reminder');
