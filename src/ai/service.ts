@@ -39,13 +39,13 @@ export const aiEnabled = (env: Env) => readAiConfig(env) !== null;
 
 const FRIENDLY: Record<AiErrorKind | 'dormant' | 'limit' | 'site-limit', string> = {
   dormant: DORMANT_NOTE,
-  limit: 'You have used this tool as often as it allows today. It resets at midnight UTC.',
-  'site-limit': 'The AI desk has reached its limit for today. Everything else works as usual.',
+  limit: 'You have reached today’s limit for this tool. You can use it again after midnight UTC.',
+  'site-limit': 'The AI tools have reached today’s limit for the whole site. Everything else still works.',
   busy: 'The AI service is busy. Please try again in a minute.',
-  declined: 'The AI service declined to read this text. Nothing has been changed.',
-  invalid: 'The reply was incomplete, so it has been thrown away. Trying again often works.',
+  declined: 'The AI service would not read this text. We have not changed anything.',
+  invalid: 'The answer was not complete, so we did not use it. Please try again.',
   config: 'The AI service refused the request. An administrator should check its key and model.',
-  unavailable: 'The AI service could not be reached. Please try again shortly.',
+  unavailable: 'We could not reach the AI service. Please try again soon.',
 };
 
 /** Where a grounded answer came from. Titles and addresses only: the text itself is not kept. */

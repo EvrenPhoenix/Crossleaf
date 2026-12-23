@@ -68,7 +68,7 @@ export function passageToMarkdown(doc: PassageDoc, meta: Meta): string {
           return e.op === 'add' ? `${v.label} ${Number(e.value) < 0 ? '−' : '+'}${Math.abs(Number(e.value))}` : `${v.label} becomes ${formatValue(v, e.value)}`;
         })
         .filter(Boolean);
-      const notes = [c.ending ? 'Ending' : `Leads to ‘${name(c.next)}’`, ...effects, c.onRecord ? 'On record' : ''].filter(Boolean);
+      const notes = [c.ending ? 'Ending' : `Leads to ‘${name(c.next)}’`, ...effects, c.onRecord ? 'What really happened' : ''].filter(Boolean);
       parts.push(`### Choice ${n + 1}: ${c.label}\n\n${c.outcome}\n\n(${notes.join('; ')})\n`);
     });
   });
@@ -76,7 +76,7 @@ export function passageToMarkdown(doc: PassageDoc, meta: Meta): string {
 }
 
 export function forkToMarkdown(doc: ForkDoc, meta: Meta, parentTitle?: string): string {
-  const relation = { FORKS_INTO: 'Branches off', CONTRADICTS: 'Contradicts', REFERENCES: 'Refers to' }[doc.type];
+  const relation = { FORKS_INTO: 'Branches off', CONTRADICTS: 'Disagrees with', REFERENCES: 'Mentions' }[doc.type];
   return [
     header(doc.title, meta, [['Type of story', STAMP_LABEL[doc.stamp]], ['How it was written', doc.aiDisclosure], ['Topic', doc.domain], [relation, parentTitle ?? '']]),
     ...forkParts(doc).map((p) => `${p.heading ? `## ${p.heading}\n\n` : ''}${p.text}\n`),

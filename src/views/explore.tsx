@@ -40,7 +40,7 @@ export const ExploreView = (p: {
       <form method="get" action="/explore" role="search" class="finder">
         <label for="q" class="sr">Search every story, step and Fork</label>
         <div class="search-line">
-          <input id="q" type="search" name="q" value={p.q} placeholder="A trade, a place, a kind of decision" maxlength={200} autocomplete="off" />
+          <input id="q" type="search" name="q" value={p.q} placeholder="Try a job, a place or a problem" maxlength={200} autocomplete="off" />
           <button class="btn primary">Search</button>
         </div>
         {p.stamp && <input type="hidden" name="stamp" value={p.stamp} />}
@@ -74,12 +74,12 @@ export const ExploreView = (p: {
           {p.widened.length > 0 && <p class="hint">Also looked for: {p.widened.join(', ')}.</p>}
           {!p.hits.length && (
             <div class="empty">
-              <p>Try a single word, or a different tab. You could also <a href="/explore">browse everything</a>.</p>
+              <p>Try one word, or another tab. You can also <a href="/explore">see all stories</a>.</p>
             </div>
           )}
           <ul class="hits">
             {p.hits.map((h) => (
-              <li class="hit">
+              <li class="hit" data-reveal>
                 <h3><a href={h.href}>{h.title}</a></h3>
                 <p dangerouslySetInnerHTML={{ __html: mark(h.snippet) }} />
                 <p class="meta cues">
@@ -97,7 +97,7 @@ export const ExploreView = (p: {
             {p.passages.length ? (
               <ul class="entries two">{p.passages.map((s) => <PassageRow p={s} />)}</ul>
             ) : (
-              <div class="empty"><p>No Passages of this kind yet. <a href="/studio">Write the first</a>, or <a href="/explore">browse everything</a>.</p></div>
+              <div class="empty"><p>There are no stories of this type yet. <a href="/studio">Write the first one</a>, or <a href="/explore">see all stories</a>.</p></div>
             )}
           </section>
           <div class="panels">
@@ -108,12 +108,12 @@ export const ExploreView = (p: {
                 </ul>
               </Panel>
             )}
-            <Shelf title="Closest calls" blurb="No choice here won half the room." items={even} line={(s) => `‘${s.topLabel}’ led with ${shareOf(s)}`} />
-            <Shelf title="Near agreement" blurb="Most people went the same way." items={agreed} line={(s) => `${shareOf(s)} chose ‘${s.topLabel}’`} />
-            <Shelf title="Against the record" blurb="Readers mostly chose what history did not." items={record} line={(s) => `${shareOf(s)} chose ‘${s.topLabel}’. On record: ‘${s.recordLabel}’`} />
+            <Shelf title="Hardest to agree on" blurb="Readers were split. No choice got half of the votes." items={even} line={(s) => `‘${s.topLabel}’ led with ${shareOf(s)}`} />
+            <Shelf title="Easiest to agree on" blurb="Most readers made the same choice." items={agreed} line={(s) => `${shareOf(s)} chose ‘${s.topLabel}’`} />
+            <Shelf title="Different from history" blurb="Most readers did not choose what really happened." items={record} line={(s) => `${shareOf(s)} chose ‘${s.topLabel}’. What really happened: ‘${s.recordLabel}’`} />
             {p.crossings.length > 0 && (
-              <Panel title="Across fields" note={p.crossings.length}>
-                <p class="hint">Entries from different walks of life that turn on the same decision.</p>
+              <Panel title="Same decision, different world" note={p.crossings.length}>
+                <p class="hint">These stories come from very different jobs and places, but the decision is the same.</p>
                 <ul class="lines">
                   {p.crossings.map((x) => (
                     <li>
@@ -149,7 +149,7 @@ export const AuthorView = (p: { name: string; handle: string; bio: string; isSee
         {p.bio && <p>{p.bio}</p>}
       </div>
     </div>
-    {p.isSeed && <p class="notice">An illustrative author supplied with the launch content, not a real person.</p>}
+    {p.isSeed && <p class="notice">This is an illustrative author, not a real person. We created this name for our example stories.</p>}
     {p.passages.length > 0 && <section><h2>Passages</h2><ul class="entries">{p.passages.map((s) => <PassageRow p={s} />)}</ul></section>}
     {p.forks.length > 0 && (
       <section>
@@ -157,6 +157,6 @@ export const AuthorView = (p: { name: string; handle: string; bio: string; isSee
         <ul class="lines">{p.forks.map((f) => <li><a href={`/j/${f.id}`}>{f.title}</a><span class="meta">{[stampText(f), f.domain].filter(Boolean).join(', ')}</span></li>)}</ul>
       </section>
     )}
-    {!p.passages.length && !p.forks.length && <p>Nothing published yet.</p>}
+    {!p.passages.length && !p.forks.length && <p>This writer has not published anything yet.</p>}
   </article>
 );

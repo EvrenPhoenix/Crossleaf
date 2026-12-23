@@ -30,7 +30,7 @@ async function openPassage(c: Ctx, slug: string): Promise<PassageRecord | null> 
   return p && canSee(c, p.status, p.author.id) ? p : null;
 }
 
-const tooFast = (c: Ctx, reader: string) => spend(c, `choose:${reader}`, RATES.choose, 'That is a great many choices in one hour. Please come back a little later.');
+const tooFast = (c: Ctx, reader: string) => spend(c, `choose:${reader}`, RATES.choose, 'You have made a lot of choices in one hour. Please come back later.');
 
 read.get('/', async (c) => {
   const db = c.env.DB;
@@ -222,7 +222,7 @@ read.get('/p/:slug/end', async (c) => {
   const { name, origin } = c.get('site');
   const code = encodePath(walk);
   const apart = rows.filter((r) => !r.same).length;
-  const share = `I read ‘${passage.doc.title}’ on ${name} and parted from the largest group at ${apart} of ${plural(rows.length, 'step')}.\n${origin}/p/${passage.slug}/path/${code}`;
+  const share = `I read ‘${passage.doc.title}’ on ${name} and made a different choice from most readers at ${apart} of ${plural(rows.length, 'step')}.\n${origin}/p/${passage.slug}/path/${code}`;
   return page(
     c,
     { title: `Your path, ${passage.doc.title}`, section: 'read', noindex: true, announce: `The end of ${passage.doc.title}. Your path has ${rows.length} choices.` },

@@ -111,6 +111,23 @@ export interface Replay {
 }
 
 /** Rebuilds a walk from the list of choices taken. Stops quietly at the first step that no longer holds. */
+/** The most steps a reader could still meet from here, counting this one. A story that loops counts each step once. */
+export function stepsAhead(graph: Graph, from: string | null | undefined): number {
+  const byId = new Map(graph.junctions.map((j) => [j.id, j]));
+  const known = new Map<string, number>();
+  const walk = (id: string | null | undefined): number => {
+    const j = id ? byId.get(id) : undefined;
+    if (!j) return 0;
+    const seen = known.get(j.id);
+    if (seen !== undefined) return seen;
+    known.set(j.id, 0); // Stands while this step is being worked out, so that a loop ends here.
+    const n = 1 + Math.max(0, ...j.choices.map((c) => (c.ending ? 0 : walk(c.next))));
+    known.set(j.id, n);
+    return n;
+  };
+  return walk(from);
+}
+
 export function replay(graph: Graph, path: readonly string[]): Replay {
   const byId = new Map(graph.junctions.map((j) => [j.id, j]));
   let current = (graph.start && byId.get(graph.start)) || graph.junctions[0] || null;

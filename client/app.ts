@@ -48,10 +48,12 @@ function settle(region: HTMLElement) {
   const target = $<HTMLElement>('[data-focus]', region) ?? region;
   const keep = 'keep' in region.dataset;
   target.focus({ preventScroll: true });
-  if (!keep) scrollTo({ top: 0 });
-  // After a choice the text stays put; scroll only if the outcome would be out of sight.
-  else if (target.getBoundingClientRect().top > innerHeight * 0.75) {
-    target.scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
+  if (!keep) scrollTo({ top: 0, behavior: 'instant' });
+  // After a choice the text stays put. If the results or the outcome would be out of sight, scroll until the results head the page.
+  else {
+    const results = $('.splits', region);
+    if (target.getBoundingClientRect().top <= innerHeight * 0.75 && (results ?? target).getBoundingClientRect().top >= 64) return announce(region.dataset.announce);
+    (results ?? target).scrollIntoView({ block: results ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
   }
   announce(region.dataset.announce);
 }
@@ -195,7 +197,12 @@ const message = (text: string) => Object.assign(document.createElement('p'), { c
 $<HTMLFormElement>('[data-prefs]')?.addEventListener('change', (e) => {
   const form = (e.currentTarget as HTMLFormElement);
   const data = new FormData(form);
-  for (const key of ['theme', 'size', 'face']) document.documentElement.dataset[key] = String(data.get(key));
+  const apply = () => {
+    for (const key of ['theme', 'size', 'face']) document.documentElement.dataset[key] = String(data.get(key));
+  };
+  // A cross-fade from one look to the other, where the browser can do it.
+  if (document.startViewTransition && !still.matches) document.startViewTransition(apply).ready.catch(() => {});
+  else apply();
   const body = new URLSearchParams([...data].map(([k, v]) => [k, String(v)] as [string, string]));
   void fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json', ...tokenHeader() }, keepalive: true }).catch(() => {});
 });
@@ -277,9 +284,36 @@ document.addEventListener('input', (e) => {
   typing = window.setTimeout(() => void pick(`/studio/fork?q=${encodeURIComponent(box.value.trim())}`, true), 250);
 });
 
+/**
+ * Lets things further down a page appear as the reader reaches them. Only what is out of sight at the start is ever
+ * hidden, and only once this script is running, so nothing can be missing without it.
+ */
+const arrivals = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      arrivals.unobserve(target);
+      if (target.classList.replace('veiled', 'unveiled')) continue;
+      target.classList.replace('undrawn', 'drawn');
+    }
+  },
+  { rootMargin: '0px 0px -40px' },
+);
+function stage(root: ParentNode) {
+  if (still.matches) return;
+  for (const el of root.querySelectorAll<HTMLElement>('[data-reveal], [data-draw]')) {
+    if (el.getBoundingClientRect().top < innerHeight) continue;
+    el.classList.add('reveal' in el.dataset ? 'veiled' : 'undrawn');
+    // The second of two side by side follows the first.
+    if (el.matches('.today-step, .entry:nth-child(even)')) el.classList.add('after-one');
+    arrivals.observe(el);
+  }
+}
+
 /** Things that need setting up each time new HTML arrives. */
 function prepare(root: ParentNode) {
   hangArt(root);
+  stage(root);
   const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
   const counted = [...root.querySelectorAll<HTMLTextAreaElement>('textarea[data-count]')];
   const total = $<HTMLElement>('[data-total]', root);

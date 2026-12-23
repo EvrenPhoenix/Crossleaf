@@ -5,10 +5,10 @@ import type { TargetType } from './social';
 
 export const REPORT_REASONS = {
   illegal: 'Illegal content',
-  privacy: 'Identifies a private person',
-  defamation: 'False and damaging claim',
+  privacy: 'It names or identifies a private person',
+  defamation: 'A false claim that harms someone',
   harm: 'Encourages harm',
-  mislabelled: 'Wrong type of story or AI disclosure',
+  mislabelled: 'Wrong type of story or wrong AI label',
   other: 'Something else',
 } as const;
 export type ReportReason = keyof typeof REPORT_REASONS;

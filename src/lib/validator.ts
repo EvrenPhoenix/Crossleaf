@@ -63,7 +63,7 @@ export function validatePassage(doc: PassageDoc): Issue[] {
     else if (j.choices.length > LIMITS.choices.max) add('error', 'choice-count', `${step} has more than ${LIMITS.choices.max} choices.`, j.id);
     // A step nobody has got to yet is one thing to do, not one for every blank box.
     const empty = j.choices.filter((c) => !c.label.trim() && !c.ending && !c.next).length;
-    if (!ending && empty === j.choices.length) add('error', 'no-choices', `${step} has no choices yet. Add two${j.id === doc.start ? '' : ', or mark it as an ending'}.`, j.id);
+    if (!ending && empty === j.choices.length) add('error', 'no-choices', `${step} has no choices yet. Add two${j.id === doc.start ? '' : ', or say that the story ends here'}.`, j.id);
     if (!ending && j.choices.every((c) => c.requires.length)) {
       add('error', 'all-locked', `Every choice in ${step} has a condition, so a reader could get stuck. Leave one open to all.`, j.id);
     }
@@ -167,7 +167,7 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     }
   }
   if (!canEnd.size) {
-    if (doc.junctions.length >= LIMITS.junctions.min) add('error', 'no-ending', 'The story never ends. Mark your last step as an ending.');
+    if (doc.junctions.length >= LIMITS.junctions.min) add('error', 'no-ending', 'The story never ends. Turn on ‘The story ends here’ in your last step.');
   } else {
     for (const id of depth.keys()) {
       const j = byId.get(id)!.j;
@@ -214,14 +214,14 @@ function checkPrivacy(stamp: string, text: string, add: Add) {
     add('warning', 'privacy', `This looks like ${hit.kind} (${hit.sample}). Remove it unless it is already public.`);
   }
   if (stamp === 'LIVED REPORT') {
-    add('warning', 'privacy-reminder', 'Check that nobody could recognise a private person or a small employer.');
+    add('warning', 'privacy-reminder', 'Check that no reader could recognise a private person or a small employer.');
   }
 }
 
 export function validateFork(doc: ForkDoc): Issue[] {
   const issues: Issue[] = [];
   const add: Add = (level, code, message, junctionId, choiceId) => issues.push({ level, code, message, junctionId, choiceId });
-  if (!doc.body.trim()) add('error', 'body', 'Say what happened in your case.');
+  if (!doc.body.trim()) add('error', 'body', 'Tell readers what happened in your case.');
   const words = forkWords(doc);
   const w = LIMITS.forkWords;
   if (doc.body.trim() && words < w.hardMin) add('error', 'length', `This is only ${plural(words, 'word')} long. A few sentences will do.`);
@@ -229,9 +229,9 @@ export function validateFork(doc: ForkDoc): Issue[] {
   else if (doc.body.trim() && words < w.min) add('warning', 'length', 'This is quite short. Another sentence or two would help readers.');
   else if (words > w.max) add('warning', 'length', `This is a little long. Around ${w.max} words is plenty.`);
   for (const c of doc.choices) {
-    if (!c.label.trim() || countWords(c.outcome) < 4) add('error', 'choice', 'Each next choice needs both its wording and what came of it.', undefined, c.id);
+    if (!c.label.trim() || countWords(c.outcome) < 4) add('error', 'choice', 'Each extra choice needs two things: the choice itself, and what happened after it.', undefined, c.id);
   }
-  if (doc.choices.length === 1) add('warning', 'choice-count', 'One next choice on its own is not much of a choice. Add a second or remove it.');
+  if (doc.choices.length === 1) add('warning', 'choice-count', 'Readers need at least two choices. Add a second one, or remove this one.');
   for (const n of new Set(citationMarks([doc.body, doc.decision, doc.outcome].join(' ')))) {
     if (n < 1 || n > doc.citations.length) add('error', 'citation-missing', `You mention source ${n}, which is not in your list of sources.`);
   }

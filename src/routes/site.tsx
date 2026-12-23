@@ -14,7 +14,7 @@ import { charterPage, Privacy, Terms } from '../views/pages';
 export const site = new Hono<App>();
 
 site.get('/charter', (c) => charterPage(c));
-site.get('/privacy', (c) => page(c, { title: 'Privacy', description: 'What is kept, why, and how to remove it.' }, <Privacy name={c.get('site').name} ai={aiRecipients(c.env)} />));
+site.get('/privacy', (c) => page(c, { title: 'Privacy', description: 'What we store, why we store it and how to delete it.' }, <Privacy name={c.get('site').name} ai={aiRecipients(c.env)} />));
 site.get('/terms', (c) => page(c, { title: 'Terms', description: 'Your writing stays yours.' }, <Terms name={c.get('site').name} />));
 
 site.post('/prefs', async (c) => {

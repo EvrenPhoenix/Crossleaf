@@ -7,9 +7,9 @@ const where = z.string().describe('The step title or field this concerns');
 
 export const editor = defineFeature({
   id: 'editor',
-  version: 1,
+  version: 2,
   name: 'Ask an editor',
-  blurb: 'Reads your draft as a sceptical editor would: lopsided choices, missing trade-offs, pacing and length. It asks questions and leaves your wording alone.',
+  blurb: 'Reads your draft like a careful editor. It asks about choices that are too easy, missing costs, slow parts and length. It does not change your words.',
   action: 'Ask about this draft',
   audience: 'author',
   maxTokens: 6000,
@@ -37,9 +37,9 @@ Give at most eight notes, most important first. Do not rewrite sentences.`,
 
 export const consistency = defineFeature({
   id: 'consistency',
-  version: 2,
+  version: 3,
   name: 'Look for contradictions',
-  blurb: '‘Check draft’ already finds missing links. This reads for sense: constraints that contradict the prose, consequences that do not follow, people who know things too early.',
+  blurb: 'Looks for things that do not make sense. For example, a number does not match the story, or a person knows something too early.',
   action: 'Check the logic',
   audience: 'author',
   maxTokens: 6000,
@@ -68,9 +68,9 @@ Structural dead ends and loops are checked elsewhere; leave them out.`,
 
 export const privacy = defineFeature({
   id: 'privacy',
-  version: 1,
+  version: 2,
   name: 'Look for private details',
-  blurb: 'Looks for private names, identifiable employers, contact details and risky medical, legal or financial claims before anyone else sees them.',
+  blurb: 'Looks for names, employers and contact details that should stay private. It also points out risky medical, legal or financial claims.',
   action: 'Look through my draft',
   audience: 'author',
   maxTokens: 5000,
@@ -97,9 +97,9 @@ You are not giving legal advice. Suggest removing, generalising or sourcing.`,
 
 export const citations = defineFeature({
   id: 'citations',
-  version: 2,
+  version: 3,
   name: 'Check my sources',
-  blurb: 'Matches each factual claim to the sources you have listed, looks for the rest on the web and questions the type of story if the text does not earn it. A Lived Report is never searched for.',
+  blurb: 'Compares each fact with the sources you listed, and looks for the others on the web. It also asks if you chose the right type of story. It never searches for a Lived Report.',
   action: 'Check the sources',
   audience: 'author',
   maxTokens: 7000,
@@ -131,9 +131,9 @@ If you can search the web, look up the two or three claims that matter most and 
 const translatedChoice = z.object({ id: z.string(), label: z.string(), outcome: z.string() });
 export const translate = defineFeature({
   id: 'translate',
-  version: 1,
+  version: 2,
   name: 'Translate into English',
-  blurb: 'Drafts a British English version of a step you wrote in another language, for you to correct. Applying it marks the entry ‘translated with AI’.',
+  blurb: 'Translates a step from another language into British English. You check it and correct it. If you use it, we label the story ‘translated with AI’.',
   action: 'Draft a translation',
   audience: 'author',
   maxTokens: 6000,
@@ -148,15 +148,15 @@ export const translate = defineFeature({
     notes: z.array(z.string()).describe('Terms or idioms the author should check'),
   }),
   system: `${HOUSE}
-Your task: translate one step into British English. Keep the author's tone, sentence rhythm, Markdown and citation marks such as [^1] exactly. Do not add, soften or explain.
+Your task: translate one step into British English. Use clear, natural, everyday English. Keep the author's meaning, tone, Markdown and citation marks such as [^1] exactly. Do not add, soften or explain.
 Put anything uncertain in the notes. If the text is already in English, return it unchanged and say so in the notes.`,
 });
 
 export const crosslinks = defineFeature({
   id: 'crosslinks',
-  version: 1,
+  version: 2,
   name: 'Find similar stories',
-  blurb: 'Finds steps in other stories that this one echoes or argues with, often from an unrelated field, and says why.',
+  blurb: 'Finds other stories with a similar decision, often from a very different job or place, and says why they match.',
   action: 'Find similar stories',
   audience: 'reader',
   maxTokens: 4000,

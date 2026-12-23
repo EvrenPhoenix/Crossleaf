@@ -6,12 +6,12 @@ import { minutes, type PassageSummary } from '../db/passages';
 import { type Change, formatValue, type State } from '../lib/engine';
 import { renderMarkdown } from '../lib/markdown';
 import type { Choice, Citation, Disclosure, EdgeType, Stamp, StateVar } from '../lib/schema';
-import { excerpt, percentages, plural, stampText } from '../lib/text';
+import { excerpt, numbered, percentages, plural, stampText } from '../lib/text';
 
 export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
-  DOCUMENTED: { slug: 'documented', meaning: 'Rests on public records, archives or reporting, with sources cited.' },
-  'LIVED REPORT': { slug: 'lived', meaning: 'First-person experience, with identifying details left out.' },
-  SCENARIO: { slug: 'scenario', meaning: 'A thought experiment. Openly invented, never testimony.' },
+  DOCUMENTED: { slug: 'documented', meaning: 'This really happened. It is based on public records or news reports, and the sources are listed.' },
+  'LIVED REPORT': { slug: 'lived', meaning: 'Someone’s own experience, with names and private details left out.' },
+  SCENARIO: { slug: 'scenario', meaning: 'An invented situation. It is not presented as something that happened.' },
 };
 
 /** The three types of story differ by line as well as by word: solid, dashed or dotted. */
@@ -36,21 +36,21 @@ export const Panel = (p: { title: string; note?: Child; open?: boolean; id?: str
 /** Seed entries say plainly what they are; everything else carries its author's own disclosure. */
 export const Provenance = (p: { stamp: Stamp; disclosure: Disclosure; isSeed: boolean }) => (
   <p class="provenance">
-    <StampMark stamp={p.stamp} isSeed={p.isSeed} /> <span>{STAMP_INFO[p.stamp].meaning}</span>{' '}
+    <span>{STAMP_INFO[p.stamp].meaning}</span>{' '}
     {p.isSeed ? (
       <span>
-        <strong>Launch seed.</strong> Drafted with AI to show the form
-        {p.stamp === 'LIVED REPORT' ? '; an illustrative composite, not a real person’s testimony.' : p.stamp === 'DOCUMENTED' ? ', from the sources listed.' : '.'}
+        <strong>Example story.</strong> We wrote this with AI to show how the site works.
+        {p.stamp === 'LIVED REPORT' ? ' It is illustrative: it combines common experiences and is not one real person’s account.' : p.stamp === 'DOCUMENTED' ? ' It uses the sources listed here.' : ''}
       </span>
     ) : (
-      <span>Disclosed as {p.disclosure}.</span>
+      <span>The author says this is {p.disclosure}.</span>
     )}
   </p>
 );
 
 export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; state: State; changes?: Change[] }) =>
   vars.length ? (
-    <dl class="state" aria-label="Constraints">
+    <dl class="state" aria-label="What you are watching">
       {vars.map((v) => {
         const change = changes.find((c) => c.label === v.label);
         return (
@@ -84,8 +84,8 @@ export const shareOf = (s: Counted & { topShare: number }) => `${Math.round(s.to
 /** Sample size, with any illustrative seed figures counted out in full. */
 export const SampleSize = ({ split }: { split: Split }) => (
   <p class="n">
-    n = {split.total.toLocaleString('en-GB')} first {split.total === 1 ? 'visit' : 'visits'}
-    {split.seed > 0 && `, of which ${split.seed.toLocaleString('en-GB')} illustrative seed`}
+    Based on {split.total.toLocaleString('en-GB')} first {split.total === 1 ? 'choice' : 'choices'}
+    {split.seed > 0 && `, ${split.seed.toLocaleString('en-GB')} of them illustrative`}
   </p>
 );
 
@@ -104,12 +104,12 @@ export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; 
           return (
             <li class={mine ? 'mine' : undefined}>
               <div class="choice">
-                <span class="key" aria-hidden="true">{i + 1}</span>
+                <span class="key" aria-hidden="true">{numbered(i + 1)}</span>
                 <span class="label">
                   {c.label}
                   {mine && <span class="tag">Your choice</span>}
                   {!mine && c.id === p.first && <span class="tag">Your first choice</span>}
-                  {p.showRecord && c.onRecord && <span class="tag">On record</span>}
+                  {p.showRecord && c.onRecord && <span class="tag">What really happened</span>}
                 </span>
                 <span class="pct">{pct[i]}%</span>
               </div>
@@ -142,9 +142,9 @@ export const Sources = ({ citations, only, prefix = '', open }: { citations: Cit
 
 export const EDGE_LABEL: Record<EdgeType, { out: string; in: string }> = {
   LEADS_TO: { out: 'Leads to', in: 'Led here from' },
-  FORKS_INTO: { out: 'Forks into', in: 'Forked from' },
-  CONTRADICTS: { out: 'Contradicts', in: 'Contradicted by' },
-  REFERENCES: { out: 'Refers to', in: 'Referred to by' },
+  FORKS_INTO: { out: 'Different path', in: 'Branches off' },
+  CONTRADICTS: { out: 'Disagrees with', in: 'Challenged by' },
+  REFERENCES: { out: 'Mentions', in: 'Mentioned by' },
 };
 
 export const placeOf = (c: Card) => (c.passage ? `in ${c.passage.title}` : c.domain || 'Fork');
@@ -166,16 +166,16 @@ export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: n
   const rest = p.links.filter((l) => l.card.kind !== 'fork' && (p.leads || l.type !== 'LEADS_TO'));
   return (
     <>
-      <Panel title="Other Real Paths" note={forks.length ? plural(forks.length, 'Fork') : 'No Forks yet'} open={p.open}>
+      <Panel title="Other paths" note={forks.length ? plural(forks.length, 'Fork') : 'None yet'} open={p.open}>
         {forks.length ? (
           <ul class="lines">{forks.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
         ) : (
-          <p>If your own case turned out another way, that is worth more here than a comment.</p>
+          <p>Did it go differently for you? Add your own version. It helps readers more than a comment would.</p>
         )}
-        <a class="btn" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Offer a different path</a>
+        <a class="btn" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Add a different path</a>
       </Panel>
       {rest.length > 0 && (
-        <Panel title="Connected entries" note={rest.length}>
+        <Panel title="Related stories" note={rest.length}>
           <ul class="lines">{rest.map((l) => <LinkCard link={l} drawer={p.drawer} />)}</ul>
         </Panel>
       )}
@@ -184,7 +184,7 @@ export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: n
 };
 
 export const PassageRow = ({ p }: { p: PassageSummary }) => (
-  <li class="entry">
+  <li class="entry" data-reveal>
     <h3><a href={`/p/${p.slug}`}>{p.title}</a></h3>
     <p>{p.standfirst}</p>
     <p class="meta cues">

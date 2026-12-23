@@ -22,10 +22,10 @@ import { hashRecoveryKey, newRecoveryKey, verifyRecoveryKey } from './recovery';
  * address or third party. See 'Sign-in' in README.md for what is the same and what differs.
  */
 const TAKEN = 'Username already taken';
-const SUSPENDED = 'This account has been suspended. Write to the address in the Charter if you think that is a mistake.';
+const SUSPENDED = 'This account has been suspended. If you think this is a mistake, please contact the site’s owner.';
 const EXPIRED = 'This request has expired. Please try again.';
-const NOT_VERIFIED = 'That passkey could not be verified. Please try again.';
-const WRONG_RECOVERY = 'We could not verify those details. Please check your username and recovery key.';
+const NOT_VERIFIED = 'We could not check that passkey. Please try again.';
+const WRONG_RECOVERY = 'We could not match those details. Please check your username and recovery key.';
 
 const relyingParty = (ctx: AuthContext) => ({ rpID: new URL(ctx.site.origin).hostname, rpName: ctx.site.name });
 const isUnique = (e: unknown, column: string) => String(e).includes('UNIQUE constraint failed') && String(e).includes(column);
