@@ -8,7 +8,7 @@ import type { Hit } from '../db/search';
 import { escapeHtml } from '../lib/markdown';
 import { type EdgeType, type Stamp } from '../lib/schema';
 import { plural, stampText } from '../lib/text';
-import { EDGE_LABEL, Panel, PassageRow, placeOf, shareOf, StampMark } from './parts';
+import { EDGE_LABEL, Panel, PassageRow, placeOf, StampMark } from './parts';
 
 const mark = (snippet: string) =>
   escapeHtml(snippet.replace(/\*\*|\[\^\d+\]/g, '')).replaceAll('\u0001', '<mark>').replaceAll('\u0002', '</mark>');
@@ -130,6 +130,8 @@ export const ExploreView = (p: {
     </div>
   );
 };
+/** A leading share, such as '37% of 219 readers'. A shelf only holds steps that enough people have reached. */
+const shareOf = (s: ShelfItem) => `${Math.round(s.topShare * 100)}% of ${plural(s.total, 'reader')}`;
 const Shelf = (p: { title: string; blurb: string; items: ShelfItem[]; line: (s: ShelfItem) => string }) =>
   p.items.length ? (
     <Panel title={p.title} note={p.items.length}>

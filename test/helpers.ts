@@ -121,7 +121,7 @@ export function samplePassage(prefix: string): PassageDoc {
       id, title: `Moment ${i + 1}`, body: words(125), links: [],
       choices: ['a', 'b'].map((x) => ({
         id: `ch_${prefix}_${i + 1}${x}`, label: `Pour the ${x} cup`, outcome: 'The cup is poured and somebody drinks it slowly.',
-        next: ids[i + 1] ?? null, ending: i === 3, onRecord: false, effects: [{ key: 'tea', op: 'add' as const, value: -1 }], requires: [],
+        next: ids[i + 1] ?? null, ending: i === 3, onRecord: false, effects: [{ key: 'tea', op: 'add' as const, value: -1 }], requires: [], leans: [],
       })),
     })),
   };

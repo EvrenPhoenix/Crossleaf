@@ -22,31 +22,28 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-1',
       title: 'Before the door',
-      body: `The booking says ‘results, 45 minutes’. In the corridor, a woman of about thirty sees your badge and
-        stands up.
+      body: `‘They are going to say cancer,’ she says. ‘Please don’t say it.’
 
-        She knows that you are the interpreter. She speaks quickly in the language you share, before anyone else
-        comes.
+        Her father is behind that door, and he does not know. You are the interpreter. Your job is to say everything.
 
-        Her father is inside. She has read the hospital’s letter, but he has not.
+        She is about thirty. She saw your badge in the corridor and spoke quickly, in the language you share, before anyone
+        else came. She has read the hospital’s letter, but he has not.
 
-        ‘They are going to say cancer,’ she says. ‘Please don’t say it. Say a growth. If he hears that word, he
-        will give up. My uncle did.’
+        ‘Say a growth,’ she says. ‘If he hears that word, he will give up. My uncle did.’
 
         She is not being silly. She has known him for thirty years. You have never met him.
 
-        Your rules are short. You interpret everything that people say, and you do not take sides. The rules do
-        not tell you what to do when a daughter is holding your sleeve.
+        Your rules are short. You interpret everything that people say, and you do not take sides. The rules do not tell you
+        what to do when a daughter is holding your sleeve.
 
-        The doctor is late. Through the glass you can see a man in a clean, ironed shirt. His cap is on his
-        knee.`,
+        The doctor is late. Through the glass you can see a man in a clean, ironed shirt. His cap is on his knee.`,
       options: [
         {
           label: 'Tell her that you must interpret everything, but she can ask the doctor',
           outcome: `She takes her hand away. ‘Then why do they send you,’ she says, ‘and not a machine?’ She does not ask
             the doctor. She sits next to her father and looks at the floor.`,
           to: 'wr-2',
-          split: 69,
+          leans: ['rules'],
           change: { family: -1 },
         },
         {
@@ -54,14 +51,14 @@ export const wordsInTheRoom = passage({
           outcome: `The doctor puts down her pen. ‘Right. Then I’ll start by asking him how much he wants to know.’ The
             daughter sees you come out, and understands that you have told.`,
           to: 'wr-3',
-          split: 92,
+          leans: ['cautious'],
           change: { family: -1, clinic: 1, minutes: -5 },
         },
         {
           label: 'Say only that you have heard her, and go in',
           outcome: `She thinks that you have said yes. You know that she does, and you let the door close.`,
           to: 'wr-2',
-          split: 27,
+          leans: ['improvise'],
           change: { family: 1, reserves: -1 },
         },
       ],
@@ -90,7 +87,7 @@ export const wordsInTheRoom = passage({
           outcome: `It goes badly, as you knew it would. He asks how many weeks he has. The doctor is surprised. She
             spends five minutes correcting a word that she did not know she had said.`,
           to: 'wr-3',
-          split: 38,
+          leans: ['rules'],
           change: { minutes: -10, reserves: -1 },
         },
         {
@@ -98,7 +95,7 @@ export const wordsInTheRoom = passage({
           outcome: `‘Treatment that won’t cure it, but should give him more time, and better time,’ she says. You can say
             that. You only lose a little pride, because now everyone knows that you had to ask.`,
           to: 'wr-3',
-          split: 104,
+          leans: ['cautious'],
           change: { minutes: -5, clinic: 1 },
         },
         {
@@ -108,7 +105,7 @@ export const wordsInTheRoom = passage({
 
             She nods and continues. They were good words. But they were your words, not hers.`,
           to: 'wr-3',
-          split: 51,
+          leans: ['bold', 'improvise'],
           change: { clinic: -1 },
         },
       ],
@@ -138,7 +135,7 @@ export const wordsInTheRoom = passage({
             She gives him a good answer. He listens to it through you. He is still looking at you, and he is
             a little disappointed.`,
           to: 'wr-4',
-          split: 87,
+          leans: ['rules'],
           change: { clinic: 1, minutes: -5 },
         },
         {
@@ -146,7 +143,7 @@ export const wordsInTheRoom = passage({
           outcome: `‘Of course,’ he says. ‘You have your rules.’ You have done everything correctly. But he had started to
             open up, and now he has stopped.`,
           to: 'wr-4',
-          split: 63,
+          leans: ['cautious', 'rules'],
           change: { family: -1, minutes: -5 },
         },
         {
@@ -154,7 +151,7 @@ export const wordsInTheRoom = passage({
           outcome: `He thinks about it, then asks the doctor exactly that. It is the best question of the afternoon. She
             tells him so, and you interpret her praise.`,
           to: 'wr-4',
-          split: 44,
+          leans: ['bold', 'improvise'],
           change: { family: 1, reserves: -1 },
         },
       ],
@@ -189,7 +186,7 @@ export const wordsInTheRoom = passage({
             ‘What did you tell him?’ he asks, and you tell him. He laughs for the first time. Then he asks
             what a collapsed lung is.`,
           to: 'wr-5',
-          split: 97,
+          leans: ['bold', 'improvise'],
           change: { minutes: -10, clinic: 1 },
         },
         {
@@ -197,7 +194,7 @@ export const wordsInTheRoom = passage({
           outcome: `He needs three tries. First he says, ‘They will take a photograph.’ By the third try he understands
             it. He also decides that he wants his daughter to sign with him, for company.`,
           to: 'wr-5',
-          split: 71,
+          leans: ['cautious'],
           change: { minutes: -15 },
         },
         {
@@ -205,7 +202,7 @@ export const wordsInTheRoom = passage({
           outcome: `He signs. His signature is beautiful. The daughter takes his arm, and they leave before the doctor has
             put the top back on his pen.`,
           to: 'wr-6',
-          split: 26,
+          leans: ['rules'],
           change: { reserves: -1 },
         },
       ],
@@ -238,7 +235,7 @@ export const wordsInTheRoom = passage({
           outcome: `‘You are worse than my daughter,’ he says, and he comes. The nurse writes down the name of the tablet
             and tells him when to stop it. It takes four minutes. He makes you promise not to look pleased.`,
           to: 'wr-6',
-          split: 101,
+          leans: ['cautious'],
           change: { minutes: -10, family: 1 },
           requires: [{ key: 'minutes', op: 'gte', value: 10 }],
         },
@@ -247,7 +244,7 @@ export const wordsInTheRoom = passage({
           outcome: `She calls him that evening with an interpreter on the phone. The operation is safe. At the next
             appointment, he asks for a different interpreter. He does not say why.`,
           to: 'wr-6',
-          split: 58,
+          leans: ['bold'],
           change: { family: -2, clinic: 1 },
         },
         {
@@ -255,7 +252,7 @@ export const wordsInTheRoom = passage({
           outcome: `He listens to everything and says that he will call. You write the clinic’s number on the back of your
             card. The lift doors close while he is looking at it. You will never know if he called.`,
           to: 'wr-6',
-          split: 47,
+          leans: ['rules'],
           change: { reserves: -2 },
         },
       ],
@@ -284,7 +281,7 @@ export const wordsInTheRoom = passage({
           outcome: `It is a girl, born at ten past nine. You are the one who says ‘she’s here’. On the bus home, you
             cannot remember which of today’s sentences were your own.`,
           to: null,
-          split: 78,
+          leans: ['bold'],
           change: { reserves: -1 },
         },
         {
@@ -292,7 +289,7 @@ export const wordsInTheRoom = passage({
           outcome: `The ward manages. The agency sends you an automatic message about being reliable. You sit by the canal
             until it is nearly dark. The next day, you are good at your job.`,
           to: null,
-          split: 54,
+          leans: ['cautious'],
           change: { reserves: 2 },
         },
         {
@@ -300,7 +297,7 @@ export const wordsInTheRoom = passage({
           outcome: `You write that interpreters need five minutes and a chair. Seven weeks later there is a new sign by
             the kettle: ‘Clinical staff and interpreters’. It is a small sign.`,
           to: null,
-          split: 84,
+          leans: ['bold', 'rules'],
           change: { reserves: -1, clinic: 1 },
         },
       ],

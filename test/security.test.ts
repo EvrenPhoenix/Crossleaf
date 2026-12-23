@@ -162,6 +162,16 @@ describe('errors and logs', () => {
     expect(await res.text()).not.toMatch(/SQLITE|file\.ts|Error:/);
     expect(lines.length).toBeGreaterThan(0);
   });
+  it('still opens the front page when the database is down, without a made-up figure', async () => {
+    const error = console.error;
+    console.error = () => {};
+    const down = { DB: { prepare: () => { throw new Error('down'); } } } as unknown as Partial<Env>;
+    const res = await new Browser(down).get('/').finally(() => (console.error = error));
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('Free to read. No account needed.');
+    expect(html).not.toMatch(/Edition #|\d%/);
+  });
   it('take keys, tokens and addresses out of logs', () => {
     const text = redact(`Bearer abc123 ${'nvapi'}-${'x'.repeat(30)} ${'tvly'}-dev-${'y'.repeat(20)} a@b.test ${'z'.repeat(40)}`);
     expect(text).not.toMatch(/abc123|x{9}|y{9}|a@b|z{9}/);

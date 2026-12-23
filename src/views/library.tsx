@@ -26,6 +26,8 @@ export const LibraryView = (p: {
         </p>
       )}
 
+      {p.history.length > 0 && <p class="intro"><a href="/ledger" data-drawer>See your Instinct Profile</a></p>}
+
       <section>
         <h2>Stories you have read</h2>
         {p.history.length ? (
@@ -79,7 +81,7 @@ export const LibraryView = (p: {
               {p.picks.map((x) => (
                 <li>
                   <a href={`/j/${x.junctionId}/o/${x.position}`}>{x.title}</a>
-                  <span class="meta">‘{x.label}’, with {Math.round((x.same / Math.max(1, x.total)) * 100)}% of {x.total.toLocaleString('en-GB')}</span>
+                  <span class="meta">‘{x.label}’, with {Math.round((x.same / x.total) * 100)}% of {x.total.toLocaleString('en-GB')} readers</span>
                 </li>
               ))}
             </ul>

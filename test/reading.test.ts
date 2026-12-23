@@ -21,9 +21,8 @@ describe('first-visit splits', () => {
     expect(await picks()).toBe(1);
 
     const page = await b.text(`/p/${SLUG}/1`);
-    expect(page).toContain('Based on 181 first choices, 180 of them illustrative');
+    expect(page).toContain('n = 1, first visits only');
     expect(page).toContain('Nobody loses any water');
-    expect(await b.text('/j/ls-1/o/2')).not.toMatch(/\d+% of [\d,]+ first-time readers[^,]/);
     // The same Junction met on its own page is still the same Junction.
     await b.post('/j/ls-1/choose', { choice: 'ls-1-c' });
     expect(await total()).toBe(1);
@@ -39,7 +38,7 @@ describe('first-visit splits', () => {
     const page = await new Browser().text(`/p/${SLUG}/1`);
     expect(page).toContain('Shut the streets off in turn');
     expect(page).not.toContain('the line on the meter suddenly drops');
-    expect(page).not.toContain('first choices');
+    expect(page).not.toContain('first visits');
   });
 
   it('sets no cookie for somebody who only reads', async () => {
@@ -59,13 +58,14 @@ describe('first-visit splits', () => {
     expect(await picks()).toBe(1);
   });
 
-  it('walks to the end, summarises the path and offers a shareable one', async () => {
+  it('walks to the end and gives a result that can be shared without giving anything away', async () => {
     const b = new Browser();
     for (const [i, c] of ['ls-1-a', 'ls-2-a', 'ls-3-b', 'ls-5-b', 'ls-6-b'].entries()) await b.choose(SLUG, i + 1, c);
     const end = await b.text(`/p/${SLUG}/end`);
-    expect(end).toContain(`/p/${SLUG}/path/1-1-2-2-2`);
-    // Nowhere on the page, or in the text it offers to copy, does a seed figure pass as a reader.
-    for (const [quoted] of end.matchAll(/\d+% of [\d,]+[^<]*/g)) expect(quoted).toContain('illustrative');
+    const card = /<pre[^>]*>([^<]*)<\/pre>/.exec(end)![1]!;
+    expect(card.split('\n')).toEqual(['Crossleaf — The Listening Stick', '◈ ◇ ◈ ◈ ○ · 5 choices', 'My instinct: Bold under pressure', `https://atlas.test/p/${SLUG}`]);
+    // One reader is not a percentage.
+    expect(end).not.toMatch(/\d+% of/);
     expect((await new Browser().get(`/p/${SLUG}/path/1-1-2-2-2`)).status).toBe(200);
     expect((await new Browser().get(`/p/${SLUG}/path/9`)).status).toBe(404);
     expect(await count('SELECT COUNT(*) AS n FROM runs WHERE completed_at IS NOT NULL')).toBe(1);
@@ -75,7 +75,7 @@ describe('first-visit splits', () => {
     await new Browser().choose(SLUG, 1, 'ls-1-a');
     await seed();
     expect(await stats('ls-1-a')).toBe(1);
-    expect(await count(`SELECT seed_n AS n FROM choice_stats WHERE choice_id = 'ls-1-a'`)).toBe(71);
+    expect(await total()).toBe(1);
   });
 
   it('takes a reader out of the splits when they clear their history', async () => {

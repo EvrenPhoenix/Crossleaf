@@ -95,7 +95,6 @@ describe('seed content', () => {
     for (const j of p.doc.junctions) {
       expect(junctionWords(j)).toBeGreaterThanOrEqual(120);
       expect(junctionWords(j)).toBeLessThanOrEqual(250);
-      for (const c of j.choices) expect(p.splits[c.id]).toBeGreaterThan(0);
     }
   });
   it.each(passages.map((p) => [p.doc.title, p] as const))('every route through %s reaches an ending', (_, p) => {

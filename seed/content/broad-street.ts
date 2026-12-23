@@ -47,19 +47,19 @@ export const broadStreet = passage({
     {
       id: 'bs-1',
       title: 'A clear glass of water',
-      body: `It is the evening of Sunday 3 September. Since Thursday night, cholera has been killing people in the
-        streets around Golden Square. Whole families are dying. Everyone who can leave is leaving.
+      body: `Whole families are dying in the streets around this pump.
 
-        Dr John Snow believes that people swallow cholera and do not breathe it in. He has come to look at the
-        public pump in Broad Street.
+        Dr John Snow thinks the water is killing them. But the glass in his hand looks clean.[^1]
 
-        He takes some water and looks at it closely. He later wrote that he found ‘so little impurity in it of
-        an organic nature that I hesitated to come to a conclusion’.[^1]
+        It is the evening of Sunday 3 September. The cholera began on Thursday night, and everyone who can leave Soho is
+        leaving.
 
-        His idea only works if this water is dirty. But it looks almost clean.
+        Snow believes that people swallow cholera and do not breathe it in. His idea only works if this water is dirty. He
+        later wrote that he found ‘so little impurity in it of an organic nature that I hesitated to come to a
+        conclusion’.[^1]
 
-        Most doctors think that cholera comes from bad air, and there is plenty of bad air here. If he blames
-        the pump now, he only has an idea and a clear glass of water.
+        Most doctors think that cholera comes from bad air, and there is plenty of bad air here. If he blames the pump now,
+        he only has an idea and a clear glass of water.
 
         If he trusts the glass, he has nothing. There is a third way, but it is slow, and people are dying.`,
       options: [
@@ -68,7 +68,7 @@ export const broadStreet = passage({
           outcome: `This is not what happened. Snow never wrote that he went to the parish on 3 September, and he had
             little to show them. He went to look for evidence that did not depend on his eyes.[^1]`,
           to: 'bs-2',
-          split: 57,
+          leans: ['bold'],
           change: { claim: 'An idea' },
         },
         {
@@ -80,7 +80,7 @@ export const broadStreet = passage({
             Over the next two days the water changed, and he saw small white pieces in it. He asked the
             General Register Office for its list of the dead.[^1]`,
           to: 'bs-2',
-          split: 99,
+          leans: ['cautious'],
           change: { evidence: 1 },
         },
         {
@@ -90,7 +90,7 @@ export const broadStreet = passage({
 
             Snow kept thinking about the water, and went to find out who had died.[^1]`,
           to: 'bs-2',
-          split: 24,
+          leans: ['rules'],
         },
       ],
       links: [ref('ls-3')],
@@ -124,7 +124,7 @@ export const broadStreet = passage({
             In sixty-one cases, people told him that the dead had drunk from the pump. In six cases they had
             not. In six more, nobody was left who knew.[^1]`,
           to: 'bs-3',
-          split: 124,
+          leans: ['improvise'],
           change: { evidence: 1, claim: 'A link' },
         },
         {
@@ -135,7 +135,7 @@ export const broadStreet = passage({
             When he came back two or three weeks later, the families had moved away. But that week, he went
             to the doors.[^1]`,
           to: 'bs-3',
-          split: 21,
+          leans: ['rules'],
         },
         {
           label: 'Publish the numbers at once, before anyone else dies',
@@ -144,7 +144,7 @@ export const broadStreet = passage({
             Snow’s letter to the *Medical Times and Gazette* came out on 23 September. By then it included
             what he had learned at the doors.[^4]`,
           to: 'bs-3',
-          split: 35,
+          leans: ['bold'],
         },
       ],
       links: [ref('sc-1')],
@@ -177,7 +177,7 @@ export const broadStreet = passage({
             The widow in Hampstead had liked the Broad Street water, so a cart brought her a bottle of it.
             Snow thought that her case was perhaps the strongest of all.[^1]`,
           to: 'bs-4',
-          split: 118,
+          leans: ['cautious'],
           change: { evidence: 3, claim: 'A strong case' },
         },
         {
@@ -185,7 +185,7 @@ export const broadStreet = passage({
           outcome: `This is not what happened. Snow gave the workhouse, the brewery and the widow their own numbered
             paragraphs. The people who had not died became the best part of his argument.[^1]`,
           to: 'bs-4',
-          split: 19,
+          leans: ['improvise'],
         },
         {
           label: 'Go to the parish now, and check these cases later',
@@ -194,7 +194,7 @@ export const broadStreet = passage({
             But the most important point was the difference between people who drank the water and people
             who did not, and he kept working on it.[^1]`,
           to: 'bs-4',
-          split: 43,
+          leans: ['bold'],
           change: { evidence: 1 },
         },
       ],
@@ -224,7 +224,7 @@ export const broadStreet = passage({
           outcome: `Snow wrote: ‘In consequence of what I said, the handle of the pump was removed on the following day.’
             It was easy to put back, and that may have made it easier to say yes.[^1]`,
           to: 'bs-5',
-          split: 131,
+          leans: ['bold'],
           change: { pump: 'Handle off' },
         },
         {
@@ -235,7 +235,7 @@ export const broadStreet = passage({
             It would also have been useless to anyone who could not read. The guardians had the handle taken
             off on Friday 8 September.[^1]`,
           to: 'bs-5',
-          split: 26,
+          leans: ['improvise'],
           change: { pump: 'Handle off' },
         },
         {
@@ -245,7 +245,7 @@ export const broadStreet = passage({
 
             If they had inspected it first, they would have decided that the pump was safe.[^1]`,
           to: 'bs-5',
-          split: 28,
+          leans: ['cautious', 'rules'],
           change: { pump: 'Handle off' },
         },
       ],
@@ -276,7 +276,7 @@ export const broadStreet = passage({
           outcome: `Snow did not write this, although many people have written it since. He wrote the opposite. The number
             of cases had already fallen so far before the pump was closed that ‘it is impossible to decide’.[^1]`,
           to: 'bs-6',
-          split: 16,
+          leans: ['bold'],
           change: { claim: 'A legend' },
         },
         {
@@ -286,7 +286,7 @@ export const broadStreet = passage({
 
             By January he went further. He told readers that the timing could not prove anything.[^4][^1]`,
           to: 'bs-6',
-          split: 48,
+          leans: ['improvise'],
         },
         {
           label: 'Say clearly that closing the pump proves nothing either way',
@@ -296,7 +296,7 @@ export const broadStreet = passage({
 
             In the same paragraph, he said that the well had been opened and looked clean.[^1]`,
           to: 'bs-6',
-          split: 121,
+          leans: ['cautious'],
           change: { evidence: 1, claim: 'A careful case' },
         },
       ],
@@ -335,7 +335,7 @@ export const broadStreet = passage({
             In July 1855 every member of the committee agreed: the water from the Broad Street well had, in
             some way, caused the outbreak.[^2][^3]`,
           to: null,
-          split: 113,
+          leans: ['bold'],
           change: { evidence: 2, claim: 'A cause' },
         },
         {
@@ -346,7 +346,7 @@ export const broadStreet = passage({
             Whitehead told the committee at once, and they dug up the ground. In July 1855 every member
             blamed the well.[^2][^3]`,
           to: null,
-          split: 25,
+          leans: ['cautious'],
           change: { claim: 'A cause' },
         },
         {
@@ -356,7 +356,7 @@ export const broadStreet = passage({
             The mother had lost her baby on 2 September, and her husband in the same outbreak. Her answers
             led the committee to the cause. These pages do not say if anyone ever told her that.[^2]`,
           to: null,
-          split: 47,
+          leans: ['improvise'],
           change: { claim: 'A cause, partly told' },
         },
       ],

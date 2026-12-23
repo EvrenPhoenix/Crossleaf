@@ -22,24 +22,21 @@ export const listeningStick = passage({
     {
       id: 'ls-1',
       title: 'The night line',
-      body: `At one in the morning, a town should use almost no water. The meter at the edge of the district should be
-        low and steady. Tonight it is too high, by fourteen cubic metres an hour.
+      body: `Under this sleeping town, a pipe is losing water by the tonne. You have until six to find it.
 
-        You cannot see any water on the streets. It has probably found a drain, and it is escaping quietly
+        After six the town wakes up, the taps open and you will hear nothing.
+
+        It is one in the morning. The meter at the edge of the district should be low and steady. It is too high, by fourteen
+        cubic metres an hour. There is no water on the streets. It has probably found a drain, and it is escaping quietly
         underground.
 
-        There are eleven hundred homes here and nine miles of pipe. Dil is in the second van, and a digging crew
-        is ready to come.
+        There are eleven hundred homes here and nine miles of pipe. Dil is in the second van, and a digging crew is ready to
+        come.
 
-        You also have a listening stick. It is a steel rod with an earpiece, and it has hardly changed in a
-        hundred years.
+        You also have a listening stick. It is a steel rod with an earpiece, and it has hardly changed in a hundred years.
 
-        At six the town wakes up. People turn on their taps, and you will not hear anything useful.
-
-        You can close one street at a time and watch the meter.
-
-        You can walk and listen at every tap. Or you can lower the water pressure. That slows the leak at once,
-        but it also makes the leak harder to hear.`,
+        You can close one street at a time and watch the meter. You can walk and listen at every tap. Or you can lower the
+        water pressure. That slows the leak at once, but it also makes the leak harder to hear.`,
       options: [
         {
           label: 'Shut the streets off in turn and watch the meter',
@@ -49,7 +46,7 @@ export const listeningStick = passage({
             You now have four hundred yards to search and not nine miles. But you have also shaken some very
             old pipes.`,
           to: 'ls-2',
-          split: 71,
+          leans: ['bold'],
           change: { hours: -1 },
         },
         {
@@ -57,7 +54,7 @@ export const listeningStick = passage({
           outcome: `Nobody loses any water and nobody wakes up. It is slow, cold work. At last you hear something at the
             bottom of Tanner’s Lane, but most of the night has gone.`,
           to: 'ls-3',
-          split: 64,
+          leans: ['cautious'],
           change: { hours: -3, street: 1 },
         },
         {
@@ -65,7 +62,7 @@ export const listeningStick = passage({
           outcome: `The leak slows by a third in ten minutes. The sound gets quieter too. You and Dil listen at the same
             hydrant and cannot agree if there is a noise. It takes an hour to decide on Tanner’s Lane.`,
           to: 'ls-3',
-          split: 45,
+          leans: ['improvise'],
           change: { hours: -2, loss: -5 },
         },
       ],
@@ -97,7 +94,7 @@ export const listeningStick = passage({
             The fourth one is clear. He starts his treatment again. You never get your answer from the
             meter, so now you have to use your ears.`,
           to: 'ls-3',
-          split: 88,
+          leans: ['cautious'],
           change: { hours: -1, street: 1 },
         },
         {
@@ -107,7 +104,7 @@ export const listeningStick = passage({
             You explain. He phones his kidney nurse, and they agree to make tonight’s treatment shorter. The
             meter gives you a clear answer: Tanner’s Lane.`,
           to: 'ls-3',
-          split: 52,
+          leans: ['bold'],
           change: { hours: -1, street: -1 },
         },
         {
@@ -115,7 +112,6 @@ export const listeningStick = passage({
           outcome: `The water takes about two hours to clear by itself. He sits up and watches the tap. Two neighbours
             find brown water in their kettles and take photographs.`,
           to: 'ls-3',
-          split: 31,
           change: { street: -2 },
         },
       ],
@@ -146,7 +142,7 @@ export const listeningStick = passage({
           outcome: `The crew open the road outside the chemist’s. One metre down they find a good iron pipe. It is
             completely dry. It is humming with a noise that comes from somewhere else.`,
           to: 'ls-4',
-          split: 58,
+          leans: ['rules'],
           change: { hours: -1, digs: -1 },
         },
         {
@@ -154,7 +150,7 @@ export const listeningStick = passage({
           outcome: `The crew leader asks what the machine said, and writes down your answer. Close to the wall, the earth
             turns from brown to grey. Then the water comes.`,
           to: 'ls-5',
-          split: 79,
+          leans: ['bold', 'improvise'],
           change: { hours: -1, digs: -1 },
         },
         {
@@ -162,7 +158,7 @@ export const listeningStick = passage({
           outcome: `First you check for cables. Then you push a steel bar into the ground every two metres and listen at
             each hole. It takes an hour and a half. The seventh hole is wet.`,
           to: 'ls-5',
-          split: 43,
+          leans: ['cautious'],
           change: { hours: -2 },
           requires: [{ key: 'hours', op: 'gte', value: 3 }],
         },
@@ -195,7 +191,7 @@ export const listeningStick = passage({
 
             She holds the torch while you mark the line in chalk. She thanks you for believing her.`,
           to: 'ls-5',
-          split: 66,
+          leans: ['improvise'],
           change: { hours: -1, street: 1 },
         },
         {
@@ -203,7 +199,7 @@ export const listeningStick = passage({
           outcome: `The job sheet is wet, so you write her number on your hand. The second hole fills with water before
             the crew have finished opening it.`,
           to: 'ls-5',
-          split: 61,
+          leans: ['bold'],
           change: { hours: -1, digs: -1 },
         },
         {
@@ -211,7 +207,7 @@ export const listeningStick = passage({
           outcome: `You cover the hole and write your report. People in the flats at the top of the hill will have weak
             showers until someone finds the leak. The water keeps escaping, but more slowly.`,
           to: 'ls-6',
-          split: 22,
+          leans: ['cautious', 'rules'],
           change: { loss: -3, street: -1 },
         },
       ],
@@ -243,7 +239,7 @@ export const listeningStick = passage({
           outcome: `The water slows and stops, and the lane goes quiet. On the sheet you write ‘at the boundary’. Nobody
             will ever check. You notice that you have already thought about that.`,
           to: 'ls-6',
-          split: 74,
+          leans: ['bold', 'improvise'],
           change: { hours: -1, loss: -11, street: 1 },
         },
         {
@@ -251,7 +247,7 @@ export const listeningStick = passage({
           outcome: `The water stops. Your sheet says ‘customer side, 0.15 m, repaired without permission’. Someone in an
             office will have to decide if he should pay, and if they need to speak to you.`,
           to: 'ls-6',
-          split: 81,
+          leans: ['bold'],
           change: { hours: -1, loss: -11 },
         },
         {
@@ -259,7 +255,7 @@ export const listeningStick = passage({
           outcome: `You close the tap. The leak stops, and so does his water. You wake his neighbour, who agrees to pass a
             hose through the hedge. You have followed every rule. He asks if he can still flush the toilet.`,
           to: 'ls-6',
-          split: 29,
+          leans: ['cautious', 'rules'],
           change: { loss: -11, street: -1 },
         },
       ],
@@ -291,7 +287,7 @@ export const listeningStick = passage({
           outcome: `You speak to someone from the map team at half past eight. She asks you to put it in writing. You plan
             to do it. Four months later, another crew digs a dry hole outside the chemist’s.`,
           to: null,
-          split: 47,
+          leans: ['improvise'],
         },
         {
           label: 'Leave the job open, and report that the map is wrong',
@@ -300,7 +296,7 @@ export const listeningStick = passage({
 
             In the same week they find the second leak, at the far end of it.`,
           to: null,
-          split: 83,
+          leans: ['rules'],
           change: { loss: -2 },
         },
         {
@@ -308,7 +304,7 @@ export const listeningStick = passage({
           outcome: `You draw the plastic pipe where you think it starts. It is a good guess, but on the map it looks
             exactly like a fact. It is wrong by nine metres.`,
           to: null,
-          split: 36,
+          leans: ['bold', 'improvise'],
         },
       ],
       links: [ref('sc-6')],

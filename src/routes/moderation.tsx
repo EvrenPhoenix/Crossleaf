@@ -5,7 +5,7 @@ import type { App, Ctx } from '../context';
 import { cardsByIds, forkDoc, forks, junctionById, setForkStatus } from '../db/junctions';
 import { createReport, lastWeek, logAction, openReports, recentLog, REPORT_REASONS, reportById, type ReportReason, resolveReport } from '../db/moderation';
 import { passageById, passagesByIds, passagesByStatus, setPassageStatus } from '../db/passages';
-import { notify } from '../db/social';
+import { notify, notifyFollowers } from '../db/social';
 import { recentUsers, setStanding } from '../db/users';
 import { addressKey, requireAdmin, untilNext } from '../guards';
 import { allow } from '../db/limits';
@@ -129,6 +129,11 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
     if (parent && parent.card.author.id !== target.author.id) {
       await notify(db, parent.card.author.id, 'fork', id, `${target.author.name} branched off ‘${parent.card.title}’.`, target.href);
     }
+    // A Fork of a Fork still belongs to the story at the root.
+    let root = parent;
+    for (let i = 0; i < 6 && root?.fork?.parent; i++) root = await junctionById(db, root.fork.parent.id);
+    const story = root?.card.passage;
+    if (story) await notifyFollowers(db, story.id, id, `There is a new Fork of ‘${story.title}’: ‘${target.title}’.`, target.href, [target.author.id, parent!.card.author.id]);
   }
   await logAction(db, c.get('user')!.id, status, type, id, note);
   return c.redirect('/moderation', 303);

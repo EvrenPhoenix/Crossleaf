@@ -65,7 +65,14 @@ const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
     <p>In a Documented story, only one thing really happened. If you choose something else, the story tells you, then brings you back to the facts. After you choose, we mark the real decision ‘What really happened’.</p>
 
     <h2>How choices are counted</h2>
-    <p>The percentages only show each reader’s <em>first</em> choice at a step. If you go back, read a story again or sign in later, we do not count you twice. We always show how many choices the figures are based on. Our example stories include illustrative figures, which are not from real readers. We always say how many.</p>
+    <p>The percentages only show each reader’s <em>first</em> choice at a step. If you go back, read a story again or sign in later, we do not count you twice. We always show how many readers the figures are based on, as <span class="n">n</span>. Until 20 readers have chosen, we show plain counts and no percentages. We never invent a vote.</p>
+    <p>After you choose, we may ask what drove you. You can skip it. Other readers only ever see totals, never who said what.</p>
+
+    <h2>Your Instinct Profile</h2>
+    <p>We count your first choices along three lines: Cautious or Bold, Rules or Improvisation, and Majority or Contrarian. Only you can see the result, and <a href="/ledger">the page itself</a> explains the sums. It is a mirror, not a score.</p>
+
+    <h2>A new story every day</h2>
+    <p>Today’s Crossroads has a number and changes at midnight, UK time. Older stories stay open, so you never lose anything by missing a day.</p>
 
     <h2>AI</h2>
     <p>Writers must say how they used AI. A story is human-written, human-edited with AI assistance, or translated with AI. If a writer uses one of our AI tools on a draft, we add the label ourselves and they cannot remove it.</p>
@@ -84,7 +91,7 @@ const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
     <p>Every story has a Report link. You do not need an account to use it. We look first at illegal content and at private people who have been named.</p>
 
     <h2>What you will not find</h2>
-    <p>There are no photographs, videos or sound. The only picture is on the front page, and our own code draws it. There is no endless feed and there are no scores or private messages. There are no adverts, and nothing follows you to other sites.</p>
+    <p>There are no photographs, videos or sound. The only picture is on the front page, and our own code draws it. There is no endless feed, and there are no points, rankings or private messages. There are no adverts, and nothing follows you to other sites.</p>
   </article>
 );
 
@@ -95,7 +102,7 @@ export const Privacy = ({ name, ai }: { name: string; ai: { provider: string | n
     <h2>If you only read</h2>
     <p>We set no cookie and store nothing about you. If you change the theme or text size, we set one cookie, <span class="n">cl_prefs</span>. It only holds those settings.</p>
     <h2>When you make a choice</h2>
-    <p>We set a cookie named <span class="n">run_token</span>. It lets you continue a story, go back a step and be counted only once. It is a random number that expires after 180 days. We store a scrambled copy of it with your choices, which cannot be turned back into the number. We do not store your IP address with them.</p>
+    <p>We set a cookie named <span class="n">run_token</span>. It lets you continue a story, go back a step and be counted only once. It is a random number that expires after 180 days. We store a scrambled copy of it with your choices, which cannot be turned back into the number. We also keep the reasons you give, the days you finish a story and any story you follow for new Forks. We do not store your IP address with them.</p>
     <h2>If you create an account</h2>
     <p>We store your username, your name on the site and what you write, save and choose. We also store the public half of each passkey and a scrambled copy of your recovery key. There is no password. Your fingerprint, face or screen lock stays on your device and we never receive it. You can add an email address if you want the weekly digest. We use it for nothing else.</p>
     <p>A cookie named <span class="n">cl_session</span> keeps you signed in. It ends if you do not visit for 30 days, and always after 90 days. For each device where you are signed in, we keep the browser, the type of device and the country, but not the IP address. This helps you to recognise your devices and sign them out.</p>

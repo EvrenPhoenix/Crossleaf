@@ -54,9 +54,8 @@ export function compile({ authors, passages, forks }: Pick<typeof content, 'auth
         out.push(
           upsert('choices', 'id', {
             id: c.id, junction_id: j.id, position, label: c.label, outcome: c.outcome, next_id: c.next, ending: c.ending, on_record: c.onRecord,
-            effects: JSON.stringify(c.effects), requires: JSON.stringify(c.requires),
+            effects: JSON.stringify(c.effects), requires: JSON.stringify(c.requires), leans: JSON.stringify(c.leans),
           }),
-          upsert('choice_stats', 'choice_id', { choice_id: c.id, junction_id: j.id, seed_n: p.splits[c.id] ?? 0 }),
         );
         if (c.next) edge(j.id, c.next, 'LEADS_TO', c.id, at);
       });

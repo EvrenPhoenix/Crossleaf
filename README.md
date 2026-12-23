@@ -46,7 +46,7 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 
 The decisions that shaped it:
 
-- **The front page is one screen.** `/` never scrolls, on any device or at any text size. The words take the room they need, in sizes that follow the window's height as well as its width, and the picture fills what is left. Only at around 400% zoom, where the words cannot fit, does it scroll like any other page. It reads nothing from the database.
+- **The front page is one screen.** `/` never scrolls, on any device or at any text size. The words take the room they need, in sizes that follow the window's height as well as its width, and the picture fills what is left. Only at around 400% zoom, where the words cannot fit, does it scroll like any other page. One line under the buttons is about today's story. If the database cannot be reached, a plain line takes its place.
 - **Every page is one step from it.** `/today` opens the day's story at the step the reader has reached, `/explore` lists the rest and `/create` is for writing. The brand always leads back to `/`. Old `/studio` addresses redirect.
 - **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
 - **One primary action a screen.** Buttons come in three kinds: solid for the one main action, outlined for supporting ones and plain text for the rest. Reading keeps to a single 660px column, and whatever is wanted later, such as Forks, sources or AI notes, waits below a rule in a labelled row that opens in place.
@@ -59,7 +59,10 @@ The decisions that shaped it:
 - **Writing starts with one box.** `client/composer.tsx` shows a title, one step and three buttons. Constraints, sources and checks wait in a drawer. Every rule a draft can break is written in `src/lib/validator.ts` as a sentence an author can act on, and choosing it goes to the box concerned.
 - **A first pick is a database key.** `first_picks` is keyed on reader and step, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.
-- **Illustrative figures cannot pass as readers.** They sit in their own column (`seed_n`) and are counted out beside every split, including in text copied from the site.
+- **Every figure is a real reader.** Splits count first visits only and always give `n`. Below 20 readers (`ENOUGH` in `src/lib/instinct.ts`) they show plain counts, and percentages, remarks and the Majority or Contrarian line wait. The old `seed_n` column is no longer read and holds zeros.
+- **An edition is a row.** The first request of the day, London time, stores that day's story in `editions`: whichever has waited longest, new ones first. Publishing or hiding other stories cannot change it afterwards. Edition #001 was 22 December 2026.
+- **The Instinct Profile is a sum anyone can check.** Each choice may carry `leans` (cautious or bold, rules or improvise), and a reader's own reason counts over them. A line needs three choices before it shows a result. It is kept with the reader's choices, before and after signing in, and only they can see it. There are no points and no rankings.
+- **A reason is given once.** The tags are a fixed list checked on the server and stored on the first pick, so they merge, export and delete with it. Other readers see only the most common one from the other side.
 - **Edges are rows.** `LEADS_TO`, `FORKS_INTO`, `CONTRADICTS` and `REFERENCES` share one table indexed on both ends, which is what makes backlinks cheap.
 - **Reading sets no cookie.** One appears with the first committed choice. There is no analytics script. The Moderation page shows a week's totals of readers, stories started and new accounts, counted from the database.
 
@@ -185,11 +188,6 @@ Five Passages of six steps each, and ten Forks, across *Unseen Jobs & Trades* an
 
 - The Forks stamped `LIVED REPORT` show what the form looks like. They are not testimony, and appear on the site as 'Lived Report (illustrative)'. Replace them with real accounts, or remove them, before inviting readers.
 - The two `DOCUMENTED` Passages (Broad Street 1854, and thalidomide at the FDA) were checked against the sources they cite. Have someone else check them too.
-- The splits start with illustrative figures, labelled as such. To drop them:
-  ```sh
-  npx wrangler d1 execute DB --remote --command "UPDATE choice_stats SET seed_n = 0"
-  ```
-  Seeding again puts them back.
 
 ## Security in a public repository
 
