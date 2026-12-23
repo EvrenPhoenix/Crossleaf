@@ -483,7 +483,7 @@ export const HomeView = (p: {
           <p class="meta">Free to read. No account needed.</p>
         </div>
         <figure class="plate">
-          <div class="mount"><div class="frame"><canvas data-art="hero" width={264} height={198} role="img" aria-label="A quiet valley by the sea, with a full moon. A road divides at a signpost: one way goes down to the water, the other climbs to a watchtower. A person with a lantern has stopped to decide."></canvas></div></div>
+          <div class="mount"><div class="frame"><canvas data-art="hero" width={264} height={204} role="img" aria-label="A bay under a full moon. A road divides at a signpost. One way goes down to a harbour village, and the other climbs a headland to a tower with its lamp lit. A person with a lantern has stopped where the roads part."></canvas></div></div>
           <button type="button" class="quiet" data-motion hidden>Pause motion</button>
         </figure>
       </section>
