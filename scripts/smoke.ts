@@ -52,7 +52,7 @@ function check(what: string, ok: boolean, detail = '') {
   if (!ok) failures++;
   console.log(`${ok ? '  ok ' : 'FAIL '} ${what}${ok || !detail ? '' : ` (${detail})`}`);
 }
-const total = (html: string) => Number(/n = ([\d,]+) first visits/.exec(html)?.[1]?.replace(',', ''));
+const total = (html: string) => Number(/Based on ([\d,]+) first choices?/.exec(html)?.[1]?.replace(',', ''));
 
 console.log(`Crossleaf at ${base}\n\nReading`);
 const passage = '/p/the-listening-stick';

@@ -1,6 +1,6 @@
 # Crossleaf
 
-A calm place to stand at a crossroads. Readers walk real decisions one moment at a time, see how other people chose, and branch into other authors' accounts of the same turn. There are no feeds, scores, comments or adverts, and nothing needs an account except writing.
+Short stories that stop at a hard decision. Readers choose, then see what happened and what other people did. They can also read how the same moment went for someone else. There are no feeds, scores, comments or adverts, and only writing needs an account.
 
 - **Step**: a single moment, usually 40 to 250 words, with two to four defensible choices. The code calls it a junction.
 - **Passage**: 3 to 12 steps, five to ten minutes. Choices change up to five declared constraints.
@@ -40,7 +40,7 @@ TypeScript throughout. [Hono](https://hono.dev) renders HTML on the server; Prea
 | `src/auth/`, `src/ai/` | Two swappable seams, described below |
 | `src/routes/`, `src/views/` | Pages and their markup |
 | `client/` | Reader script with the front page illustration (7 kB compressed), composer (18 kB) and passkeys (6 kB), the last two loaded only where used |
-| `client/styles/` | The design system: `tokens`, `base`, `parts` and `screens`, in that order of precedence |
+| `client/styles/` | The design system: `tokens`, `base`, `parts`, `screens` and `motion`, in that order of precedence |
 | `client/art/` | The front page illustration, and the only pixel artwork on the site. `field.ts` is the dithering engine, `hero.ts` the scene |
 | `seed/content/` | Launch Passages and Forks as typed data |
 
@@ -48,15 +48,17 @@ The decisions that shaped it:
 
 - **Pages work before scripts do.** Reading, choosing, Rewind, search and Forks are ordinary links and forms. A small script makes them instant and adds shortcuts and the side drawer. Only the composer and accounts, which rely on passkeys, require JavaScript.
 - **One primary action a screen.** Buttons come in three kinds: solid for the one main action, outlined for supporting ones and plain text for the rest. Reading keeps to a single 660px column, and whatever is wanted later, such as Forks, sources or AI notes, waits below a rule in a labelled row that opens in place.
-- **Every colour, size and space is a token.** `client/styles/tokens.css` holds the Paper and Ink palettes, one slate cobalt accent, the type scale and an 8px rhythm. Source Serif 4, with its optical sizes, sets headings and prose, Schibsted Grotesk controls and IBM Plex Mono numbers. All are served from the site itself.
-- **The one picture is a program.** The front page scene is painted as light on a small grid, then turned into six flat colours by an 8 by 8 Bayer screen and drawn to a canvas at a whole number of screen pixels per cell. The colours are read from the tokens, so Paper gets an evening print and Ink a moonlit one. It moves gently, can be paused and stays still for anyone who asks for reduced motion. It appears nowhere else, and nothing else on the site is drawn in pixels.
+- **Every colour, size and space is a token.** `client/styles/tokens.css` holds the Paper and Ink palettes, one champagne gold accent, the type scale and an 8px rhythm. Source Serif 4, with its optical sizes, sets headings and prose, Schibsted Grotesk controls and IBM Plex Mono numbers. All are served from the site itself.
+- **The one picture is a program.** The front page scene is painted as light on a small grid, then turned into eight flat colours and drawn to a canvas at a whole number of screen pixels per cell. An 8 by 8 Bayer screen shades only the light: the sky, the lantern and the sea. The colours are read from the tokens, so Paper gets a pale evening and Ink a clear night. It moves gently, can be paused and stays still for anyone who asks for reduced motion. It appears nowhere else, and nothing else on the site is drawn in pixels.
+- **Movement is calm and cheap.** `client/styles/motion.css` holds all of it. Entrances take 550 to 850 ms and settle slowly, controls answer in about 240 ms, and only `transform`, `opacity` and `clip-path` ever change. A test checks this. Readers who ask for reduced motion get none.
+- **The words are plain.** Sentences are short, active and in everyday British English, without losing facts or weight. The same rule is in the AI instructions in `src/ai/feature.ts`.
 - **A walk is a list of choices.** State is replayed from that list each time, so Rewind is just a shorter list. Effects and conditions are data picked from fixed operations; nothing an author writes is ever evaluated.
 - **Writing starts with one box.** `client/composer.tsx` shows a title, one step and three buttons. Constraints, sources and checks wait in a drawer. Every rule a draft can break is written in `src/lib/validator.ts` as a sentence an author can act on, and choosing it goes to the box concerned.
 - **A first pick is a database key.** `first_picks` is keyed on reader and step, and triggers keep `choice_stats` in step. Rewinds, replays and double-clicks cannot count twice, whatever the application code does.
 - **Signing in merges, never adds.** Where an anonymous reader and an account have both chosen, the earlier pick stays and the later one leaves the splits.
 - **Illustrative figures cannot pass as readers.** They sit in their own column (`seed_n`) and are counted out beside every split, including in text copied from the site.
 - **Edges are rows.** `LEADS_TO`, `FORKS_INTO`, `CONTRADICTS` and `REFERENCES` share one table indexed on both ends, which is what makes backlinks cheap.
-- **Reading sets no cookie.** One appears with the first committed choice. There is no analytics script. The moderation desk shows a week's totals of readers, walks and new accounts, counted from the database.
+- **Reading sets no cookie.** One appears with the first committed choice. There is no analytics script. The Moderation page shows a week's totals of readers, stories started and new accounts, counted from the database.
 
 ### Sign-in
 

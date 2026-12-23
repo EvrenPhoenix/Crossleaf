@@ -12,7 +12,7 @@ const fonts = {
   'schibsted.woff2': '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2',
   'plex-mono.woff2': '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
 };
-const sheets = ['tokens', 'base', 'parts', 'screens'];
+const sheets = ['tokens', 'base', 'parts', 'screens', 'motion'];
 const hash = (data) => createHash('sha256').update(data).digest('hex').slice(0, 10);
 const emit = async (name, data) => {
   const dot = name.lastIndexOf('.');
@@ -26,14 +26,14 @@ await mkdir(`${out}/assets`, { recursive: true });
 await cp(`${root}client/static`, out, { recursive: true });
 
 // The favicon is the same mark as the one in the header, in the same two inks.
-const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.a{fill:#2f4a78}.b{fill:#181715}@media(prefers-color-scheme:dark){.a{fill:#9db5dd}.b{fill:#f2efe9}}</style><path class="a" d="${MARK.leaf}"/><path class="b" d="${MARK.stem}"/></svg>`;
+const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>.a{fill:#8e7138}.b{fill:#171614}@media(prefers-color-scheme:dark){.a{fill:#c6a969}.b{fill:#eae6df}}</style><path class="a" d="${MARK.leaf}"/><path class="b" d="${MARK.stem}"/></svg>`;
 await writeFile(`${out}/favicon.svg`, mark);
 
 const urls = {};
 for (const [name, from] of Object.entries(fonts)) urls[name] = await emit(name, await readFile(`${root}node_modules/${from}`));
 
 // Split bars use one class per whole percentage, which keeps inline styles out of the page and the CSP strict.
-const widths = Array.from({ length: 101 }, (_, i) => `.w-${i}{--w:${i}%}`).join('');
+const widths = Array.from({ length: 101 }, (_, i) => `.w-${i}{--w:${i / 100}}`).join('');
 let css = (await Promise.all(sheets.map((name) => readFile(`${root}client/styles/${name}.css`, 'utf8')))).join('\n') + widths;
 for (const [name, url] of Object.entries(urls)) css = css.replaceAll(`url("${name}")`, `url("${url}")`);
 css = (await transform(css, { loader: 'css', minify: true, target: ['chrome111', 'safari16.4', 'firefox115'] })).code;

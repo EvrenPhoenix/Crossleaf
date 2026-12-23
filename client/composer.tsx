@@ -10,7 +10,7 @@ import { randomId } from '../src/lib/crypto';
 import { DISCLOSURE_LABEL, STAMP_LABEL } from '../src/lib/labels';
 import { isAutoTitle } from '../src/lib/naming';
 import type { Choice, Citation, Condition, Disclosure, Effect, JunctionDoc, Link, PassageDoc, Stamp, StateVar } from '../src/lib/schema';
-import { countWords } from '../src/lib/text';
+import { countWords, numbered } from '../src/lib/text';
 import { type Issue, validatePassage } from '../src/lib/validator';
 import { tokenHeader } from './token';
 
@@ -27,9 +27,9 @@ type Saved = { state: 'new' | 'saved' | 'saving' | 'waiting' | 'failed'; note?: 
 
 const DISCLOSURES = Object.keys(DISCLOSURE_LABEL) as Disclosure[];
 const STAMPS: [Stamp, string][] = [
-  ['DOCUMENTED', 'It really happened, and you can point to where that is written down.'],
-  ['LIVED REPORT', 'It happened to you. Leave out real names.'],
-  ['SCENARIO', 'You made it up, and readers will be told so.'],
+  ['DOCUMENTED', 'It really happened, and you can show readers where they can check it.'],
+  ['LIVED REPORT', 'It happened to you. Do not use real names.'],
+  ['SCENARIO', 'You made it up. We will tell readers that.'],
 ];
 const newChoice = (): Choice => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [] });
 const newStep = (): JunctionDoc => ({ id: `jn_${randomId()}`, title: '', body: '', choices: [newChoice(), newChoice()], links: [] });
@@ -86,7 +86,7 @@ function Composer({ data }: { data: Data }) {
         setSaved({ state: JSON.stringify(latest.current) === body ? 'saved' : 'waiting' });
         return true;
       } catch {
-        setSaved({ state: 'failed', note: 'Could not reach the site. Your work is still on this page.' });
+        setSaved({ state: 'failed', note: 'We could not reach the site. Your work is still on this page.' });
         return false;
       } finally {
         inFlight.current = null;
@@ -189,14 +189,14 @@ function Composer({ data }: { data: Data }) {
   const index = Math.max(0, doc.junctions.findIndex((j) => j.id === at));
   const step = doc.junctions[index]!;
   const allowed = DISCLOSURES.filter((d) => DISCLOSURES.indexOf(d) >= (floor ? DISCLOSURES.indexOf(floor) : 0));
-  const state = { new: 'Saves as you write', saved: 'Saved', saving: 'Saving…', waiting: 'Not saved yet', failed: saved.note ?? 'Not saved' }[saved.state];
+  const state = { new: 'We save as you type', saved: 'Saved', saving: 'Saving…', waiting: 'Not saved yet', failed: saved.note ?? 'Not saved' }[saved.state];
   const unfinished = (id: string) => errors.some((i) => i.junctionId === id);
 
   return (
     <>
       <header class="story">
-        <Area id="c-title" class="title" name="Title" placeholder="Title" value={doc.title} max={120} rows={1} oneLine onChange={(title) => patch({ title })} />
-        <Area id="c-summary" class="summary" name="One-line summary" placeholder="What is it about, in one line?" value={doc.standfirst} max={400} rows={1} oneLine onChange={(standfirst) => patch({ standfirst })} />
+        <Area id="c-title" class="title" name="Title" placeholder="Give your story a title" value={doc.title} max={120} rows={1} oneLine onChange={(title) => patch({ title })} />
+        <Area id="c-summary" class="summary" name="One-line summary" placeholder="What is your story about? One line is enough." value={doc.standfirst} max={400} rows={1} oneLine onChange={(standfirst) => patch({ standfirst })} />
         <fieldset class="kinds">
           <legend class="sr">Type of story</legend>
           <div class="choices-row">
@@ -247,16 +247,16 @@ function Composer({ data }: { data: Data }) {
         <button type="button" class="btn primary" onClick={() => { setAnswer(''); setPanel('publish'); void save(); }}>Publish</button>
       </div>
 
-      <Drawer open={panel !== null} close={() => setPanel(null)} title={{ constraints: 'Constraints', sources: 'Sources', check: 'Check draft', publish: errors.length ? 'Nearly there' : 'Ready to publish' }[panel ?? 'check']}>
+      <Drawer open={panel !== null} close={() => setPanel(null)} title={{ constraints: 'Constraints', sources: 'Sources', check: 'Check draft', publish: errors.length ? 'Almost ready' : 'Ready to publish' }[panel ?? 'check']}>
         {panel === 'constraints' && (
           <>
-            <p class="hint">Things the reader has to watch as the story goes on, such as money, time or trust. Once you have added one, ‘More for this step’ lets each choice change it.</p>
+            <p class="hint">These are things that can run out or change, such as money, time or trust. Add one here. Then open ‘More for this step’ to say how each choice changes it.</p>
             <Vars vars={doc.state} onChange={(next) => patch({ state: next })} />
           </>
         )}
         {panel === 'sources' && (
           <>
-            <p class="hint">Anything readers could check for themselves. To point to one in your text, write [^1] for the first, [^2] for the second and so on.</p>
+            <p class="hint">Add anything readers can check for themselves. To mention a source in your text, write [^1] for the first, [^2] for the second and so on.</p>
             <Sources list={doc.citations} onChange={(citations) => patch({ citations })} />
             <h3>Link step {index + 1} to another story here</h3>
             <Links junction={step} change={(j) => setStep(index, j)} />
@@ -267,16 +267,16 @@ function Composer({ data }: { data: Data }) {
         )}
         {panel === 'publish' && !errors.length && (
           <>
-            <p>A person reads every story before it goes live. You will find the answer in your Library, and you can take it back at any time.</p>
+            <p>A person reads every story before it goes live. We will put the answer in your Library. You can take your story back at any time.</p>
             <details class="fold">
-              <summary>Add a few details (optional)</summary>
+              <summary>Add more details (optional)</summary>
               <div class="stack">
                 <label>Subject
                   <select value={doc.pillar} onChange={(e) => patch({ pillar: text(e) as PassageDoc['pillar'] })}>
                     {Object.entries(data.pillars).map(([id, name]) => <option value={id}>{name}</option>)}
                   </select>
                 </label>
-                <Line label="Trade or topic" value={doc.domain} max={60} placeholder="Water leakage" onChange={(domain) => patch({ domain })} />
+                <Line label="Job or topic" value={doc.domain} max={60} placeholder="Water repairs" onChange={(domain) => patch({ domain })} />
                 <Line label="When and where" value={doc.setting} max={80} placeholder="A market town, February" onChange={(setting) => patch({ setting })} />
                 <label>How it was written
                   <select value={doc.aiDisclosure} onChange={(e) => patch({ aiDisclosure: text(e) as Disclosure })}>
@@ -294,7 +294,7 @@ function Composer({ data }: { data: Data }) {
         )}
         <div hidden={panel !== 'check'} class="help">
           <h3>Ask for a second opinion</h3>
-          <p class="hint">These tools ask questions about your draft. They never rewrite your words, and readers are told if you used one.</p>
+          <p class="hint">These AI tools ask questions about your draft. They never change your words. If you use one, we tell your readers.</p>
           <div ref={tools}></div>
           <StepHelp key={step.id} passage={() => known.current.id} enabled={data.ai.enabled} n={index + 1} junction={step} change={(j) => setStep(index, j)} />
         </div>
@@ -341,13 +341,13 @@ function Checks({ issues, fix }: { issues: Issue[]; fix: (i: Issue) => void }) {
   return (
     <>
       <p role="status">
-        {errors.length ? `${errors.length === 1 ? 'One thing' : `${errors.length} things`} to finish before you can publish. Choose one to go straight to it.` : 'Nothing is missing, and every route reaches an ending.'}
+        {errors.length ? `${errors.length === 1 ? 'One thing' : `${errors.length} things`} to finish before you can publish. Press one to go to it.` : 'Nothing is missing. Every path has an ending.'}
       </p>
       {errors.length > 0 && list(errors)}
-      {errors.length > 12 && <p class="hint">And {errors.length - 12} more, which will show as you clear these.</p>}
+      {errors.length > 12 && <p class="hint">There are {errors.length - 12} more. You will see them when you have fixed these.</p>}
       {warnings.length > 0 && (
         <>
-          <h3>Worth a look</h3>
+          <h3>Worth checking</h3>
           <ul class="checks soft">{warnings.slice(0, 8).map((i) => <li><button type="button" onClick={() => fix(i)}><span>{i.message}</span><span class="go">Look</span></button></li>)}</ul>
         </>
       )}
@@ -403,7 +403,7 @@ interface StepProps {
 function StepCard(p: StepProps) {
   const j = p.doc.junctions[p.index]!;
   const ending = !j.choices.length;
-  // Choices put away by ‘Mark as an ending’ come back if the author changes their mind.
+  // Choices put away by ‘The story ends here’ come back if the author changes their mind.
   const set = useRef<Choice[]>([]);
   const toggle = () => {
     if (!ending) set.current = j.choices;
@@ -415,20 +415,20 @@ function StepCard(p: StepProps) {
   const [open] = useState(j.choices.some((c) => (!c.ending && c.outcome.trim() !== '') || c.effects.length > 0 || c.requires.length > 0));
   return (
     <section class="step-card" aria-label={`Step ${p.index + 1}`}>
-      <Area id={`b-${j.id}`} class="situation" label={ending ? 'How does the story end?' : 'What is happening at this moment?'} rows={ending ? 4 : 5} max={4000} value={j.body} onChange={(body) => p.change({ ...j, body })} />
+      <Area id={`b-${j.id}`} class="situation" label={ending ? 'How does the story end?' : 'What is happening now?'} rows={ending ? 4 : 5} max={4000} value={j.body} onChange={(body) => p.change({ ...j, body })} />
       <div class="under">
-        <span class="meta">{words > 0 && `${words} ${words === 1 ? 'word' : 'words'}${words > LIMITS.junctionWords.max ? '. A little shorter would read better.' : ''}`}</span>
+        <span class="meta">{words > 0 && `${words} ${words === 1 ? 'word' : 'words'}${words > LIMITS.junctionWords.max ? '. Try to make it a little shorter.' : ''}`}</span>
         {(p.index > 0 || ending) && (
-          <label class="check"><input type="checkbox" role="switch" checked={ending} onChange={toggle} /> <span>Mark as an ending</span></label>
+          <label class="check"><input type="checkbox" role="switch" checked={ending} onChange={toggle} /> <span>The story ends here</span></label>
         )}
       </div>
 
       {ending ? (
-        <p class="hint">Readers finish here, so there is nothing to choose.</p>
+        <p class="hint">The story ends here, so readers have nothing to choose.</p>
       ) : (
         <div class="options">
           <h2>Choices</h2>
-          <p class="hint">What could someone do here?</p>
+          <p class="hint">What could a person do now?</p>
           <ol>
             {j.choices.map((c, i) => (
               <ChoiceRow
@@ -451,7 +451,7 @@ function StepCard(p: StepProps) {
         <details class="fold" open={open}>
           <summary>More for this step</summary>
           <div class="vars">
-            <Line label="Name this step (optional)" value={j.title} max={120} placeholder="Left blank, its first sentence is used" onChange={(title) => p.change({ ...j, title })} />
+            <Line label="Name this step (optional)" value={j.title} max={120} placeholder="If empty, we use the first sentence" onChange={(title) => p.change({ ...j, title })} />
             {j.choices.map((c, i) => <ChoiceExtras key={c.id} n={i + 1} choice={c} doc={p.doc} change={(x) => p.change({ ...j, choices: replaceAt(j.choices, i, x) })} />)}
           </div>
           <p class="row">
@@ -488,7 +488,7 @@ function ChoiceRow(p: { n: number; choice: Choice; here: number; doc: PassageDoc
     <li>
       <fieldset>
         <legend class="sr">Choice {p.n}</legend>
-        <span class="key" aria-hidden="true">{p.n}</span>
+        <span class="key" aria-hidden="true">{numbered(p.n)}</span>
         <input id={`c-${c.id}`} class="label" aria-label={`Choice ${p.n}`} value={c.label} maxLength={220} placeholder={p.n === 1 ? 'Wait for help' : p.n === 2 ? 'Go in alone' : 'Something else'} onInput={(e) => put({ label: text(e) })} />
         <label class="leads">Leads to
           <select
@@ -524,19 +524,19 @@ function ChoiceExtras(p: { n: number; choice: Choice; doc: PassageDoc; change: (
   return (
     <fieldset class="var">
       <legend>Choice {p.n}{c.label && `: ${c.label}`}</legend>
-      {!c.ending && <Area label="What happens straight away?" hint="Shown before the next step. Leave it blank if the next step says it all." rows={2} max={1600} value={c.outcome} onChange={(outcome) => put({ outcome })} />}
+      {!c.ending && <Area label="What happens straight away?" hint="Readers see this before the next step. You can leave it empty." rows={2} max={1600} value={c.outcome} onChange={(outcome) => put({ outcome })} />}
       {vars.length > 0 && (
         <>
           <Rules title="Changes" add="Change a constraint" items={c.effects} vars={vars} max={5} onChange={(effects) => put({ effects })}
             blank={(v): Effect => ({ key: v.key, op: v.kind === 'number' ? 'add' : 'set', value: blankValue[v.kind] })}
             ops={(v) => (v.kind === 'number' ? [['add', 'goes up or down by'], ['set', 'becomes']] : [['set', 'becomes']])} />
-          <Rules title="Only if" add="Only offer this if…" items={c.requires} vars={vars} max={3} onChange={(requires) => put({ requires })}
+          <Rules title="Only if" add="Only show this choice if…" items={c.requires} vars={vars} max={3} onChange={(requires) => put({ requires })}
             blank={(v): Condition => ({ key: v.key, op: v.kind === 'number' ? 'gte' : 'eq', value: blankValue[v.kind] })}
             ops={(v) => (v.kind === 'number' ? [['gte', 'is at least'], ['lte', 'is at most'], ['eq', 'is exactly']] : [['eq', 'is'], ['ne', 'is not']])} />
         </>
       )}
       {doc.stamp === 'DOCUMENTED' && (
-        <label class="check"><input type="checkbox" checked={c.onRecord} onChange={(e) => put({ onRecord: e.currentTarget.checked })} /> <span>This is what was really done</span></label>
+        <label class="check"><input type="checkbox" checked={c.onRecord} onChange={(e) => put({ onRecord: e.currentTarget.checked })} /> <span>This is what really happened</span></label>
       )}
     </fieldset>
   );
@@ -731,7 +731,7 @@ function StepHelp({ passage, enabled, n, junction: j, change }: { passage: () =>
       <div class="stack">
         <p class="row">
           <button type="button" class="btn" disabled={!enabled || busy} onClick={() => ask<NonNullable<typeof draft>>('translate', setDraft)}>Translate into English</button>
-          <button type="button" class="btn" disabled={!enabled || busy} onClick={() => ask<{ suggestions: typeof links }>('crosslinks', (r) => { setLinks(r.suggestions); if (!r.suggestions.length) setNote('Nothing close enough yet.'); })}>Find similar stories</button>
+          <button type="button" class="btn" disabled={!enabled || busy} onClick={() => ask<{ suggestions: typeof links }>('crosslinks', (r) => { setLinks(r.suggestions); if (!r.suggestions.length) setNote('We found no similar stories yet.'); })}>Find similar stories</button>
         </p>
         {!enabled && <p class="hint">{DORMANT}</p>}
         <p class="hint" role="status">{busy ? 'Reading…' : note}</p>
@@ -747,7 +747,7 @@ function StepHelp({ passage, enabled, n, junction: j, change }: { passage: () =>
         ))}
         {draft && (
           <div class="ai-result">
-            <p class="meta">Translated by AI from {draft.sourceLanguage}. Read it against your original before you use it.</p>
+            <p class="meta">Translated by AI from {draft.sourceLanguage}. Compare it with your own text before you use it.</p>
             <p><strong>{draft.title}</strong></p>
             <p>{draft.body}</p>
             <ul>{draft.choices.map((c) => <li>{c.label}. {c.outcome}</li>)}</ul>
@@ -769,7 +769,7 @@ const Keep = ({ id }: { id: string }) => (
     </p>
     <form method="post" action={`/studio/passage/${id}/delete`}>
       <input type="hidden" name="csrf" value={tokenHeader()['x-csrf-token']} />
-      <p class="hint">Deleting removes this for good, along with any links to it.</p>
+      <p class="hint">This deletes it for ever, with any links to it.</p>
       <button class="btn danger">Delete permanently</button>
     </form>
   </details>

@@ -1,11 +1,13 @@
+import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { develop, Field, type Plates } from '../client/art/field';
+import { develop, Field, GOLD, LAND, type Plates, SKY } from '../client/art/field';
 import { HERO, paintHero, stirHero } from '../client/art/hero';
 import { Browser } from './helpers';
 
 const plates: Plates = {
-  black: [[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]],
-  blue: [[1, 1, 1], [5, 5, 5], [6, 6, 6], [4, 4, 4]],
+  [LAND]: [[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]],
+  [SKY]: [[1, 1, 1], [5, 5, 5], [6, 6, 6], [3, 3, 3], [4, 4, 4]],
+  [GOLD]: [[1, 1, 1], [7, 7, 7], [8, 8, 8], [4, 4, 4]],
 };
 const printed = (f: Field) => {
   const out = new Uint8ClampedArray(f.w * f.h * 4);
@@ -19,11 +21,11 @@ describe('the front page illustration', () => {
     paintHero(f, night);
     return printed(f);
   };
-  it('uses only the six colours it is given, and is another print of the same scene in Ink', () => {
+  it('uses only the eight colours it is given, and is another print of the same scene in Ink', () => {
     for (const night of [false, true]) {
       const px = drawn(night);
       for (let i = 0; i < px.length; i += 4) {
-        expect(px[i]).toBeLessThanOrEqual(6);
+        expect(px[i]).toBeLessThanOrEqual(8);
         expect(px[i + 3]).toBe(255);
       }
       expect(drawn(night)).toEqual(px);
@@ -47,6 +49,23 @@ describe('the front page illustration', () => {
     expect(changed).toBeGreaterThan(20);
     expect(changed / (HERO.w * HERO.h)).toBeLessThan(0.05);
     expect(printed(still)).toEqual(before);
+  });
+});
+
+describe('movement', () => {
+  const css = env.TEST_CSS;
+  it('only ever changes transform, opacity and clip-path', () => {
+    // Showing and hiding a dialog or a menu is a switch and not a movement, so those three are allowed as well.
+    const allowed = /^(transform|opacity|clip-path|display|overlay|content-visibility)$/;
+    for (const [, list] of css.matchAll(/transition:([^;}]+)/g)) {
+      for (const one of list!.replace(/\([^)]*\)/g, '').split(',')) expect(one.trim().split(/\s/)[0], one).toMatch(allowed);
+    }
+    for (const [, body] of css.matchAll(/@keyframes [\w-]+ \{((?:[^{}]*\{[^{}]*\})+)/g)) {
+      for (const [, property] of body!.matchAll(/([\w-]+):/g)) expect(property).toMatch(allowed);
+    }
+  });
+  it('stops altogether for readers who ask for less of it', () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s+\*, ::before, ::after, ::backdrop \{ transition-duration: 0s !important;/);
   });
 });
 

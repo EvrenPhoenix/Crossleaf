@@ -37,9 +37,9 @@ async function readPassage(c: Ctx, id: string): Promise<{ doc: PassageDoc } | { 
   const parsed = passageDocSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return { refused: bad(c, `Could not save. ${issue?.path[0] === 'citations' ? `Source ${Number(issue.path[1]) + 1}: ${issue.message}` : 'Something on this page is too long or out of place'}.`, 422) };
+    return { refused: bad(c, `Could not save. ${issue?.path[0] === 'citations' ? `Source ${Number(issue.path[1]) + 1}: ${issue.message}` : 'Something on this page is too long or in the wrong place'}.`, 422) };
   }
-  if (!(await ownsIds(c.env.DB, id, parsed.data))) return { refused: bad(c, 'Those IDs belong to another entry.', 409) };
+  if (!(await ownsIds(c.env.DB, id, parsed.data))) return { refused: bad(c, 'Those IDs belong to another story.', 409) };
   return { doc: nameSteps(parsed.data) };
 }
 
@@ -48,7 +48,7 @@ const bad = (c: Ctx, message: string, status: 400 | 404 | 409 | 422 = 400) => c.
 /** Called the first time a new Passage is saved. */
 api.post('/api/passages', async (c) => {
   const user = c.get('user')!;
-  const refused = await spend(c, `create:${user.id}`, RATES.create, 'That is a lot of new drafts for one day. Please finish one of those first.');
+  const refused = await spend(c, `create:${user.id}`, RATES.create, 'You have started a lot of drafts today. Please finish one of them first.');
   if (refused) return refused;
   const read = await readPassage(c, '');
   if ('refused' in read) return read.refused;
@@ -58,10 +58,10 @@ api.post('/api/passages', async (c) => {
 
 api.put('/api/passages/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
-  if (!passage) return bad(c, 'That Passage is not yours, or no longer exists.', 404);
+  if (!passage) return bad(c, 'This Passage is not yours, or it no longer exists.', 404);
   if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'Take it back before editing.', 409);
   const user = c.get('user')!;
-  const tooOften = await spend(c, `save:${user.id}`, RATES.save, 'Saving too often. Wait a moment.');
+  const tooOften = await spend(c, `save:${user.id}`, RATES.save, 'You are saving too often. Please wait a moment.');
   if (tooOften) return tooOften;
   const read = await readPassage(c, passage.id);
   if ('refused' in read) return read.refused;
@@ -75,7 +75,7 @@ api.put('/api/passages/:id', async (c) => {
 
 api.post('/api/passages/:id/submit', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
-  if (!passage) return bad(c, 'That Passage is not yours, or no longer exists.', 404);
+  if (!passage) return bad(c, 'This Passage is not yours, or it no longer exists.', 404);
   if (passage.status !== 'draft' && passage.status !== 'returned') return bad(c, 'It has already been submitted.', 409);
   // Judged on what is stored, not on anything the browser claims.
   const issues = validatePassage(passage.doc);
@@ -201,7 +201,7 @@ api.post('/api/ai/:feature', async (c) => {
   const allowed = await aiAllowance(c);
   if (!allowed.ok) return tooMany(c, allowed.message, allowed.retryAfter);
   const job = await prepare(c, feature, await readForm(c, { passage: line(100), junction: line(64), fork: line(64) }));
-  if (!job) return respond('This tool cannot be used on that entry.', 404);
+  if (!job) return respond('You cannot use this tool on that story.', 404);
   const outcome = await runFeature(c.env, user.id, feature, job.prompt, { web: job.web });
   if (!outcome.ok) {
     if (['limit', 'site-limit', 'busy'].includes(outcome.reason)) return tooMany(c, outcome.message, outcome.retryAfter);
@@ -218,7 +218,7 @@ api.post('/api/ai/:feature', async (c) => {
 /** Called when an author accepts a drafted translation, so that the disclosure is recorded at once. */
 api.post('/api/passages/:id/translated', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
-  if (!passage) return bad(c, 'That Passage is not yours, or no longer exists.', 404);
+  if (!passage) return bad(c, 'This Passage is not yours, or it no longer exists.', 404);
   await raiseAiFloor(c.env.DB, 'passages', passage.id, 'translated with AI');
   return c.json({ ok: true as const, aiDisclosure: 'translated with AI' });
 });

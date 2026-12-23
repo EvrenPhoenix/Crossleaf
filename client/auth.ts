@@ -46,7 +46,7 @@ async function ask({ challengeId, options }: Challenge<Asking>, cancelled: strin
 }
 /** A fresh check, exchanged for a token that is good for one action. */
 async function confirm(scope: string): Promise<string> {
-  const answer = await ask(await post('/api/me/reauth/start'), 'Not confirmed, so nothing has changed.');
+  const answer = await ask(await post('/api/me/reauth/start'), 'You did not confirm, so we have not changed anything.');
   return (await post<{ reauthToken: string }>('/api/me/reauth/finish', { ...answer, scope })).reauthToken;
 }
 
@@ -147,7 +147,7 @@ const done = (what: string) => location.assign(`/account?done=${what}`);
 type Handler = [doing: string, work: (form: HTMLFormElement) => Promise<void>];
 const handlers: Record<string, Handler> = {
   'sign-in': ['Waiting for your passkey…', async (form) => {
-    const answer = await ask(await post('/api/auth/login/start'), 'Sign-in cancelled.');
+    const answer = await ask(await post('/api/auth/login/start'), 'You cancelled the sign-in.');
     const { next } = await post<{ next: string }>('/api/auth/login/finish', { ...answer, next: form.dataset.next });
     location.assign(next);
   }],
@@ -155,14 +155,14 @@ const handlers: Record<string, Handler> = {
     const username = field(form, 'username').value;
     const rule = checkUsername(username);
     if (rule.code !== 'ok') throw new Told(`${rule.message}.`);
-    const answer = await create(await post('/api/auth/register/start', { username }), 'No passkey was made, and your username has not been used. Try again when you are ready.');
+    const answer = await create(await post('/api/auth/register/start', { username }), 'We did not make a passkey, and your username is still free. Try again when you are ready.');
     showKey((await post<{ recoveryKey: string }>('/api/auth/register/finish', answer)).recoveryKey, username);
   }],
   recover: ['Checking…', async (form) => {
     const username = field(form, 'username').value.trim();
     const recoveryKey = normaliseKey(extractKey(field(form, 'recoveryKey').value) ?? field(form, 'recoveryKey').value);
-    if (!isKey(recoveryKey)) throw new Told('Enter all 32 characters of your recovery key. It has no letter O or I, and no 0 or 1.');
-    const answer = await create(await post('/api/auth/recover/start', { username, recoveryKey }), 'Stopped before a new passkey was made. Your account and recovery key have not changed.');
+    if (!isKey(recoveryKey)) throw new Told('Type all 32 characters of your recovery key. It never uses the letters O or I, or the numbers 0 or 1.');
+    const answer = await create(await post('/api/auth/recover/start', { username, recoveryKey }), 'We did not make a new passkey. Your account and recovery key are the same as before.');
     showKey((await post<{ recoveryKey: string }>('/api/auth/recover/finish', answer)).recoveryKey, username);
   }],
   rename: ['Waiting for your passkey…', async (form) => {
@@ -173,7 +173,7 @@ const handlers: Record<string, Handler> = {
   }],
   'add-passkey': ['Waiting for your passkey…', async () => {
     const start = await post<Challenge<Creating>>('/api/me/passkeys/start', { reauthToken: await confirm('add_passkey') });
-    await post('/api/me/passkeys/finish', await create(start, 'No passkey was added.'));
+    await post('/api/me/passkeys/finish', await create(start, 'We did not add a passkey.'));
     done('added');
   }],
   'remove-passkey': ['Waiting…', async (form) => {
@@ -222,7 +222,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-availability]')) 
     if (!username || username.toLowerCase() === form.dataset.current?.toLowerCase()) return note(el, '');
     const rule = checkUsername(username);
     if (rule.code !== 'ok') return note(el, rule.message, 'bad');
-    note(el, 'Checking availability…');
+    note(el, 'Checking this name…');
     waiting = setTimeout(async () => {
       const { signal } = (request = new AbortController());
       try {
@@ -230,7 +230,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-availability]')) 
         const reply = (await res.json()) as { available?: boolean; message: string };
         if (!signal.aborted) note(el, reply.message, res.ok ? (reply.available ? 'good' : 'bad') : undefined);
       } catch {
-        if (!signal.aborted) note(el, 'Unable to check availability');
+        if (!signal.aborted) note(el, 'We could not check this name');
       }
     }, 350);
   };

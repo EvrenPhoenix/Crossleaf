@@ -3,7 +3,7 @@
  * at runtime through APP_NAME and APP_BASE_URL, so a rebrand needs no code change.
  */
 export const DEFAULT_APP_NAME = 'Crossleaf';
-export const TAGLINE = 'Real decisions, walked one step at a time.';
+export const TAGLINE = 'Real decisions, one step at a time.';
 export const REPOSITORY = 'https://github.com/EvrenPhoenix/crossleaf';
 
 export const LIMITS = {

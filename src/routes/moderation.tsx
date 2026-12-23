@@ -28,7 +28,7 @@ moderation.get('/report', async (c) => {
   const { type, id } = c.req.query();
   const target = await reportTarget(c, type, id);
   if (!target) return notFound(c);
-  return page(c, { title: 'Report an entry', noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
+  return page(c, { title: 'Report a story', noindex: true }, <ReportView type={type!} id={id!} title={target.title} />);
 });
 moderation.post('/report', async (c) => {
   const body = await readForm(c, { type: line(20), id: line(64), reason: line(40), detail: line(1000) });
@@ -37,7 +37,7 @@ moderation.post('/report', async (c) => {
   const key = `report:${await addressKey(c)}`;
   if (!(await allow(c.env.DB, key, RATES.report.limit, RATES.report.window))) {
     c.header('retry-after', String(untilNext(RATES.report.window)));
-    return page(c, { title: 'Report an entry', noindex: true, status: 429 }, <ReportView type={body.type} id={body.id} title={target.title} error="You have sent several reports today. The ones we have are being read." />);
+    return page(c, { title: 'Report a story', noindex: true, status: 429 }, <ReportView type={body.type} id={body.id} title={target.title} error="You have sent several reports today. We are reading them now." />);
   }
   await createReport(c.env.DB, {
     type: body.type as 'passage' | 'junction',
@@ -110,7 +110,7 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
   const target = passage ? { title: passage.doc.title, author: passage.author, href: `/p/${passage.slug}` } : fork?.fork ? { title: fork.card.title, author: fork.card.author, href: `/j/${id}` } : null;
   if (!target || !status) return notFound(c);
   if (status !== 'published' && !note) {
-    return page(c, { title: 'A note is needed', noindex: true, status: 422 }, <Message title="Please add a note"><p>Authors are always told why something was returned or hidden.</p><p><a class="btn" href={`/moderation/${type}/${id}`}>Go back</a></p></Message>);
+    return page(c, { title: 'A note is needed', noindex: true, status: 422 }, <Message title="Please add a note"><p>We always tell writers why we returned or hid their work.</p><p><a class="btn" href={`/moderation/${type}/${id}`}>Go back</a></p></Message>);
   }
   const wasPublished = (passage?.status ?? fork?.card.status) === 'published';
   if (passage) await setPassageStatus(db, id, status, note);

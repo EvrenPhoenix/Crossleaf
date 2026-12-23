@@ -6,16 +6,16 @@ export const broadStreet = passage({
   author: 'record-office',
   published: '2026-12-11',
   title: 'Broad Street, September 1854',
-  standfirst: `More than five hundred people died of cholera around one Soho street. This follows the decisions behind the most
-    famous pump in medicine, and it is less tidy than the legend.`,
+  standfirst: `More than five hundred people died of cholera around one street in Soho. This story follows the decisions
+    behind the most famous water pump in medicine. The truth is less simple than the legend.`,
   pillar: 'turning-points',
   domain: 'Public health',
   setting: 'Soho, London, September 1854 to July 1855',
   stamp: 'DOCUMENTED',
   state: [
-    { key: 'evidence', label: 'Lines of evidence', kind: 'number', initial: 0, min: 0 },
+    { key: 'evidence', label: 'Pieces of evidence', kind: 'number', initial: 0, min: 0 },
     { key: 'pump', label: 'The pump', kind: 'text', initial: 'In use' },
-    { key: 'claim', label: 'What can be claimed', kind: 'text', initial: 'A suspicion' },
+    { key: 'claim', label: 'How strong the case is', kind: 'text', initial: 'A guess' },
   ],
   citations: [
     {
@@ -47,39 +47,43 @@ export const broadStreet = passage({
     {
       id: 'bs-1',
       title: 'A clear glass of water',
-      body: `It is the evening of Sunday 3 September. Since Thursday night cholera has been killing people in the streets around
-        Golden Square, whole households at a time. Those who can leave are leaving.
+      body: `It is the evening of Sunday 3 September. Since Thursday night, cholera has been killing people in the streets
+        around Golden Square. Whole families are dying. Everyone who can leave is leaving.
 
-        Dr John Snow, who believes that cholera is swallowed and not breathed, has come to look at the public pump in Broad
-        Street. He draws some water and examines it. He would later write that he found ‘so little impurity in it of an organic
+        Dr John Snow believes that people swallow cholera and do not breathe it in. He has come to look at the public pump
+        in Broad Street.
+
+        He takes some water and looks at it closely. He later wrote that he found ‘so little impurity in it of an organic
         nature that I hesitated to come to a conclusion’.[^1]
 
-        His theory needs this water to be foul, and to the eye it is almost clean. Most of his profession holds that cholera
-        rises from bad air, and there is plenty of that here. If he accuses the pump now, he has a theory and a clear glass. If
-        he accepts the glass, he has nothing. The third course is slow, and it is a bad week to be slow.`,
+        His idea only works if this water is dirty. But it looks almost clean.
+
+        Most doctors think that cholera comes from bad air, and there is plenty of bad air here. If he blames the pump
+        now, he only has an idea and a clear glass of water. If he trusts the glass, he has nothing. There is a third way,
+        but it is slow, and people are dying.`,
       options: [
         {
-          label: 'Ask the parish to close the pump tonight, on the strength of the theory',
-          outcome: `This is not what happened. Nothing Snow wrote suggests that he went to the parish on 3 September, and it is hard
-            to see what he could have shown them. He went to look for evidence that did not depend on his eyes.[^1]`,
+          label: 'Ask the parish to close the pump tonight, because of his idea',
+          outcome: `This is not what happened. Snow never wrote that he went to the parish on 3 September, and he had
+            little to show them. He went to look for evidence that did not depend on his eyes.[^1]`,
           to: 'bs-2',
           split: 57,
-          change: { claim: 'A theory' },
+          change: { claim: 'An idea' },
         },
         {
-          label: 'Set the water aside and ask what else the dead had in common',
+          label: 'Set the water aside and ask what else the dead people shared',
           onRecord: true,
-          outcome: `Snow found ‘no other circumstance or agent common to the circumscribed locality’ except the pump. Over the
-            next two days the water changed, and he could see small white flocculent particles in it. He asked the General
-            Register Office for its list of the dead.[^1]`,
+          outcome: `Snow found ‘no other circumstance or agent common to the circumscribed locality’ except the pump. In
+            plain words, only the pump linked these people. Over the next two days the water changed, and he saw small
+            white pieces in it. He asked the General Register Office for its list of the dead.[^1]`,
           to: 'bs-2',
           split: 99,
           change: { evidence: 1 },
         },
         {
-          label: 'Accept what the glass shows and look for a cause in the air and drains',
-          outcome: `This is not what Snow did, though others did. Government inspectors who went house to house that month came
-            down mainly on the side of the drains. Snow kept to the water and went to find out who had died.[^1]`,
+          label: 'Trust the clear glass, and look for a cause in the air and drains',
+          outcome: `Snow did not do this, but other people did. Government inspectors went from house to house that month,
+            and they mostly blamed the drains. Snow kept thinking about the water, and went to find out who had died.[^1]`,
           to: 'bs-2',
           split: 24,
         },
@@ -89,40 +93,44 @@ export const broadStreet = passage({
     {
       id: 'bs-2',
       title: 'Eighty-three doors',
-      body: `The Register Office lets Snow copy its list. Eighty-nine deaths from cholera were registered in three subdistricts in
-        the week ending Saturday 2 September. Six fell in the first four days, four on the Thursday and seventy-nine on the
-        Friday and Saturday. Something began on the Thursday, and he fixes on the eighty-three deaths of the last three days.[^1]
+      body: `The Register Office lets Snow copy its list. In the week ending Saturday 2 September, eighty-nine people died
+        of cholera in three small districts.
 
-        A list has addresses and no water in it. To learn what these people drank he would have to knock at each house in the
-        week of the funeral and put a question that will sound absurd: where did you fetch your water? Some households have
-        nobody left to ask.
+        Six died in the first four days. Four died on Thursday. Seventy-nine died on Friday and Saturday. Something began
+        on Thursday, so he looks at the eighty-three deaths from the last three days.[^1]
 
-        He is a busy doctor with another inquiry open, comparing water companies south of the river. He could publish the
-        cluster as it stands, for it is striking enough. He could give the list to the parish, whose job this is. Or he can go
-        and knock.`,
+        A list gives addresses, but it does not say what people drank. To learn that, he has to knock on each door in the
+        week of the funeral. Then he has to ask a question that sounds foolish: where did you get your water? In some
+        homes, there is nobody left to ask.
+
+        He is a busy doctor. He is already doing another study, about water companies south of the river. He could publish
+        these numbers now, because they are shocking enough. He could give the list to the parish, because this is their
+        job. Or he could go and knock.`,
       options: [
         {
-          label: 'Go to the doors and ask each family about water',
+          label: 'Go to the doors and ask each family about their water',
           onRecord: true,
-          outcome: `Nearly all the deaths lay close to the pump. Only ten were nearer to another, and in five of those the family
-            said they sent to Broad Street because they preferred the water. In sixty-one cases he was told that the dead had
-            drunk from the pump, in six that they had not, and in six there was nobody left who knew.[^1]`,
+          outcome: `Nearly all the deaths were close to the pump. Only ten were nearer to another one. In five of those
+            ten, the family said they sent someone to Broad Street because they preferred its water. In sixty-one cases,
+            people told him that the dead had drunk from the pump. In six cases they had not. In six more, nobody was left
+            who knew.[^1]`,
           to: 'bs-3',
           split: 124,
-          change: { evidence: 1, claim: 'An association' },
+          change: { evidence: 1, claim: 'A link' },
         },
         {
-          label: 'Give the list to the parish and return to the southern inquiry',
-          outcome: `This is not what happened, although the southern inquiry did pull at him. It is why he stopped at these
-            eighty-three, and when he came back two or three weeks later the households had scattered. That week, he went to
-            the doors.[^1]`,
+          label: 'Give the list to the parish and go back to his other study',
+          outcome: `This is not what happened, although his other study did need him. That is why he stopped at these
+            eighty-three deaths. When he came back two or three weeks later, the families had moved away. But that week,
+            he went to the doors.[^1]`,
           to: 'bs-3',
           split: 21,
         },
         {
-          label: 'Publish the cluster at once, before anyone else dies',
-          outcome: `This is not what happened. A cluster would have fitted bad air just as well as bad water. Snow’s letter to
-            the *Medical Times and Gazette* came out on 23 September, with the answers from the doors in it.[^4]`,
+          label: 'Publish the numbers at once, before anyone else dies',
+          outcome: `This is not what happened. The numbers alone could mean bad air just as easily as bad water. Snow’s
+            letter to the *Medical Times and Gazette* came out on 23 September. By then it included what he had learned at
+            the doors.[^4]`,
           to: 'bs-3',
           split: 35,
         },
@@ -131,40 +139,45 @@ export const broadStreet = passage({
     },
     {
       id: 'bs-3',
-      title: 'Those who did not fall ill',
-      body: `The eighty-three are nearly enough to persuade anyone who is ready to be persuaded. But two buildings do not fit.
+      title: 'The people who did not get ill',
+      body: `The eighty-three deaths are almost enough to prove the case. But two buildings do not fit.
 
-        The workhouse in Poland Street is surrounded on three sides by houses where people are dying. It holds five hundred and
-        thirty-five inmates and has lost five. The brewery in Broad Street itself stands close to the pump and employs over
-        seventy men, and Snow can find no brewer’s man on the register at all.[^1]
+        The first is the workhouse in Poland Street. On three sides, people in the houses around it are dying. It holds
+        five hundred and thirty-five people, and only five have died.
 
-        If the poison is in the air, these people were breathing it. If it is in the pump, somebody has to explain why they were
-        not drinking from it. An opponent will raise both buildings in the first minute.
+        The second is the brewery in Broad Street. It is close to the pump and has more than seventy workers. Snow cannot
+        find a single one of them on the list of the dead.[^1]
 
-        There is something odder, further off. A widow has died of cholera at Hampstead, miles from Soho, in a place with no
-        other case. Exceptions like these take days to run down, and each could turn out to be the fact that ruins the case.`,
+        If the poison is in the air, these people were breathing it. If it is in the pump, he has to explain why they were
+        not drinking from it. Anyone who disagrees with him will ask about this first.
+
+        There is something stranger too. A widow has died of cholera in Hampstead, miles from Soho. Nobody else there is
+        ill.
+
+        Each of these cases will take days to check. Any one of them could destroy his argument.`,
       options: [
         {
-          label: 'Follow the exceptions, whichever way they turn out',
+          label: 'Check the cases that do not fit, whatever he finds',
           onRecord: true,
-          outcome: `The workhouse had its own well. The brewer, Mr Huggins, said his men were allowed malt liquor and he believed
-            they drank no water at all. The Hampstead widow had liked the Broad Street water and had a bottle of it brought to
-            her by cart. Snow thought hers perhaps the most conclusive case of all.[^1]`,
+          outcome: `The workhouse had its own well. The brewer, Mr Huggins, said that his men were given beer, and he
+            believed they drank no water at all. The widow in Hampstead had liked the Broad Street water, so a cart
+            brought her a bottle of it. Snow thought that her case was perhaps the strongest of all.[^1]`,
           to: 'bs-4',
           split: 118,
           change: { evidence: 3, claim: 'A strong case' },
         },
         {
-          label: 'Leave them out, and say so, because sixty-one cases are enough',
-          outcome: `This is not what happened. Snow gave the workhouse, the brewery and the widow numbered paragraphs of their
-            own. The people who had not died turned out to be the better half of the argument.[^1]`,
+          label: 'Leave them out and say so, because sixty-one cases are enough',
+          outcome: `This is not what happened. Snow gave the workhouse, the brewery and the widow their own numbered
+            paragraphs. The people who had not died became the best part of his argument.[^1]`,
           to: 'bs-4',
           split: 19,
         },
         {
-          label: 'Take the case to the parish now and look into them afterwards',
-          outcome: `This is close to what happened, since some of these cases reached him only later, from other doctors. But the
-            heart of the argument was the contrast between those who drank and those who did not, and he pursued it.[^1]`,
+          label: 'Go to the parish now, and check these cases later',
+          outcome: `This is close to what happened. Other doctors told him about some of these cases later. But the most
+            important point was the difference between people who drank the water and people who did not, and he kept
+            working on it.[^1]`,
           to: 'bs-4',
           split: 43,
           change: { evidence: 1 },
@@ -174,41 +187,43 @@ export const broadStreet = passage({
     {
       id: 'bs-4',
       title: 'The Board of Guardians',
-      body: `On the evening of Thursday 7 September the Board of Guardians of St James’s parish gives Snow an interview.[^1] The
-        decision now belongs to them.
+      body: `On the evening of Thursday 7 September, Snow meets the Board of Guardians of St James’s parish.[^1] Now the
+        decision is theirs.
 
-        Put yourself at that table. The parish has been burying its people for a week. The worst seems to be passing, or else
-        there are fewer people left to fall ill. A doctor whose theory most of his colleagues reject is asking you to disable
-        a pump that is busier than most in London, one that people pass others to use. He is asking on the strength of
-        conversations at doors.
+        Imagine that you are sitting at that table. Your parish has been burying people for a week. The worst may be over,
+        or perhaps there are just fewer people left to get ill.
 
-        Nobody has found anything wrong with the well. If he is mistaken, you will have taken water from poor households in the
-        middle of an epidemic, because of an idea. If he is right, every hour of discussion is being drunk.
+        A doctor asks you to close a pump. Most other doctors think his idea is wrong. People walk past other pumps to use
+        this one, and it is busier than most in London. His only evidence is what families told him at their doors.
 
-        You need not believe him to do as he asks. You might only think that being wrong in one direction would cost less.`,
+        Nobody has found anything wrong with the well. If he is wrong, you take water away from poor families during an
+        epidemic. If he is right, people are drinking poison while you talk.
+
+        You do not have to believe him. You only have to ask which mistake would do less harm.`,
       options: [
         {
           label: 'Take the handle off the pump tomorrow',
           onRecord: true,
-          outcome: `‘In consequence of what I said,’ Snow wrote, ‘the handle of the pump was removed on the following day.’ It
-            could be put back in a few minutes, which may have made it easier to agree to.[^1]`,
+          outcome: `Snow wrote: ‘In consequence of what I said, the handle of the pump was removed on the following day.’
+            It was easy to put back, and that may have made it easier to say yes.[^1]`,
           to: 'bs-5',
           split: 131,
           change: { pump: 'Handle off' },
         },
         {
-          label: 'Leave it working and post a warning for people to judge by',
-          outcome: `This is not what happened. A notice would have asked frightened families to weigh up a medical dispute, and
-            would have missed anyone who could not read. The guardians had the handle taken off on Friday 8 September.[^1]`,
+          label: 'Leave the pump open, and put up a warning so people can decide',
+          outcome: `This is not what happened. A sign would have asked frightened families to judge an argument between
+            doctors. It would also have been useless to anyone who could not read. The guardians had the handle taken off
+            on Friday 8 September.[^1]`,
           to: 'bs-5',
           split: 26,
           change: { pump: 'Handle off' },
         },
         {
-          label: 'Have the well opened and inspected first',
-          outcome: `This is not the order in which it happened. The handle came off first. When the well was opened, Snow was told
-            that there was no hole or crevice in the brickwork by which any impurity might enter. An inspection first would
-            have cleared the pump.[^1]`,
+          label: 'Open the well and inspect it first',
+          outcome: `This is not the order in which it happened. The handle came off first. Later the well was opened, and
+            Snow was told that there was no hole in the bricks where dirt could get in. If they had inspected it first,
+            they would have decided that the pump was safe.[^1]`,
           to: 'bs-5',
           split: 28,
           change: { pump: 'Handle off' },
@@ -219,42 +234,42 @@ export const broadStreet = passage({
     {
       id: 'bs-5',
       title: 'After the handle',
-      body: `The handle is off and the deaths fall away. By the end of the month the outbreak is over, and Snow is preparing a new
-        edition of his book.
+      body: `The handle is off, and fewer people are dying. By the end of the month the outbreak is over. Snow is
+        preparing a new edition of his book.
 
-        There is a sentence waiting to be written, and it would be a very good one: the pump was stopped and the cholera ceased.
-        It would be read by everyone who doubts him. It would do more for his theory, and perhaps for the water of other towns,
-        than any number of paragraphs about breweries.
+        He could write one very powerful sentence: they closed the pump, and the cholera stopped.
 
-        He has the figures in front of him. The attacks had been falling for days before 8 September. Most of those who could
-        flee had fled. And the well has been opened and no fault found in it.[^1]
+        Everyone who doubts him would read it. It would help his idea more than any number of paragraphs about breweries.
+        It might even help other towns to get cleaner water.
 
-        He might let the two facts stand side by side and leave readers to join them up. He would not have to say a single thing
-        that was untrue.`,
+        But he has the numbers in front of him. The number of new cases was already falling for days before 8 September.
+        Most people who could run away had gone. And when the well was opened, nobody found anything wrong with it.[^1]
+
+        He could put the two facts next to each other: the pump closed, the deaths stopped. Readers would connect them
+        without his help. Every word would be true.`,
       options: [
         {
-          label: 'Write that removing the handle ended the outbreak',
-          outcome: `This is not what Snow wrote, though it is what a great many people have written since. He set down the
-            opposite: that the attacks had so far diminished before the water was stopped that ‘it is impossible to
-            decide’.[^1]`,
+          label: 'Write that closing the pump ended the outbreak',
+          outcome: `Snow did not write this, although many people have written it since. He wrote the opposite. The number
+            of cases had already fallen so far before the pump was closed that ‘it is impossible to decide’.[^1]`,
           to: 'bs-6',
           split: 16,
           change: { claim: 'A legend' },
         },
         {
-          label: 'Give both facts in order and draw no conclusion',
-          outcome: `This is close to what he did at first. His letter of 23 September said that attacks had been falling already, and also that
-            within two or three days of the closure they ‘became very few’. By January he had gone further, and told readers that
-            the timing could not settle it.[^4][^1]`,
+          label: 'Give both facts in order, and do not explain them',
+          outcome: `This is close to what he did at first. His letter of 23 September said that cases were already
+            falling. It also said that they ‘became very few’ within two or three days of the closure. By January he went
+            further. He told readers that the timing could not prove anything.[^4][^1]`,
           to: 'bs-6',
           split: 48,
         },
         {
-          label: 'Say plainly that the closure proves nothing either way',
+          label: 'Say clearly that closing the pump proves nothing either way',
           onRecord: true,
           outcome: `Snow wrote that the attacks had ‘so far diminished before the use of the water was stopped that it is
-            impossible to decide’ whether the well was still poisonous by then. He put the opened, blameless well in the same
-            paragraph.[^1]`,
+            impossible to decide’ if the well was still poisonous by then. In the same paragraph, he said that the well
+            had been opened and looked clean.[^1]`,
           to: 'bs-6',
           split: 121,
           change: { evidence: 1, claim: 'A careful case' },
@@ -265,46 +280,48 @@ export const broadStreet = passage({
     {
       id: 'bs-6',
       title: 'Number forty',
-      body: `The parish sets up a committee of inquiry. One member is the Reverend Henry Whitehead, a curate who knows these
-        families by name. He began as a doubter. By the following spring he has reached a conviction, ‘slowly and I may add
-        reluctantly adopted’, that the water was to blame. What nobody can say is how the well was fouled.[^2]
+      body: `The parish sets up a committee to study the outbreak. One member is the Reverend Henry Whitehead, a young
+        priest who knows these families by name.
 
-        One day, looking for something else in the registrar’s returns, he sees an entry for 40 Broad Street: a daughter, aged
-        five months, exhaustion, after an attack of diarrhoea. Number 40 is the house nearest the pump. He had seen that death
-        before and passed over it, he supposes, because it was an infant’s.[^2]
+        At first he did not believe Snow. By the next spring he does, although he changed his mind ‘slowly and I may add
+        reluctantly’. He now thinks that the water caused the outbreak. But nobody can say how the well became dirty.[^2]
 
-        He goes to the mother. The child fell ill on 28 August, three days before the outbreak. The napkins were steeped in
-        pails, and some of that water went into the cesspool at the front of the house, dangerously near the well.[^2]
+        One day he is looking for something else in the official records. He sees an entry for 40 Broad Street. A baby
+        girl, five months old, had died of exhaustion after diarrhoea. Number 40 is the house closest to the pump. He had
+        seen her name before and moved on. He thinks he did so because she was a baby.[^2]
+
+        He visits her mother. The baby became ill on 28 August, three days before the outbreak. Her dirty nappies were
+        washed in buckets. Some of that water went into a waste pit in front of the house, very close to the well.[^2]
 
         His report is already written.`,
       options: [
         {
-          label: 'Take it to the committee at once and ask for the ground to be opened',
+          label: 'Tell the committee at once, and ask them to dig up the ground',
           onRecord: true,
-          outcome: `Whitehead ‘lost no time’. The ground was opened, and it was established that fluid passed from the cesspool into the well.
-            In July 1855 the committee was unanimous that the outbreak was in some manner attributable to the water of the
-            well in Broad Street.[^2][^3]`,
+          outcome: `Whitehead ‘lost no time’. They dug up the ground, and found that liquid could pass from the waste pit
+            into the well. In July 1855 every member of the committee agreed: the water from the Broad Street well had, in
+            some way, caused the outbreak.[^2][^3]`,
           to: null,
           split: 113,
           change: { evidence: 2, claim: 'A cause' },
         },
         {
-          label: 'Add a note about the infant and leave others to draw the inference',
-          outcome: `This is not what happened. A note might have gone as unnoticed as the entry in the register had. Whitehead told
-            the committee straight away, the ground was opened, and in July 1855 it found unanimously against the
-            well.[^2][^3]`,
+          label: 'Add a note about the baby, and let others work it out',
+          outcome: `This is not what happened. People might have missed the note, just as he had once missed the entry in
+            the records. Whitehead told the committee at once, and they dug up the ground. In July 1855 every member
+            blamed the well.[^2][^3]`,
           to: null,
           split: 25,
           change: { claim: 'A cause' },
         },
         {
-          label: 'Spare the mother, and say only that a source was found close by',
-          outcome: `This is not what happened. Whitehead gave the address and the dates. She had lost her child on 2 September and
-            her husband in the same outbreak, and through her answers the inquiry found its cause. Whether anyone told her so
-            is not recorded in these pages.[^2]`,
+          label: 'Protect the mother, and only say that the cause was nearby',
+          outcome: `This is not what happened. Whitehead gave the address and the dates. The mother had lost her baby on 2
+            September, and her husband in the same outbreak. Her answers led the committee to the cause. These pages do
+            not say if anyone ever told her that.[^2]`,
           to: null,
           split: 47,
-          change: { claim: 'A cause, half told' },
+          change: { claim: 'A cause, partly told' },
         },
       ],
     },
