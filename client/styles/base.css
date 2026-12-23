@@ -33,7 +33,7 @@
   p { text-wrap: pretty; }
   a { color: inherit; text-decoration: underline 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 0.22em; }
   a:hover { color: var(--accent-text); text-decoration-color: currentColor; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 0.375rem; }
   ::selection { background: var(--accent); color: var(--on-accent); }
   ul, ol { padding-left: 1.25em; }
   ul[class], ol[class] { list-style: none; padding: 0; }
