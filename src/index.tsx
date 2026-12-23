@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { AuthError } from './auth';

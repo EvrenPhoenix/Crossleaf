@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * Walks through a running Crossleaf from the outside, as a reader and then as an author.
  *

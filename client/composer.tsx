@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * The page for writing a Passage. It shows a title, one step at a time and three buttons. Anything a beginner can do
  * without waits in a drawer. It saves as you type and runs the same checks as the server on every change.

@@ -1,6 +1,18 @@
 # Crossleaf
 
-Short stories that stop at a hard decision. Readers choose, then see what happened and what other people did. They can also read how the same moment went for someone else. There are no feeds, scores, comments or adverts, and only writing needs an account.
+### [Read it live at crossleaf.assistant-service.workers.dev](https://crossleaf.assistant-service.workers.dev)
+
+Crossleaf publishes short stories that stop at a hard decision. You choose, then see what happened and what other readers did. You can also read how the same moment went for someone else. There are no feeds, scores, comments or adverts, and only writing needs an account.
+
+## Ownership & Public Access Notice
+
+**Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved.**
+
+This repository is public for viewing and as proof of authorship only. **It is not open source, and no licence is granted.** You may not copy, modify, host, deploy, redistribute or sell any part of it, or use it to train or evaluate AI models. Being able to view or fork it on GitHub does not change that. The full terms are in [LICENSE](./LICENSE).
+
+Unsolicited pull requests are not accepted. For written permission, email [evrenphoenix@gmail.com](mailto:evrenphoenix@gmail.com).
+
+## What is in it
 
 - **Step**: a single moment, usually 40 to 250 words, with two to four defensible choices. The code calls it a junction.
 - **Passage**: 3 to 12 steps, five to ten minutes. Choices change up to five declared constraints.
@@ -9,6 +21,8 @@ Short stories that stop at a hard decision. Readers choose, then see what happen
 It runs on one Cloudflare Worker, one D1 database and static assets. It needs no API key, email service or other third party.
 
 ## Run it locally
+
+The instructions from here on are the owner's working notes. They do not give anyone else permission to run or deploy Crossleaf.
 
 Node 22.18 or later.
 

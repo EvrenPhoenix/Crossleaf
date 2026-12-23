@@ -2,6 +2,8 @@
   "name": "crossleaf",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Evren Phoenix <evrenphoenix@gmail.com> (https://github.com/EvrenPhoenix)",
   "type": "module",
   "engines": {
     "node": ">=22.18"

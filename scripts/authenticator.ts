@@ -1,3 +1,4 @@
+// Copyright © 2026 Evren Phoenix (EvrenPhoenix). All Rights Reserved. See LICENSE.
 /**
  * A passkey device in software, for the tests and the smoke test. It makes real P-256 keys and real WebAuthn
  * signatures with Web Crypto, so the server's checks run in full. Adapted from Rank Zero's test helpers.
