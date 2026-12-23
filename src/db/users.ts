@@ -106,6 +106,8 @@ export async function deleteUser(db: DB, id: string, keepWriting: boolean): Prom
       : []),
     db.prepare(`DELETE FROM first_picks WHERE reader_key = ?`).bind(reader),
     db.prepare(`DELETE FROM runs WHERE reader_key = ?`).bind(reader),
+    db.prepare(`DELETE FROM finishes WHERE reader_key = ?`).bind(reader),
+    db.prepare(`DELETE FROM follows WHERE reader_key = ?`).bind(reader),
     db.prepare(`DELETE FROM ai_usage WHERE user_id = ?`).bind(id),
     db.prepare(`DELETE FROM rate_limits WHERE key LIKE '%:' || ?`).bind(id),
     db.prepare(`DELETE FROM users WHERE id = ?`).bind(id),
@@ -115,12 +117,12 @@ export async function deleteUser(db: DB, id: string, keepWriting: boolean): Prom
 /** Everything held about a person other than their writing, for the personal data export. */
 export async function personalData(db: DB, id: string) {
   const reader = `u:${id}`;
-  const [runs, picks, bookmarks, notices, reports, ai, sessions, passkeys, keys] = await db.batch([
+  const [runs, picks, bookmarks, notices, reports, ai, sessions, passkeys, keys, finishes, follows] = await db.batch([
     db
       .prepare(`SELECT p.title, p.slug, r.path, r.rewinds, r.started_at, r.updated_at, r.completed_at FROM runs r JOIN passages p ON p.id = r.passage_id WHERE r.reader_key = ? ORDER BY r.started_at`)
       .bind(reader),
     db
-      .prepare(`SELECT j.id AS junction_id, j.title, c.label AS choice, f.created_at FROM first_picks f JOIN junctions j ON j.id = f.junction_id JOIN choices c ON c.id = f.choice_id WHERE f.reader_key = ? ORDER BY f.created_at`)
+      .prepare(`SELECT j.id AS junction_id, j.title, c.label AS choice, f.reason, f.created_at FROM first_picks f JOIN junctions j ON j.id = f.junction_id JOIN choices c ON c.id = f.choice_id WHERE f.reader_key = ? ORDER BY f.created_at`)
       .bind(reader),
     db.prepare(`SELECT target_type, target_id, created_at FROM bookmarks WHERE user_id = ?`).bind(id),
     db.prepare(`SELECT kind, message, href, created_at, read_at FROM notifications WHERE user_id = ? ORDER BY created_at`).bind(id),
@@ -129,6 +131,8 @@ export async function personalData(db: DB, id: string) {
     db.prepare(`SELECT device_name, country, created_at, last_used_at, expires_at FROM sessions WHERE user_id = ?`).bind(id),
     db.prepare(`SELECT label, device_type, backed_up, created_at, last_used_at FROM passkeys WHERE user_id = ?`).bind(id),
     db.prepare(`SELECT status, issued_at, confirmed_at, ended_at FROM recovery_keys WHERE user_id = ? ORDER BY issued_at`).bind(id),
+    db.prepare(`SELECT p.title, p.slug, date(f.day * 86400, 'unixepoch') AS day FROM finishes f JOIN passages p ON p.id = f.passage_id WHERE f.reader_key = ? ORDER BY f.day`).bind(reader),
+    db.prepare(`SELECT p.title, p.slug, f.created_at FROM follows f JOIN passages p ON p.id = f.passage_id WHERE f.reader_key = ? ORDER BY f.created_at`).bind(reader),
   ]);
   return {
     walks: runs!.results,
@@ -140,5 +144,7 @@ export async function personalData(db: DB, id: string) {
     sessions: sessions!.results,
     passkeys: passkeys!.results,
     recoveryKeys: keys!.results,
+    finished: finishes!.results,
+    following: follows!.results,
   };
 }

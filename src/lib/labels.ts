@@ -8,3 +8,7 @@ export const DISCLOSURE_LABEL: Record<Disclosure, string> = {
   'human-edited with AI assistance': 'I wrote it with some help from AI',
   'translated with AI': 'It was translated with AI',
 };
+
+/** What a choice says about the person who makes it: at most one side of each pair. */
+export const LEANS = [['cautious', 'bold'], ['rules', 'improvise']] as const;
+export type Lean = (typeof LEANS)[number][number];

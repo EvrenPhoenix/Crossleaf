@@ -1,6 +1,8 @@
 import { LIMITS } from '../config';
 import { randomId } from '../lib/crypto';
+import { londonDay } from '../lib/day';
 import { isOpen, type Replay, replay } from '../lib/engine';
+import { ENOUGH } from '../lib/instinct';
 import { all, type DB, first, json } from './core';
 import type { PassageRecord } from './passages';
 
@@ -71,7 +73,10 @@ export async function commitChoice(
           .bind(`rn_${randomId()}`, reader, passage.id, path, time, done),
   ];
   // Previews of unpublished work are walked but never counted.
-  if (passage.status === 'published') statements.unshift(pick(db, reader, now.current.id, choiceId, time));
+  if (passage.status === 'published') {
+    statements.unshift(pick(db, reader, now.current.id, choiceId, time));
+    if (done) statements.push(db.prepare(`INSERT OR IGNORE INTO finishes (reader_key, passage_id, day) VALUES (?, ?, ?)`).bind(reader, passage.id, londonDay(time)));
+  }
   await db.batch(statements);
   return next;
 }
@@ -109,38 +114,39 @@ export async function restart(db: DB, reader: string, passageId: string): Promis
 
 export interface Split {
   total: number;
-  /** How many of the total are illustrative seed figures. */
-  seed: number;
   byChoice: Map<string, number>;
 }
 
 export async function splits(db: DB, junctionIds: string[]): Promise<Map<string, Split>> {
-  const rows = await all<{ junction_id: string; choice_id: string; n: number; seed_n: number }>(
+  const rows = await all<{ junction_id: string; choice_id: string; n: number }>(
     db
-      .prepare(`SELECT junction_id, choice_id, n, seed_n FROM choice_stats WHERE junction_id IN (SELECT value FROM json_each(?))`)
+      .prepare(`SELECT junction_id, choice_id, n FROM choice_stats WHERE junction_id IN (SELECT value FROM json_each(?))`)
       .bind(JSON.stringify(junctionIds)),
   );
-  const out = new Map<string, Split>(junctionIds.map((id) => [id, { total: 0, seed: 0, byChoice: new Map() }]));
+  const out = new Map<string, Split>(junctionIds.map((id) => [id, { total: 0, byChoice: new Map() }]));
   for (const r of rows) {
     const s = out.get(r.junction_id)!;
-    s.total += r.n + r.seed_n;
-    s.seed += r.seed_n;
-    s.byChoice.set(r.choice_id, r.n + r.seed_n);
+    s.total += r.n;
+    s.byChoice.set(r.choice_id, r.n);
   }
   return out;
 }
 
-/** The reader's own first pick at each of these Junctions. */
-export async function firstPicks(db: DB, reader: string | null, junctionIds: string[]): Promise<Map<string, string>> {
+export interface FirstPick {
+  choice: string;
+  reason: string | null;
+}
+/** The reader's own first pick at each of these Junctions, and what they said drove it. */
+export async function firstPicks(db: DB, reader: string | null, junctionIds: string[]): Promise<Map<string, FirstPick>> {
   if (!reader || !junctionIds.length) return new Map();
-  const rows = await all<{ junction_id: string; choice_id: string }>(
+  const rows = await all<{ junction_id: string; choice_id: string; reason: string | null }>(
     db
       .prepare(
-        `SELECT junction_id, choice_id FROM first_picks WHERE reader_key = ? AND junction_id IN (SELECT value FROM json_each(?))`,
+        `SELECT junction_id, choice_id, reason FROM first_picks WHERE reader_key = ? AND junction_id IN (SELECT value FROM json_each(?))`,
       )
       .bind(reader, JSON.stringify(junctionIds)),
   );
-  return new Map(rows.map((r) => [r.junction_id, r.choice_id]));
+  return new Map(rows.map((r) => [r.junction_id, { choice: r.choice_id, reason: r.reason }]));
 }
 
 export interface HistoryEntry {
@@ -176,18 +182,18 @@ export interface PastPick {
   same: number;
   total: number;
 }
-/** Choices worth looking at again: those where the reader stood with the smallest share. */
+/** Choices worth looking at again: those where enough people have chosen and the reader stood with the fewest. */
 export async function pastPicks(db: DB, reader: string | null, limit = 8): Promise<PastPick[]> {
   if (!reader) return [];
   return all<PastPick>(
     db
       .prepare(
         `SELECT f.junction_id AS junctionId, k.title, c.label, c.position + 1 AS position, f.created_at AS createdAt,
-                s.n + s.seed_n AS same,
-                (SELECT SUM(t.n + t.seed_n) FROM choice_stats t WHERE t.junction_id = f.junction_id) AS total
+                s.n AS same,
+                (SELECT SUM(t.n) FROM choice_stats t WHERE t.junction_id = f.junction_id) AS total
          FROM first_picks f JOIN junction_cards k ON k.id = f.junction_id JOIN choices c ON c.id = f.choice_id
          JOIN choice_stats s ON s.choice_id = f.choice_id
-         WHERE f.reader_key = ? AND k.status = 'published' ORDER BY CAST(same AS REAL) / total, f.created_at DESC LIMIT ?`,
+         WHERE f.reader_key = ? AND k.status = 'published' AND total >= ${ENOUGH} ORDER BY CAST(same AS REAL) / total, f.created_at DESC LIMIT ?`,
       )
       .bind(reader, limit),
   );
@@ -198,6 +204,7 @@ export const clearHistory = (db: DB, reader: string) =>
     db.prepare(`DELETE FROM runs WHERE reader_key = ?`).bind(reader),
     // Deleted, not merely unlinked: a reader who starts afresh must not be counted twice.
     db.prepare(`DELETE FROM first_picks WHERE reader_key = ?`).bind(reader),
+    db.prepare(`DELETE FROM finishes WHERE reader_key = ?`).bind(reader),
   ]);
 
 /**
@@ -220,6 +227,11 @@ export async function mergeVisitor(db: DB, visitorId: string, userId: string): P
       .bind(v, u),
     db.prepare(`UPDATE first_picks SET reader_key = ?2 WHERE reader_key = ?1`).bind(v, u),
     db.prepare(`UPDATE runs SET reader_key = ?2 WHERE reader_key = ?1`).bind(v, u),
+    // The same story finished or followed on both sides is one row, so anything left over is a duplicate.
+    ...['finishes', 'follows'].flatMap((table) => [
+      db.prepare(`UPDATE OR IGNORE ${table} SET reader_key = ?2 WHERE reader_key = ?1`).bind(v, u),
+      db.prepare(`DELETE FROM ${table} WHERE reader_key = ?`).bind(v),
+    ]),
     db.prepare(`DELETE FROM visitors WHERE id = ?`).bind(visitorId),
   ]);
 }
@@ -231,8 +243,6 @@ export interface ShelfItem {
   passageTitle: string;
   stamp: string;
   total: number;
-  /** Illustrative seed figures within the total. */
-  seed: number;
   topLabel: string;
   topShare: number;
   recordLabel: string | null;
@@ -249,13 +259,12 @@ export async function shelf(db: DB, kind: ShelfKind, limit = 4): Promise<ShelfIt
     db
       .prepare(
         `WITH counted AS (
-           SELECT c.id, c.junction_id, c.label, c.on_record, s.n + s.seed_n AS k,
-                  SUM(s.n + s.seed_n) OVER (PARTITION BY c.junction_id) AS total,
-                  SUM(s.seed_n) OVER (PARTITION BY c.junction_id) AS seed,
-                  ROW_NUMBER() OVER (PARTITION BY c.junction_id ORDER BY s.n + s.seed_n DESC, c.position) AS place
-           FROM choices c JOIN choice_stats s ON s.choice_id = c.id
-         ), top AS (SELECT *, CAST(k AS REAL) / total AS share FROM counted WHERE place = 1 AND total >= 10)
-         SELECT k.id, k.title, COALESCE(k.passage_title, k.domain) AS passageTitle, k.stamp, top.total, top.seed,
+           SELECT c.id, c.junction_id, c.label, c.on_record, COALESCE(s.n, 0) AS k,
+                  SUM(COALESCE(s.n, 0)) OVER (PARTITION BY c.junction_id) AS total,
+                  ROW_NUMBER() OVER (PARTITION BY c.junction_id ORDER BY COALESCE(s.n, 0) DESC, c.position) AS place
+           FROM choices c LEFT JOIN choice_stats s ON s.choice_id = c.id
+         ), top AS (SELECT *, CAST(k AS REAL) / total AS share FROM counted WHERE place = 1 AND total >= ${ENOUGH})
+         SELECT k.id, k.title, COALESCE(k.passage_title, k.domain) AS passageTitle, k.stamp, top.total,
                 top.label AS topLabel, top.share AS topShare, rec.label AS recordLabel
          FROM top JOIN junction_cards k ON k.id = top.junction_id
          LEFT JOIN counted rec ON rec.junction_id = top.junction_id AND rec.on_record = 1

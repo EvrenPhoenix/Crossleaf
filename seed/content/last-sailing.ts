@@ -22,32 +22,28 @@ export const lastSailing = passage({
     {
       id: 'sc-1',
       title: 'The new price',
-      body: `The ferry company’s letter is two pages long and very polite. From April, the evening ferry will cost the
-        council £140,000 a year.
+      body: `The evening boat will now cost £140,000 a year. You have £120,000, and it is meant for the pier.
 
-        Now it costs £85,000. New rules on rest mean that the boat needs a second crew.
+        Stop the boat, and nine people a night cannot get home.
 
-        The clerk has added some numbers. The evening boat carries nine passengers on an average night.
+        The ferry company’s letter is two pages long and very polite. The boat costs £85,000 now. New rules on rest mean
+        that it needs a second crew from April.
 
-        In February it carried four. That is about £43 for each person, each way. This council has just stopped
-        cutting the grass in the cemetery to save money.
+        The clerk has added some numbers. Nine passengers is the average. In February it was four. That is about £43 for each
+        person, each way. This council has just stopped cutting the grass in the cemetery to save money.
 
-        The clerk is new and good at her job. But she does not know what everyone else at the table knows: who
-        the nine people are.
+        The clerk is new and good at her job. But she does not know what everyone else at the table knows: who the nine
+        people are.
 
-        Two work late at the hospital on the mainland. One visits his wife in a care home.
-
-        Several are children who stay for orchestra or football. Only six hundred people live here. An average
-        is really a list of names.
-
-        You have £120,000 in savings. It is meant for the pier.`,
+        Two work late at the hospital on the mainland. One visits his wife in a care home. Several are children who stay for
+        orchestra or football. Only six hundred people live here. An average is really a list of names.`,
       options: [
         {
           label: 'Run the evening boat only on Fridays and Sundays',
           outcome: `You save real money, and the pier is safe. By the next morning there is a sheet of paper on the shop
             door. It says ‘Who voted for this’, and it has nine empty lines.`,
           to: 'sc-2',
-          split: 49,
+          leans: ['cautious'],
           change: { evening: 'Fri & Sun', support: -1 },
         },
         {
@@ -55,7 +51,7 @@ export const lastSailing = passage({
           outcome: `People clap, and that worries you. The engineer who checks the pier asks if anyone has read his last
             letter.`,
           to: 'sc-3',
-          split: 86,
+          leans: ['bold'],
           change: { reserve: -55, support: 1 },
         },
         {
@@ -63,7 +59,6 @@ export const lastSailing = passage({
           outcome: `Everyone pays a little more, and everyone notices. The driver who brings animal feed to the island
             asks for a public meeting.`,
           to: 'sc-2',
-          split: 61,
           change: { support: -1 },
         },
       ],
@@ -95,7 +90,7 @@ export const lastSailing = passage({
           outcome: `A hundred and four people want to keep some kind of evening boat. Eighty-one do not. That gives you an
             answer. The farmer and the nurse’s husband used to share a trailer. They stop sharing it.`,
           to: 'sc-3',
-          split: 48,
+          leans: ['bold'],
           change: { support: 1, pupils: -1 },
         },
         {
@@ -103,7 +98,7 @@ export const lastSailing = passage({
           outcome: `Some people boo. When the letters come, they are longer and kinder than the meeting. One is from a
             girl of eleven. She has worked out the cost of a minibus.`,
           to: 'sc-3',
-          split: 77,
+          leans: ['cautious'],
           change: { support: -1 },
         },
         {
@@ -111,7 +106,7 @@ export const lastSailing = passage({
           outcome: `The clerk is careful, but it does not help. Everyone knows who ‘one passenger visits a relative in a
             care home’ is. He tells you that he does not mind. The list changes several people’s minds.`,
           to: 'sc-3',
-          split: 71,
+          leans: ['improvise'],
           change: { support: 1 },
         },
       ],
@@ -143,7 +138,7 @@ export const lastSailing = passage({
 
             The ferry will still come for a large group, but you have to pay.`,
           to: 'sc-4',
-          split: 57,
+          leans: ['bold', 'improvise'],
           change: { evening: 'Launch', reserve: 20 },
         },
         {
@@ -151,7 +146,7 @@ export const lastSailing = passage({
           outcome: `You agree on four evenings, and spend a long night choosing which four. The orchestra moves to a
             Tuesday. The hospital does not move anything.`,
           to: 'sc-4',
-          split: 82,
+          leans: ['cautious'],
           change: { evening: 'Four a week', reserve: -20 },
         },
         {
@@ -159,7 +154,7 @@ export const lastSailing = passage({
           outcome: `The engineer sends a third letter with a photograph. He has put a ruler in the picture to show how
             wide the crack is.`,
           to: 'sc-4',
-          split: 45,
+          leans: ['bold'],
           change: { evening: 'Daily', reserve: -45, support: 1 },
         },
       ],
@@ -191,7 +186,7 @@ export const lastSailing = passage({
           outcome: `‘Right,’ he says. ‘Then I won’t go.’ He sounds relieved. The parents are not. In the morning the sea
             is flat and bright, and several of them mention it to you.`,
           to: 'sc-5',
-          split: 81,
+          leans: ['cautious', 'rules'],
           change: { reserve: -2, support: -1 },
         },
         {
@@ -199,7 +194,7 @@ export const lastSailing = passage({
           outcome: `He is silent for a moment. ‘You could have let me decide first,’ he says. He does not sail. In spring
             he tells you that he almost did, and that he still thinks about it.`,
           to: 'sc-5',
-          split: 66,
+          leans: ['bold'],
           change: { reserve: -2 },
         },
         {
@@ -207,7 +202,7 @@ export const lastSailing = passage({
           outcome: `‘Call the parents,’ he says, ‘so that nobody calls me.’ You make fifteen calls. He watches the water
             alone for ten more minutes. Then he ties up the boat.`,
           to: 'sc-5',
-          split: 72,
+          leans: ['improvise'],
           change: { reserve: -2, support: 1 },
         },
       ],
@@ -240,7 +235,7 @@ export const lastSailing = passage({
           outcome: `Nobody has to come to another meeting in that hall for a long time. A family on the mainland reads the
             timetable and sees that it runs until 2034. They buy the old schoolhouse.`,
           to: 'sc-6',
-          split: 76,
+          leans: ['bold'],
           change: { reserve: -30, pupils: 2, evening: 'Seven years' },
         },
         {
@@ -248,7 +243,7 @@ export const lastSailing = passage({
           outcome: `It is a careful choice, and everyone can see that. People start to say ‘while we still have the boat’.
             They do not notice that they are saying it.`,
           to: 'sc-6',
-          split: 58,
+          leans: ['cautious'],
           change: { reserve: 15, pupils: -2, evening: 'Two years' },
         },
         {
@@ -256,7 +251,7 @@ export const lastSailing = passage({
           outcome: `She is thirty years old and her name is *Margaret Ann*. Forty people come to paint her. On her second
             evening a part of the engine fails. Four of the forty know how to change it.`,
           to: 'sc-6',
-          split: 69,
+          leans: ['bold', 'improvise'],
           change: { reserve: -60, support: 1, evening: 'Community' },
           requires: [
             { key: 'reserve', op: 'gte', value: 60 },
@@ -292,14 +287,14 @@ export const lastSailing = passage({
           outcome: `They go into a green book like all the others. In 2051 a councillor looks for the reasons. She finds a
             proposal, a vote and the price of a hotel.`,
           to: null,
-          split: 34,
+          leans: ['rules'],
         },
         {
           label: 'Add a page with all the arguments, including the ones that lost',
           outcome: `The clerk makes you remove the emotional words. The farmer reads his own argument, explained fairly.
             He says that nobody has ever got it right before.`,
           to: null,
-          split: 107,
+          leans: ['bold'],
           change: { support: 1 },
         },
         {
@@ -307,7 +302,7 @@ export const lastSailing = passage({
           outcome: `You write about the nurse’s uniform, the ruler in the photograph and the captain’s silence. You mark
             it private for thirty years. Then you wonder who you are protecting.`,
           to: null,
-          split: 62,
+          leans: ['cautious', 'improvise'],
         },
       ],
     },

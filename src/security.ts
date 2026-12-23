@@ -52,7 +52,7 @@ const PERMISSIONS = [
 ].join(', ');
 
 /** Pages that belong to one person, whether or not anybody is signed in. */
-const PRIVATE = /^\/(?:api|account|library|create|moderation|sign-in|sign-out|register|recover|report|prefs)(?:\/|$)/;
+const PRIVATE = /^\/(?:api|account|library|ledger|create|moderation|sign-in|sign-out|register|recover|report|prefs)(?:\/|$)/;
 
 export const securityHeaders: MiddlewareHandler<App> = async (c, next) => {
   const nonce = randomToken();

@@ -106,6 +106,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
                 <div class="rest">
                   <nav aria-label="More">
                     <a href="/library" aria-current={current('library')}>Library</a>
+                    <a href="/ledger" data-drawer>Instinct Profile</a>
                     {user?.role === 'admin' && <a href="/moderation">Moderation</a>}
                     <button type="button" data-help data-js>Keyboard shortcuts</button>
                     <a href="/charter">Charter</a>
@@ -135,7 +136,7 @@ export async function page(c: Ctx, o: PageOptions, children: Child) {
           </footer>
         )}
         <div id="live" class="sr" aria-live="polite" role="status"></div>
-        <dialog id="drawer" class="drawer" aria-label="Linked story">
+        <dialog id="drawer" class="drawer" aria-label="Side panel">
           <form method="dialog"><button class="btn" aria-keyshortcuts="Escape">Close</button></form>
           <div data-drawer-body></div>
         </dialog>

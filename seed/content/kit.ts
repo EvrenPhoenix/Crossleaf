@@ -14,8 +14,6 @@ export interface SeedPassage {
   author: string;
   published: string;
   doc: PassageDoc;
-  /** Illustrative first-visit figures by choice ID. */
-  splits: Record<string, number>;
 }
 export interface SeedFork {
   id: string;
@@ -42,7 +40,8 @@ interface Opt {
   outcome: string;
   /** A Junction ID, or null for an ending. */
   to: string | null;
-  split: number;
+  /** What the choice says about the reader. Left out where it says nothing either way. */
+  leans?: Choice['leans'];
   change?: Changes;
   requires?: Choice['requires'];
   onRecord?: boolean;
@@ -72,7 +71,6 @@ export function passage(p: {
   citations?: Citation[];
   junctions: Spec[];
 }): SeedPassage {
-  const splits: Record<string, number> = {};
   const effects = (change: Changes = {}): Effect[] =>
     Object.entries(change).map(([key, value]) => ({ key, op: typeof value === 'number' ? 'add' : 'set', value }));
   const junctions = p.junctions.map(
@@ -82,10 +80,8 @@ export function passage(p: {
       body: tidy(j.body),
       links: j.links ?? [],
       choices: j.options.map((o, i) => {
-        const id = `${j.id}-${'abcd'[i]}`;
-        splits[id] = o.split;
         return {
-          id,
+          id: `${j.id}-${'abcd'[i]}`,
           label: o.label,
           outcome: tidy(o.outcome),
           next: o.to,
@@ -93,6 +89,7 @@ export function passage(p: {
           onRecord: o.onRecord ?? false,
           effects: effects(o.change),
           requires: o.requires ?? [],
+          leans: o.leans ?? [],
         };
       }),
     }),
@@ -102,7 +99,6 @@ export function passage(p: {
     slug: p.slug,
     author: p.author,
     published: p.published,
-    splits,
     doc: {
       title: p.title,
       standfirst: tidy(p.standfirst),

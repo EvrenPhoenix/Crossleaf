@@ -1,4 +1,4 @@
-import { outOf } from '../views/parts';
+import { readersWho } from '../views/parts';
 import type { Backlink, Card, JunctionRecord } from '../db/junctions';
 import { forkDoc } from '../db/junctions';
 import type { PassageRecord } from '../db/passages';
@@ -70,8 +70,7 @@ export const debriefPrompt = (p: PassageRecord, rows: PathRow[], links: Backlink
       options: r.step.junction.choices.map((c) => c.label),
       chose: r.step.choice.label,
       outcome: excerpt(r.step.choice.outcome, 300),
-      shareOfReaders: `${r.share}% of ${outOf(r)}`,
-      withLargestGroup: r.same,
+      madeSameChoice: readersWho(r),
     })),
     constraintsAtTheEnd: rows.at(-1)?.step.after,
     relatedForks: links.slice(0, 4).map((l) => l.card.title),
