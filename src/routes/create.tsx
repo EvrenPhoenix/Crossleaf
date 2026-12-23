@@ -17,9 +17,15 @@ import { DISCLOSURES, FORK_TYPES, type ForkDoc, forkDocSchema, type PassageDoc, 
 import { hasErrors, type Issue, validateFork } from '../lib/validator';
 import { page } from '../views/layout';
 import { notFound } from '../views/pages';
-import { ComposerView, ForkForm, StudioDoor, type Target, type Work } from '../views/studio';
+import { ComposerView, ForkForm, CreateDoor, type Target, type Work } from '../views/create';
 
-export const studio = new Hono<App>();
+export const create = new Hono<App>();
+
+/** These pages used to live at /studio. Old links and bookmarks still arrive. */
+create.get('/studio/:rest{.*}?', (c) => {
+  const url = new URL(c.req.url);
+  return c.redirect(`/create${url.pathname.slice('/studio'.length)}${url.search}`, 301);
+});
 
 /** Everything this author has begun, newest first. */
 async function workOf(c: Ctx): Promise<Work[]> {
@@ -27,21 +33,21 @@ async function workOf(c: Ctx): Promise<Work[]> {
   if (!user) return [];
   const [passages, mine] = await Promise.all([passagesByAuthor(c.env.DB, user.id), forks(c.env.DB, { authorId: user.id })]);
   return [
-    ...passages.map((x) => ({ href: `/studio/passage/${x.id}`, title: x.title, kind: 'Passage' as const, status: x.status, updatedAt: x.updatedAt })),
-    ...mine.map((x) => ({ href: `/studio/fork/${x.id}`, title: x.title, kind: 'Fork' as const, status: x.status, updatedAt: x.updatedAt })),
+    ...passages.map((x) => ({ href: `/create/passage/${x.id}`, title: x.title, kind: 'Passage' as const, status: x.status, updatedAt: x.updatedAt })),
+    ...mine.map((x) => ({ href: `/create/fork/${x.id}`, title: x.title, kind: 'Fork' as const, status: x.status, updatedAt: x.updatedAt })),
   ].toSorted((a, b) => b.updatedAt - a.updatedAt);
 }
 
-const ABOUT = { section: 'studio', description: 'Write a short story with choices, or add your own version to a story on this site.' } as const;
+const ABOUT = { section: 'create', description: 'Write a short story with choices, or add your own version to a story on this site.' } as const;
 
 /** A blank Passage is ready to type into at once. Nothing is stored until the author has written something. */
-studio.get('/studio', async (c) => {
-  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <StudioDoor mode="passage" />);
+create.get('/create', async (c) => {
+  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <CreateDoor mode="passage" />);
   return page(c, { title: 'Write a Passage', ...ABOUT, script: 'composer' }, <ComposerView passage={null} doc={starterPassage('')} ai={aiCapability(c.env)} work={await workOf(c)} />);
 });
 // The Fork page explains itself to visitors, unless they came from a story and so already know what they want.
-studio.use('/studio/*', (c, next) => {
-  const door = c.req.method === 'GET' && c.req.path === '/studio/fork' && !c.get('user') && !c.req.query('from');
+create.use('/create/*', (c, next) => {
+  const door = c.req.method === 'GET' && c.req.path === '/create/fork' && !c.get('user') && !c.req.query('from');
   return door ? next() : requireUser(c, next);
 });
 
@@ -146,7 +152,7 @@ async function forkPage(c: Ctx, p: ForkPage) {
   const label = p.choiceNumber && p.parent?.choices[p.choiceNumber - 1]?.label;
   return page(
     c,
-    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Add a quick Fork', section: 'studio', noindex: true, status: p.status ?? (p.issues && hasErrors(p.issues) ? 422 : 200) },
+    { title: p.record ? p.doc.title || 'Untitled Fork' : 'Add a quick Fork', section: 'create', noindex: true, status: p.status ?? (p.issues && hasErrors(p.issues) ? 422 : 200) },
     <ForkForm
       parent={p.parent && { ...asTarget(p.parent.card), steps }}
       choice={label ? { number: p.choiceNumber!, label } : null}
@@ -174,14 +180,14 @@ const choiceNumber = (raw: string | undefined, parent: JunctionRecord | null) =>
   return parent && Number.isInteger(n) && parent.choices[n - 1] ? n : null;
 };
 
-studio.get('/studio/fork', limited('RL_SEARCH', (c) => !!c.req.query('q')), async (c) => {
-  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <StudioDoor mode="fork" />);
+create.get('/create/fork', limited('RL_SEARCH', (c) => !!c.req.query('q')), async (c) => {
+  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <CreateDoor mode="fork" />);
   const parent = await openParent(c, c.req.query('from'));
   const q = (c.req.query('q') ?? '').slice(0, 200).trim();
   return forkPage(c, { parent, choiceNumber: choiceNumber(c.req.query('choice'), parent), doc: blank(), q, targets: parent ? [] : await targets(c, q) });
 });
 
-studio.post('/studio/fork', async (c) => {
+create.post('/create/fork', async (c) => {
   const body = await readForkForm(c);
   const parent = await openParent(c, body.from);
   const n = choiceNumber(body.choice, parent);
@@ -204,7 +210,7 @@ const isEditable = (status: string) => status === 'draft' || status === 'returne
 
 async function afterSave(c: Ctx, id: string, intent: ForkForm['intent']) {
   if (intent === 'preview') return c.redirect(`/j/${id}`, 303);
-  if (intent === 'save') return c.redirect(`/studio/fork/${id}?saved`, 303);
+  if (intent === 'save') return c.redirect(`/create/fork/${id}?saved`, 303);
   const record = (await ownFork(c, id))!;
   const parent = await openParent(c, record.fork!.parent?.id);
   const doc = forkDoc(record);
@@ -218,10 +224,10 @@ async function afterSave(c: Ctx, id: string, intent: ForkForm['intent']) {
     return again([{ level: 'error', code: 'rate', message: refused.message }], 429);
   }
   await setForkStatus(c.env.DB, id, 'pending');
-  return c.redirect(`/studio/fork/${id}?submitted`, 303);
+  return c.redirect(`/create/fork/${id}?submitted`, 303);
 }
 
-studio.get('/studio/fork/:id', async (c) => {
+create.get('/create/fork/:id', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
   const parent = record.fork!.parent ? await junctionById(c.env.DB, record.fork!.parent.id) : null;
@@ -234,10 +240,10 @@ studio.get('/studio/fork/:id', async (c) => {
   return forkPage(c, { record, parent, choiceNumber: n, doc, notice, issues });
 });
 
-studio.post('/studio/fork/:id', async (c) => {
+create.post('/create/fork/:id', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
-  if (!isEditable(record.card.status)) return c.redirect(`/studio/fork/${record.card.id}`, 303);
+  if (!isEditable(record.card.status)) return c.redirect(`/create/fork/${record.card.id}`, 303);
   const body = await readForkForm(c);
   const user = c.get('user')!;
   const refused = await spend(c, `save:${user.id}`, RATES.save, 'You are saving too often. Please wait a moment.');
@@ -249,24 +255,24 @@ studio.post('/studio/fork/:id', async (c) => {
   return afterSave(c, record.card.id, body.intent);
 });
 
-studio.post('/studio/fork/:id/withdraw', async (c) => {
+create.post('/create/fork/:id/withdraw', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
   if (['pending', 'published'].includes(record.card.status)) await setForkStatus(c.env.DB, record.card.id, 'draft');
-  return c.redirect(`/studio/fork/${record.card.id}`, 303);
+  return c.redirect(`/create/fork/${record.card.id}`, 303);
 });
-studio.post('/studio/fork/:id/delete', async (c) => {
+create.post('/create/fork/:id/delete', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
   await readForm(c, {});
   await deleteFork(c.env.DB, record.card.id);
-  return c.redirect('/studio', 303);
+  return c.redirect('/create', 303);
 });
 
 const download = (c: Ctx, body: string, type: string, filename: string) =>
   c.body(body, 200, { 'content-type': `${type}; charset=utf-8`, 'content-disposition': `attachment; filename="${filename}"` });
 
-studio.get('/studio/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
+create.get('/create/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
   const record = await ownFork(c, c.req.param('id'));
   if (!record) return notFound(c);
   const { card } = record;
@@ -283,7 +289,7 @@ studio.get('/studio/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
 // ------------------------------------------------------------- Passages
 
 /** A new Passage opens with one step and two empty choices, so there is always somewhere to begin. */
-export function starterPassage(title: string): PassageDoc {
+function starterPassage(title: string): PassageDoc {
   const start = `jn_${randomId()}`;
   const choice = () => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [] });
   return {
@@ -297,34 +303,34 @@ export async function ownPassage(c: Ctx, id: string): Promise<PassageRecord | nu
   return p?.author.id === c.get('user')!.id ? p : null;
 }
 
-studio.post('/studio/passage', async (c) => {
+create.post('/create/passage', async (c) => {
   const title = (await readForm(c, { title: line(120) })).title.trim();
   const user = c.get('user')!;
   const refused = await spend(c, `create:${user.id}`, RATES.create, 'You have started a lot of drafts today. Please finish one of them first.');
   if (refused) return refused;
-  return c.redirect(`/studio/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
+  return c.redirect(`/create/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
 });
 
-studio.get('/studio/passage/:id', async (c) => {
+create.get('/create/passage/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
-  return page(c, { title: passage.doc.title || 'Untitled story', section: 'studio', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} />);
+  return page(c, { title: passage.doc.title || 'Untitled story', section: 'create', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} />);
 });
 
-studio.post('/studio/passage/:id/withdraw', async (c) => {
+create.post('/create/passage/:id/withdraw', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
   if (['pending', 'published'].includes(passage.status)) await setPassageStatus(c.env.DB, passage.id, 'draft');
-  return c.redirect(`/studio/passage/${passage.id}`, 303);
+  return c.redirect(`/create/passage/${passage.id}`, 303);
 });
-studio.post('/studio/passage/:id/delete', async (c) => {
+create.post('/create/passage/:id/delete', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
   await readForm(c, {});
   await deletePassage(c.env.DB, passage.id);
-  return c.redirect('/studio', 303);
+  return c.redirect('/create', 303);
 });
-studio.get('/studio/passage/:id/:file{export\\.(?:json|md)}', async (c) => {
+create.get('/create/passage/:id/:file{export\\.(?:json|md)}', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
   const { origin } = c.get('site');

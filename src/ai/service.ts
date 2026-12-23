@@ -7,15 +7,14 @@ import { sha256 } from '../lib/crypto';
 import { log } from '../lib/log';
 import { type Feature, toStrictSchema } from './feature';
 import * as desk from './features/desk';
-import * as studio from './features/studio';
+import * as writing from './features/writing';
 import { AiError, type AiErrorKind, createProvider, readAiConfig } from './provider';
 import { createSearch, type WebResult } from './search';
 
 export const FEATURES = [
-  studio.editor, studio.consistency, studio.privacy, studio.citations, studio.translate, studio.crosslinks,
+  writing.editor, writing.consistency, writing.privacy, writing.citations, writing.translate, writing.crosslinks,
   desk.debrief, desk.glossary, desk.meaning, desk.triage,
 ] as const satisfies readonly Feature[];
-export type FeatureId = (typeof FEATURES)[number]['id'];
 export const featureById = (id: string): Feature | undefined => FEATURES.find((f) => f.id === id);
 
 export const DORMANT_NOTE = 'AI tools inactive — add NVIDIA_API_KEY or AI_API_KEY to activate';
@@ -56,7 +55,7 @@ export interface Answer<T> {
   /** When the answer was written, which matters once it cites the web. */
   at: number;
 }
-export type AiOutcome<T> =
+type AiOutcome<T> =
   | ({ ok: true; cached: boolean } & Answer<T>)
   | { ok: false; reason: keyof typeof FRIENDLY; message: string; retryAfter: number };
 /** Every refusal says when it is worth trying again, in seconds. */
@@ -166,7 +165,7 @@ const release = (db: DB, userId: string, f: Feature) =>
   db.prepare(`UPDATE ai_usage SET calls = MAX(0, calls - 1) WHERE day = ? AND user_id = ? AND feature = ?`).bind(today(), userId, f.id).run();
 
 /** Accepts bare JSON or JSON inside a Markdown fence, which some compatible models insist on. */
-export function parseJson(text: string): unknown {
+function parseJson(text: string): unknown {
   const body = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1] ?? text;
   try {
     return JSON.parse(body.trim());

@@ -89,7 +89,7 @@ export function diffState(vars: readonly StateVar[], before: State, after: State
     .map((v) => ({ label: v.label, from: formatValue(v, before[v.key]), to: formatValue(v, after[v.key]) }));
 }
 
-export interface Graph {
+interface Graph {
   state: StateVar[];
   start: string | null;
   junctions: JunctionDoc[];

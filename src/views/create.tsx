@@ -28,8 +28,8 @@ export interface Work {
 
 /** The two things a person can write, and what each one asks of them. */
 const MODES = {
-  passage: { href: '/studio', name: 'Write a Passage', about: 'Write a short story in a few steps. Each step ends with a choice, until the story is over.' },
-  fork: { href: '/studio/fork', name: 'Add a quick Fork', about: 'Did it go differently for you? Add your own version to a story on this site. It takes about three minutes.' },
+  passage: { href: '/create', name: 'Write a Passage', about: 'Write a short story in a few steps. Each step ends with a choice, until the story is over.' },
+  fork: { href: '/create/fork', name: 'Add a quick Fork', about: 'Did it go differently for you? Add your own version to a story on this site. It takes about three minutes.' },
 } as const;
 type Mode = keyof typeof MODES;
 
@@ -54,8 +54,8 @@ const YourWork = ({ work }: { work: Work[] }) =>
   ) : null;
 
 /** For visitors who are not signed in: what they could write, and the one thing to press. */
-export const StudioDoor = ({ mode }: { mode: Mode }) => (
-  <div class="studio">
+export const CreateDoor = ({ mode }: { mode: Mode }) => (
+  <div class="create">
     <h1>Write your own</h1>
     <ModeSwitch mode={mode} />
     <div class="door">
@@ -106,7 +106,7 @@ const Keep = ({ base }: { base: string }) => (
 
 /** What an author sees once a piece has left their desk. */
 const Resting = (p: { status: string; note: string; title: string; base: string; read: string; children?: Child }) => (
-  <div class="studio">
+  <div class="create">
     <p class="meta">{STATUS[p.status]}</p>
     <h1>{p.title || 'Untitled'}</h1>
     {p.status === 'pending' && <Notice>Sent. A person reads every story before it goes live. We will put the answer in your <a href="/library">Library</a>.</Notice>}
@@ -155,17 +155,17 @@ const Pick = (p: { parent: Target | null; choice: { number: number; label: strin
           )}
           {!pickStep && <p class="hint">{excerpt(p.parent.text, 160)}</p>}
           {p.choice && <p class="hint">After the choice ‘{p.choice.label}’</p>}
-          {!p.fixed && <a class="quiet" href="/studio/fork" data-to>Choose another</a>}
+          {!p.fixed && <a class="quiet" href="/create/fork" data-to>Choose another</a>}
         </div>
       ) : (
         <>
-          <form method="get" action="/studio/fork" role="search" class="search-line">
+          <form method="get" action="/create/fork" role="search" class="search-line">
             <input type="search" name="q" value={p.q} maxlength={200} aria-label="Find a story" placeholder="Search by title, place or subject" autocomplete="off" />
             <button class="btn">Find</button>
           </form>
           {p.targets.length ? (
             <ul class="targets" aria-label={p.q ? 'Stories found' : 'Stories you could start with'}>
-              {p.targets.map((t) => <li><a href={`/studio/fork?from=${t.id}`} data-to><span>{t.from}</span> <span class="meta">{t.title}</span></a></li>)}
+              {p.targets.map((t) => <li><a href={`/create/fork?from=${t.id}`} data-to><span>{t.from}</span> <span class="meta">{t.title}</span></a></li>)}
             </ul>
           ) : (
             <p class="hint">Nothing found for ‘{p.q}’. Try a single word.</p>
@@ -192,7 +192,7 @@ export const ForkForm = (p: {
   work: Work[];
 }) => {
   const { doc, id } = p;
-  const base = `/studio/fork/${id}`;
+  const base = `/create/fork/${id}`;
   if (p.status !== 'draft' && p.status !== 'returned') {
     return (
       <Resting status={p.status} note={p.reviewNote} title={doc.title} base={base} read={`/j/${id}`}>
@@ -209,14 +209,14 @@ export const ForkForm = (p: {
   const advice = p.issues.filter((i) => i.level === 'warning');
   const errors = p.issues.filter((i) => i.level === 'error');
   return (
-    <div class="studio">
+    <div class="create">
       <h1 class="sr">{id ? 'Your Fork' : 'Add a quick Fork'}</h1>
-      {id ? <p class="back"><a href="/studio/fork">Back to Create</a></p> : <><ModeSwitch mode="fork" /><YourWork work={p.work} /></>}
+      {id ? <p class="back"><a href="/create/fork">Back to Create</a></p> : <><ModeSwitch mode="fork" /><YourWork work={p.work} /></>}
       <ReviewNote status={p.status} note={p.reviewNote} />
       {p.notice && !errors.length && <Notice>{p.notice}</Notice>}
       {errors.length > 0 && <IssueList issues={errors} linked />}
       <Pick parent={p.parent} choice={p.choice} q={p.q} targets={p.targets} fixed={!!id} />
-      <form method="post" action={id ? base : '/studio/fork'} id="fork">
+      <form method="post" action={id ? base : '/create/fork'} id="fork">
         <Field label="What happened in your case?" name="body" value={account} rows={7} maxlength={4000} count hint="A few sentences are enough. Do not use real names." />
         <p class="hint" data-total data-min={LIMITS.forkWords.min} data-max={LIMITS.forkWords.max}></p>
         <Field label="What advice would you give someone facing the same choice?" optional name="outcome" value={old ? '' : doc.outcome} rows={3} maxlength={1600} />
@@ -224,7 +224,7 @@ export const ForkForm = (p: {
           <Panel title="Add sources" id="add-sources" note={doc.citations.length || 'Optional'} open={doc.citations.length > 0 || errors.some((i) => SUMMARY_TARGET[i.code] === 'add-sources')}>
             <p class="hint">Add anything readers can check for themselves. To mention a source in your text, write [^1], [^2] or [^3].</p>
             {cites.map((c, i) => (
-              <fieldset class="field cite-row">
+              <fieldset class="field">
                 <legend>Source {i + 1}</legend>
                 <label>Title <input name={`cite-title-${i}`} value={c.title} maxlength={240} /></label>
                 <label>Web address <input name={`cite-url-${i}`} value={c.url} type="url" pattern="https://.*" title="An address starting https://" placeholder="https://" maxlength={500} /></label>
@@ -286,15 +286,15 @@ export const ForkForm = (p: {
 export const ComposerView = (p: { passage: PassageRecord | null; doc: PassageDoc; ai: AiCapability; work: Work[] }) => {
   const { passage, doc } = p;
   if (passage && passage.status !== 'draft' && passage.status !== 'returned') {
-    return <Resting status={passage.status} note={passage.reviewNote} title={doc.title} base={`/studio/passage/${passage.id}`} read={`/p/${passage.slug}`} />;
+    return <Resting status={passage.status} note={passage.reviewNote} title={doc.title} base={`/create/passage/${passage.id}`} read={`/p/${passage.slug}`} />;
   }
   const data = { id: passage?.id ?? null, slug: passage?.slug ?? null, aiFloor: passage?.aiFloor ?? null, doc, pillars: PILLARS, ai: { enabled: p.ai.enabled } };
   return (
-    <div class="studio">
+    <div class="create">
       <h1 class="sr">{passage ? doc.title || 'Untitled Passage' : 'Write a Passage'}</h1>
-      {passage ? <p class="back"><a href="/studio">Back to Create</a></p> : <><ModeSwitch mode="passage" /><YourWork work={p.work} /></>}
+      {passage ? <p class="back"><a href="/create">Back to Create</a></p> : <><ModeSwitch mode="passage" /><YourWork work={p.work} /></>}
       {passage && <ReviewNote status={passage.status} note={passage.reviewNote} />}
-      <noscript><p class="notice">You need JavaScript to write a Passage. You can write a <a href="/studio/fork">quick Fork</a> without it.</p></noscript>
+      <noscript><p class="notice">You need JavaScript to write a Passage. You can write a <a href="/create/fork">quick Fork</a> without it.</p></noscript>
       <div id="composer" class="composer" data-composer></div>
       {/* The composer moves these into ‘Check draft’. */}
       <div id="notes-tools" class="panels" hidden>

@@ -199,9 +199,9 @@ export const AccountView = (p: {
           {p.sessions.length > 1 && <form method="post" action="/account/sessions/end"><button class="btn">Sign out everywhere else</button></form>}
           <p class="hint">We sign you out if you do not visit for 30 days. Everyone has to sign in again every 90 days.</p>
         </Panel>
-        <Panel title="Your data">
-          <p>Download everything you have written and everything we store about you.</p>
-          <p class="row"><a class="btn" href="/account/export.json" download>Export archive</a> <a class="quiet" href="/account/export.md" download>Export writing as Markdown</a></p>
+        <Panel title="Your data" open>
+          <p>The JSON file has everything you have written and everything we store about you. The Markdown file has only your writing.</p>
+          <p class="row"><a class="btn" href="/account/export.json" download>Download as JSON</a> <a class="btn" href="/account/export.md" download>Download as Markdown</a></p>
         </Panel>
         {p.canClaim && (
           <Panel title="First administrator" open>

@@ -5,4 +5,4 @@ import type { AuthProvider } from './provider';
 export function getAuthProvider(_env: Env): AuthProvider {
   return passkeyProvider;
 }
-export { AuthError, type AuthContext, type AuthProvider } from './provider';
+export { AuthError } from './provider';

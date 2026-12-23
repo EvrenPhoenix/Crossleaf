@@ -5,7 +5,7 @@ import { toStrictSchema } from '../src/ai/feature';
 import { createProvider, readAiConfig } from '../src/ai/provider';
 import { createSearch, tidyQuery } from '../src/ai/search';
 import { DORMANT_NOTE, FEATURES, runFeature } from '../src/ai/service';
-import { editor } from '../src/ai/features/studio';
+import { editor } from '../src/ai/features/writing';
 import { Browser, count, makeAdmin, samplePassage } from './helpers';
 
 type Call = { url: string; headers: Headers; body: Record<string, any> };
@@ -38,7 +38,7 @@ afterEach(() => void vi.unstubAllGlobals());
 async function authorWithDraft(overrides: Partial<Env>, handle = 'drafter') {
   const b = new Browser(overrides);
   await b.register(handle);
-  const id = (await b.post('/studio/passage', { title: 'Kettle' })).headers.get('location')!.split('/').at(-1)!;
+  const id = (await b.post('/create/passage', { title: 'Kettle' })).headers.get('location')!.split('/').at(-1)!;
   await b.put(`/api/passages/${id}`, samplePassage(handle.replaceAll('-', '')));
   return { b, id };
 }
@@ -65,7 +65,7 @@ describe('dormant, with no key', () => {
   });
   it('shows every tool as inactive, with nothing left to press', async () => {
     const { b, id } = await authorWithDraft({});
-    for (const path of [`/studio/passage/${id}`, '/p/the-listening-stick/1', '/j/ls-1', '/explore']) {
+    for (const path of [`/create/passage/${id}`, '/p/the-listening-stick/1', '/j/ls-1', '/explore']) {
       const html = await b.text(path);
       expect(html).toContain('add NVIDIA_API_KEY or AI_API_KEY to activate');
       expect(html).not.toContain('data-ai-state="active"');
@@ -106,7 +106,7 @@ describe('active, with a mocked provider', () => {
   it('lights up with the key alone, calls once, caches and marks the disclosure', async () => {
     mockFetch(claude(EDITOR));
     const { b, id } = await authorWithDraft(active);
-    expect(await b.text(`/studio/passage/${id}`)).toContain('data-ai-state="active"');
+    expect(await b.text(`/create/passage/${id}`)).toContain('data-ai-state="active"');
     expect(((await (await b.get('/api/capabilities')).json()) as { ai: { enabled: boolean } }).ai.enabled).toBe(true);
 
     const first = (await (await b.post('/api/ai/editor', { passage: id }, json)).json()) as { ok: boolean; cached: boolean; html: string; aiDisclosure: string };
@@ -134,7 +134,7 @@ describe('active, with a mocked provider', () => {
     mockFetch(claude(EDITOR));
     const { b, id } = await authorWithDraft(active);
     const reply = await (await b.post('/api/ai/editor', { passage: id }, json)).text();
-    const pages = await Promise.all([`/studio/passage/${id}`, '/api/capabilities', '/account/export.json'].map((p) => b.text(p)));
+    const pages = await Promise.all([`/create/passage/${id}`, '/api/capabilities', '/account/export.json'].map((p) => b.text(p)));
     const stored = JSON.stringify([(await env.DB.prepare('SELECT * FROM ai_cache').all()).results, (await env.DB.prepare('SELECT * FROM ai_usage').all()).results]);
     for (const text of [reply, ...pages, stored]) expect(text).not.toContain(KEY);
   });

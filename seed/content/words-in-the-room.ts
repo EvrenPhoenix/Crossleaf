@@ -22,21 +22,24 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-1',
       title: 'Before the door',
-      body: `The booking says ‘results, 45 minutes’. In the corridor, a woman of about thirty sees your badge and stands
-        up. She knows that you are the interpreter. She speaks quickly in the language you share, before anyone else
+      body: `The booking says ‘results, 45 minutes’. In the corridor, a woman of about thirty sees your badge and
+        stands up.
+
+        She knows that you are the interpreter. She speaks quickly in the language you share, before anyone else
         comes.
 
         Her father is inside. She has read the hospital’s letter, but he has not.
 
-        ‘They are going to say cancer,’ she says. ‘Please don’t say it. Say a growth. If he hears that word, he will give
-        up. My uncle did.’
+        ‘They are going to say cancer,’ she says. ‘Please don’t say it. Say a growth. If he hears that word, he
+        will give up. My uncle did.’
 
         She is not being silly. She has known him for thirty years. You have never met him.
 
-        Your rules are short. You interpret everything that people say, and you do not take sides. The rules do not tell
-        you what to do when a daughter is holding your sleeve.
+        Your rules are short. You interpret everything that people say, and you do not take sides. The rules do
+        not tell you what to do when a daughter is holding your sleeve.
 
-        The doctor is late. Through the glass you can see a man in a clean, ironed shirt. His cap is on his knee.`,
+        The doctor is late. Through the glass you can see a man in a clean, ironed shirt. His cap is on his
+        knee.`,
       options: [
         {
           label: 'Tell her that you must interpret everything, but she can ask the doctor',
@@ -66,20 +69,21 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-2',
       title: 'The word',
-      body: `The doctor is kind, and she does not wait. ‘I’m sorry to tell you that it is cancer, and it has spread to the
-        liver. We can’t cure it. I’d like to talk about palliative treatment.’
+      body: `The doctor is kind, and she does not wait. ‘I’m sorry to tell you that it is cancer, and it has spread to
+        the liver. We can’t cure it. I’d like to talk about palliative treatment.’
 
-        The first part is easy to say, because your language has a simple word for it. The daughter closes her eyes. Her
-        father nods.
+        The first part is easy to say, because your language has a simple word for it. The daughter closes her
+        eyes. Her father nods.
 
-        The second part is harder. Your language has no everyday word for ‘palliative’. The dictionary gives one, but
-        people know it from the sign outside a hospice back home. To them it means ‘the place you go when the doctors have
-        given up’.
+        The second part is harder. Your language has no everyday word for ‘palliative’.
+
+        The dictionary gives one, but people know it from the sign outside a hospice back home. To them it means
+        ‘the place you go when the doctors have given up’.
 
         The doctor does not mean that. She means tablets, scans and perhaps two good years.
 
-        She has stopped, and she is waiting for you. When an interpreter stops talking, everyone notices. Now the whole
-        room is looking at you.`,
+        She has stopped, and she is waiting for you. When an interpreter stops talking, everyone notices. Now
+        the whole room is looking at you.`,
       options: [
         {
           label: 'Use the dictionary word, because it is the word she used',
@@ -99,8 +103,10 @@ export const wordsInTheRoom = passage({
         },
         {
           label: 'Explain it in your own words, then tell her what you said',
-          outcome: `You say ‘medicine to slow it down and keep you comfortable’. Then you say in English: ‘The interpreter
-            has explained the term.’ She nods and continues. They were good words. But they were your words, not hers.`,
+          outcome: `You say ‘medicine to slow it down and keep you comfortable’. Then you say in English: ‘The
+            interpreter has explained the term.’
+
+            She nods and continues. They were good words. But they were your words, not hers.`,
           to: 'wr-3',
           split: 51,
           change: { clinic: -1 },
@@ -127,9 +133,10 @@ export const wordsInTheRoom = passage({
       options: [
         {
           label: 'Interpret the question aloud, as if he had asked everyone',
-          outcome: `The doctor leans forward. ‘That’s a fair question. Shall I tell you what I would want to know?’ She
-            gives him a good answer. He listens to it through you. He is still looking at you, and he is a little
-            disappointed.`,
+          outcome: `The doctor leans forward. ‘That’s a fair question. Shall I tell you what I would want to know?’
+
+            She gives him a good answer. He listens to it through you. He is still looking at you, and he is
+            a little disappointed.`,
           to: 'wr-4',
           split: 87,
           change: { clinic: 1, minutes: -5 },
@@ -156,23 +163,31 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-4',
       title: 'Nodding',
-      body: `A younger doctor comes in with a form. The father needs a small operation on Monday, and he has to sign for
-        it. The doctor is in a hurry. Bleeding, infection, a small chance of a collapsed lung, any questions?
+      body: `A younger doctor comes in with a form. The father needs a small operation on Monday, and he has to sign
+        for it.
+
+        The doctor is in a hurry. Bleeding, infection, a small chance of a collapsed lung, any questions?
 
         The father nods at each one. He nodded in the same way when someone told him about the parking.
 
-        You know that nod. Where you both grew up, it means ‘I am listening, please continue’. You give it to a teacher or
-        an official. It does not mean ‘I agree’. It does not mean ‘I understand that my lung may collapse’.
+        You know that nod. Where you both grew up, it means ‘I am listening, please continue’.
+
+        You give it to a teacher or an official. It does not mean ‘I agree’. It does not mean ‘I understand that
+        my lung may collapse’.
 
         The doctor thinks it means yes. He has put the form and a pen in front of him.
 
-        If you explain the nod, you are no longer interpreting. You are telling people what a man thinks, only because you
-        grew up near him. You could be wrong. If you say nothing, nobody else will know that there is a problem.`,
+        If you explain the nod, you are no longer interpreting. You are telling people what a man thinks, only
+        because you grew up near him.
+
+        You could be wrong. If you say nothing, nobody else will know that there is a problem.`,
       options: [
         {
           label: 'Say: ‘The interpreter would like to add that a nod may only mean he is listening’',
-          outcome: `The doctor’s face goes red. He starts again, more slowly. The father watches with interest. ‘What did
-            you tell him?’ he asks, and you tell him. He laughs for the first time. Then he asks what a collapsed lung is.`,
+          outcome: `The doctor’s face goes red. He starts again, more slowly. The father watches with interest.
+
+            ‘What did you tell him?’ he asks, and you tell him. He laughs for the first time. Then he asks
+            what a collapsed lung is.`,
           to: 'wr-5',
           split: 97,
           change: { minutes: -10, clinic: 1 },
@@ -199,20 +214,22 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-5',
       title: 'The lift',
-      body: `The daughter goes ahead to find the car. You and her father wait for the lift together. You are not supposed
-        to do this. Interpreters are told to leave alone.
+      body: `The daughter goes ahead to find the car. You and her father wait for the lift together. You are not
+        supposed to do this. Interpreters are told to leave alone.
 
-        ‘The small tablets,’ he says. ‘For my heart. The young doctor asked if I take anything, and I said no.’ He watches
-        the numbers above the door.
+        ‘The small tablets,’ he says. ‘For my heart. The young doctor asked if I take anything, and I said no.’
+        He watches the numbers above the door.
 
-        ‘I stopped them in January. Then I started again, because my daughter counts them. I didn’t want her to hear that
-        I had stopped. Don’t tell them. It’s nothing.’
+        ‘I stopped them in January. Then I started again, because my daughter counts them. I didn’t want her to
+        hear that I had stopped. Don’t tell them. It’s nothing.’
 
-        You are not a nurse. But you have interpreted that question many times, and you know why doctors ask it. If those
-        tablets thin his blood, he could bleed badly on Monday.
+        You are not a nurse. But you have interpreted that question many times, and you know why doctors ask it.
+        If those tablets thin his blood, he could bleed badly on Monday.
 
-        He told you this outside the room, as one person to another. Your rules say that you must keep private what you
-        hear. You may only break that rule to prevent serious harm, and you have to decide what ‘serious’ means.
+        He told you this outside the room, as one person to another. Your rules say that you must keep private
+        what you hear.
+
+        You may only break that rule to prevent serious harm, and you have to decide what ‘serious’ means.
 
         The lift is one floor away.`,
       options: [
@@ -246,18 +263,19 @@ export const wordsInTheRoom = passage({
     {
       id: 'wr-6',
       title: 'The next room',
-      body: `Your phone shows the next job. It is on the maternity ward, on the third floor. A woman is starting to give
-        birth, and she speaks no English. The job starts now.
+      body: `Your phone shows the next job. It is on the maternity ward, on the third floor. A woman is starting to
+        give birth, and she speaks no English. The job starts now.
 
-        After a conversation like that one, doctors can sit in a quiet room with a kettle. Nobody has ever told you if you
-        may use it. An agency pays you by the hour, and the hour is over.
+        After a conversation like that one, doctors can sit in a quiet room with a kettle. Nobody has ever told
+        you if you may use it. An agency pays you by the hour, and the hour is over.
 
-        You are still thinking about him. Interpreters say ‘I’ when the doctor says ‘I’. So you were the one who said ‘I’m
-        sorry, it is cancer’. In twenty minutes, you may be the one who says ‘push’.
+        You are still thinking about him. Interpreters say ‘I’ when the doctor says ‘I’. So you were the one who
+        said ‘I’m sorry, it is cancer’. In twenty minutes, you may be the one who says ‘push’.
 
-        If you refuse the job, the ward will use an interpreter on the phone. It works. But in the most frightening hours
-        of her life, she will hear a voice from a speaker on a trolley. You would also lose the money, and the agency
-        would notice.
+        If you refuse the job, the ward will use an interpreter on the phone. It works. But in the most
+        frightening hours of her life, she will hear a voice from a speaker on a trolley.
+
+        You would also lose the money, and the agency would notice.
 
         The feedback form has a box: ‘Is there anything we should know?’`,
       options: [

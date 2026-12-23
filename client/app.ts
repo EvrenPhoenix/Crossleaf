@@ -9,6 +9,7 @@ document.documentElement.classList.add('js');
 
 const $ = <T extends Element>(s: string, root: ParentNode = document) => root.querySelector<T>(s);
 const main = () => $<HTMLElement>('main')!;
+const menu = $<HTMLDetailsElement>('[data-menu]')!;
 const drawer = $<HTMLDialogElement>('#drawer')!;
 const drawerBody = $<HTMLElement>('[data-drawer-body]')!;
 const live = $<HTMLElement>('#live')!;
@@ -93,10 +94,8 @@ const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !
 
 document.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('a, button');
-  // A click elsewhere closes the menu.
-  for (const menu of document.querySelectorAll<HTMLDetailsElement>('details[data-menu][open]')) {
-    if (!menu.contains(e.target as Node)) menu.open = false;
-  }
+  // A click elsewhere closes the menu. The shade behind it belongs to the menu's own element.
+  if (menu.open && (e.target === menu || !menu.contains(e.target as Node))) menu.open = false;
   if (e.target === drawer) drawer.close();
   if (!el) return;
   // A citation points into a panel that may be closed.
@@ -113,13 +112,11 @@ document.addEventListener('click', (e) => {
       load(el.href).then((p) => inDrawer(p) || location.assign(el.href), () => location.assign(el.href));
     }
   }
-  if ('shut' in el.dataset) el.closest('details')!.open = false;
   if ('help' in el.dataset) {
-    el.closest('details')!.open = false;
+    menu.open = false;
     $<HTMLDialogElement>('#help')!.showModal();
   }
   if ('copy' in el.dataset) void copy(el, el.parentElement!.querySelector('textarea')!.value);
-  if (el.dataset.copyFrom) void copy(el, document.getElementById(el.dataset.copyFrom)!.textContent!.trim());
 });
 
 function reveal(hash: string) {
@@ -147,7 +144,7 @@ document.addEventListener('submit', (e) => {
   if (form.closest('[data-pick]')) {
     e.preventDefault();
     clearTimeout(typing);
-    void pick(`/studio/fork?${body}`, true);
+    void pick(`/create/fork?${body}`, true);
   } else if ('swap' in form.dataset) {
     e.preventDefault();
     const name = (e as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -210,8 +207,7 @@ $<HTMLFormElement>('[data-prefs]')?.addEventListener('change', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
   if (e.key === 'Escape') {
-    const menu = $<HTMLDetailsElement>('details[data-menu][open]');
-    if (menu) {
+    if (menu.open) {
       menu.open = false;
       $<HTMLElement>('summary', menu)!.focus();
     }
@@ -244,11 +240,9 @@ addEventListener('popstate', (e) => {
   load(location.href).then((p) => show(p, false), () => location.reload());
 });
 
-// The narrow-screen menu lies over the page, so it closes once focus moves on.
+// The menu lies over the page, so it closes once focus moves on.
 document.addEventListener('focusin', (e) => {
-  for (const menu of document.querySelectorAll<HTMLDetailsElement>('details[data-menu][open]')) {
-    if (!menu.contains(e.target as Node)) menu.open = false;
-  }
+  if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
 });
 
 /**
@@ -281,7 +275,7 @@ document.addEventListener('input', (e) => {
   const box = e.target as HTMLInputElement;
   if (!box.matches('[data-pick] input[type=search]')) return;
   clearTimeout(typing);
-  typing = window.setTimeout(() => void pick(`/studio/fork?q=${encodeURIComponent(box.value.trim())}`, true), 250);
+  typing = window.setTimeout(() => void pick(`/create/fork?q=${encodeURIComponent(box.value.trim())}`, true), 250);
 });
 
 /**
@@ -293,19 +287,18 @@ const arrivals = new IntersectionObserver(
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
       arrivals.unobserve(target);
-      if (target.classList.replace('veiled', 'unveiled')) continue;
-      target.classList.replace('undrawn', 'drawn');
+      target.classList.replace('veiled', 'unveiled');
     }
   },
   { rootMargin: '0px 0px -40px' },
 );
 function stage(root: ParentNode) {
   if (still.matches) return;
-  for (const el of root.querySelectorAll<HTMLElement>('[data-reveal], [data-draw]')) {
+  for (const el of root.querySelectorAll<HTMLElement>('[data-reveal]')) {
     if (el.getBoundingClientRect().top < innerHeight) continue;
-    el.classList.add('reveal' in el.dataset ? 'veiled' : 'undrawn');
+    el.classList.add('veiled');
     // The second of two side by side follows the first.
-    if (el.matches('.today-step, .entry:nth-child(even)')) el.classList.add('after-one');
+    if (el.matches('.entry:nth-child(even)')) el.classList.add('after-one');
     arrivals.observe(el);
   }
 }

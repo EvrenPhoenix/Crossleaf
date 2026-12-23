@@ -25,13 +25,9 @@ export function slugify(s: string): string {
   );
 }
 
-const LONDON = 'Europe/London';
-const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: LONDON });
-const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: LONDON });
+const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
 /** 22 December 2026 */
 export const formatDate = (ms: number) => longDate.format(ms);
-/** Tuesday 22 December 2026 */
-export const formatDay = (ms: number) => `${weekday.format(ms)} ${longDate.format(ms)}`;
 
 /** A choice or step number as it is printed: 01, 02, 03. */
 export const numbered = (n: number) => String(n).padStart(2, '0');

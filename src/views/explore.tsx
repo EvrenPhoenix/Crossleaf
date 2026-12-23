@@ -97,7 +97,7 @@ export const ExploreView = (p: {
             {p.passages.length ? (
               <ul class="entries two">{p.passages.map((s) => <PassageRow p={s} />)}</ul>
             ) : (
-              <div class="empty"><p>There are no stories of this type yet. <a href="/studio">Write the first one</a>, or <a href="/explore">see all stories</a>.</p></div>
+              <div class="empty"><p>There are no stories of this type yet. <a href="/create">Write the first one</a>, or <a href="/explore">see all stories</a>.</p></div>
             )}
           </section>
           <div class="panels">

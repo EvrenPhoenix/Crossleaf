@@ -54,7 +54,7 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
       {vars.map((v) => {
         const change = changes.find((c) => c.label === v.label);
         return (
-          <div class={[change && 'changed', v.kind !== 'number' && 'words'].filter(Boolean).join(' ') || undefined}>
+          <div class={change ? 'changed' : undefined}>
             <dt>{v.label}</dt>
             <dd>
               {change && (
@@ -82,7 +82,7 @@ export const readersOf = (s: Counted) => `${s.total.toLocaleString('en-GB')} fir
 export const shareOf = (s: Counted & { topShare: number }) => `${Math.round(s.topShare * 100)}% of ${outOf(s)}`;
 
 /** Sample size, with any illustrative seed figures counted out in full. */
-export const SampleSize = ({ split }: { split: Split }) => (
+const SampleSize = ({ split }: { split: Split }) => (
   <p class="n">
     Based on {split.total.toLocaleString('en-GB')} first {split.total === 1 ? 'choice' : 'choices'}
     {split.seed > 0 && `, ${split.seed.toLocaleString('en-GB')} of them illustrative`}
@@ -172,7 +172,7 @@ export const Connections = (p: { id: string; links: Backlink[]; choiceNumber?: n
         ) : (
           <p>Did it go differently for you? Add your own version. It helps readers more than a comment would.</p>
         )}
-        <a class="btn" href={`/studio/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Add a different path</a>
+        <a class="btn" href={`/create/fork?from=${p.id}${p.choiceNumber ? `&choice=${p.choiceNumber}` : ''}`}>Add a different path</a>
       </Panel>
       {rest.length > 0 && (
         <Panel title="Related stories" note={rest.length}>

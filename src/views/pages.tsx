@@ -23,7 +23,7 @@ export const notFound = (c: Ctx) =>
     { title: 'Not found', noindex: true, status: 404 },
     <Message title="We cannot find this page">
       <p>The writer may have removed the story, or the link may be wrong.</p>
-      <p class="row"><a class="btn primary" href="/explore">Search all stories</a> <a class="btn" href="/#today">Read today’s story</a></p>
+      <p class="row"><a class="btn primary" href="/explore">Search all stories</a> <a class="btn" href="/today">Read today’s story</a></p>
     </Message>,
   );
 
@@ -43,7 +43,7 @@ export const serverError = (c: Ctx) =>
     </Message>,
   );
 
-export const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
+const Charter = ({ name, ai }: { name: string; ai: boolean }) => (
   <article class="column long">
     <h1>The Charter</h1>
     <p class="standfirst">What {name} is for, how to know what you are reading, and what we will never do.</p>

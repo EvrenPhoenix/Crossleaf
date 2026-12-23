@@ -38,7 +38,6 @@ const one = async (q: D1PreparedStatement) => {
   const row = await first<UserRow>(q);
   return row && toUser(row);
 };
-export const userById = (db: DB, id: string) => one(db.prepare('SELECT * FROM users WHERE id = ?').bind(id));
 export const userByHandle = (db: DB, handle: string) => one(db.prepare('SELECT * FROM users WHERE handle = ?').bind(handle));
 
 /** The rest of a new account is written in the same batch, by the auth provider. */

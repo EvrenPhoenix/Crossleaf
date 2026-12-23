@@ -224,7 +224,7 @@ export async function mergeVisitor(db: DB, visitorId: string, userId: string): P
   ]);
 }
 
-export type ShelfKind = 'even' | 'agreed' | 'record';
+type ShelfKind = 'even' | 'agreed' | 'record';
 export interface ShelfItem {
   id: string;
   title: string;

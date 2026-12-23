@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import * as desk from '../ai/features/desk';
-import * as studioAi from '../ai/features/studio';
+import * as writing from '../ai/features/writing';
 import { crosslinkPrompt, debriefPrompt, forkPrompt, glossaryPrompt, passagePrompt, translatePrompt, triagePrompt } from '../ai/prompts';
 import type { Feature } from '../ai/feature';
 import { aiCapability, featureById, runFeature } from '../ai/service';
@@ -23,7 +23,7 @@ import { AiResult } from '../views/ai';
 import { page } from '../views/layout';
 import { Message } from '../views/pages';
 import { pathRows } from './read';
-import { ownPassage, spendSubmission } from './studio';
+import { ownPassage, spendSubmission } from './create';
 
 export const api = new Hono<App>();
 
@@ -109,10 +109,10 @@ async function prepare(c: Ctx, feature: Feature, body: Record<string, string>): 
   const db = c.env.DB;
   const user = c.get('user')!;
   switch (feature.id) {
-    case studioAi.editor.id:
-    case studioAi.consistency.id:
-    case studioAi.privacy.id:
-    case studioAi.citations.id: {
+    case writing.editor.id:
+    case writing.consistency.id:
+    case writing.privacy.id:
+    case writing.citations.id: {
       if (body.passage) {
         const p = await ownPassage(c, body.passage);
         return p && { prompt: passagePrompt(p.doc), web: p.doc.stamp !== 'LIVED REPORT', mark: { table: 'passages', id: p.id } };
@@ -120,12 +120,12 @@ async function prepare(c: Ctx, feature: Feature, body: Record<string, string>): 
       const f = body.fork ? await junctionById(db, body.fork) : null;
       return f?.fork && f.card.author.id === user.id ? { prompt: forkPrompt(f), web: f.card.stamp !== 'LIVED REPORT', mark: { table: 'junctions', id: f.card.id } } : null;
     }
-    case studioAi.translate.id: {
+    case writing.translate.id: {
       const p = body.passage ? await ownPassage(c, body.passage) : null;
       const j = p?.doc.junctions.find((x) => x.id === body.junction);
       return p && j ? { prompt: translatePrompt(j) } : null;
     }
-    case studioAi.crosslinks.id: {
+    case writing.crosslinks.id: {
       const j = body.junction ? await junctionById(db, body.junction) : null;
       if (!j || (j.card.status !== 'published' && j.card.author.id !== user.id)) return null;
       const candidates = await crosslinkCandidates(db, j.card);

@@ -16,7 +16,7 @@ describe('CSRF tokens', () => {
     const token = tokenIn(before)!;
     expect(token).toBe(await b.token());
     await b.register('Tokens');
-    for (const path of ['/', '/account', '/studio', '/library', '/p/the-listening-stick/1', '/j/ls-1', '/studio/fork?from=ls-1']) {
+    for (const path of ['/', '/account', '/create', '/library', '/p/the-listening-stick/1', '/j/ls-1', '/create/fork?from=ls-1']) {
       const html = await b.text(path);
       const mine = tokenIn(html)!;
       expect(mine).not.toBe(token);
@@ -144,7 +144,7 @@ describe('input', () => {
   it('hands a Fork back intact when a source has the wrong kind of address', async () => {
     const b = new Browser();
     await b.register('Careful');
-    const res = await b.post('/studio/fork', { from: 'ls-3', title: 'Kept title', body: 'Kept words', intent: 'save', 'cite-title-0': 'A source', 'cite-url-0': 'http://plain.test/' });
+    const res = await b.post('/create/fork', { from: 'ls-3', title: 'Kept title', body: 'Kept words', intent: 'save', 'cite-title-0': 'A source', 'cite-url-0': 'http://plain.test/' });
     expect(res.status).toBe(422);
     const html = await res.text();
     for (const text of ['Kept title', 'Kept words', 'http://plain.test/', 'Source 1']) expect(html).toContain(text);
@@ -157,7 +157,7 @@ describe('errors and logs', () => {
     const error = console.error;
     const lines: string[] = [];
     console.error = (...a: unknown[]) => void lines.push(a.join(' '));
-    const res = await new Browser(broken).get('/').finally(() => (console.error = error));
+    const res = await new Browser(broken).get('/today').finally(() => (console.error = error));
     expect(res.status).toBe(500);
     expect(await res.text()).not.toMatch(/SQLITE|file\.ts|Error:/);
     expect(lines.length).toBeGreaterThan(0);

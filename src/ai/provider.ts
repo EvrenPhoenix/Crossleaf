@@ -6,7 +6,7 @@ import type { WebResult, WebSearch } from './search';
  * Provider adapters. Each turns one neutral request into one neutral reply, using fetch alone so that no vendor
  * SDK is bundled. Nothing outside this file knows which vendor is in use.
  */
-export interface AiRequest {
+interface AiRequest {
   system: string;
   prompt: string;
   /** JSON Schema for the reply. */
@@ -17,14 +17,14 @@ export interface AiRequest {
   /** Offered to the model as a tool, where the provider supports that. The model decides whether to use it. */
   search?: WebSearch;
 }
-export interface AiReply {
+interface AiReply {
   text: string;
   inputTokens: number;
   outputTokens: number;
   /** What the model was shown from the web, numbered from 1 as it was told to cite them. */
   sources: WebResult[];
 }
-export interface AiProvider {
+interface AiProvider {
   readonly id: string;
   readonly model: string;
   complete(request: AiRequest): Promise<AiReply>;
@@ -43,8 +43,8 @@ export class AiError extends Error {
   }
 }
 
-export type ProviderId = 'nvidia' | 'anthropic' | 'openai' | 'workers-ai' | 'openai-compatible';
-export interface AiConfig {
+type ProviderId = 'nvidia' | 'anthropic' | 'openai' | 'workers-ai' | 'openai-compatible';
+interface AiConfig {
   provider: ProviderId;
   key: string;
   baseUrl: string;
