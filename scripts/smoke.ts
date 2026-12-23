@@ -52,7 +52,7 @@ function check(what: string, ok: boolean, detail = '') {
   if (!ok) failures++;
   console.log(`${ok ? '  ok ' : 'FAIL '} ${what}${ok || !detail ? '' : ` (${detail})`}`);
 }
-const total = (html: string) => Number(/Based on ([\d,]+) first choices?/.exec(html)?.[1]?.replace(',', ''));
+const total = (html: string) => Number(/n = ([\d,]+), first visits only/.exec(html)?.[1]?.replace(',', ''));
 
 console.log(`Crossleaf at ${base}\n\nReading`);
 const passage = '/p/the-listening-stick';
@@ -62,6 +62,7 @@ for (const path of ['/', '/today', '/explore', passage, '/j/ls-1', '/library', '
 }
 const opening = (await call('/')).text;
 check('the front page is one screen that leads to today’s story', opening.includes('class="starter"') && opening.includes('href="/today"') && !opening.includes('<footer'));
+check('today’s edition has a number', /Today’s Crossroads #\d{3}/.test((await call('/today')).text));
 check('the brand leads back to it', (await call('/today')).text.includes('<a class="brand" href="/"'));
 check('old writing addresses still arrive', (await call('/studio')).location.endsWith('/create'));
 check('an unknown page is a tidy 404', (await call('/no-such-page')).status === 404);
@@ -71,12 +72,20 @@ console.log('\nChoosing and Rewind');
 await call(`${passage}/choose`, { step: "1", choice: 'ls-1-a' });
 const before = total((await call(`${passage}/1`)).text);
 check('the split shows an exact n', before > 0);
+const reason = (value: string) => call(`${passage}/reason`, { step: '1', reason: value });
+check('a reason we did not offer is refused', (await reason('because')).status === 400);
+await reason('gut');
+check('one we did is kept', (await call(`${passage}/1`)).text.includes('You said ‘Gut instinct’'));
 await call(`${passage}/rewind`, { keep: '0' });
 await call(`${passage}/choose`, { step: "1", choice: 'ls-1-c' });
 check('a second pick after Rewind is not counted', total((await call(`${passage}/1`)).text) === before);
 await call(`${passage}/rewind`, { keep: '0' });
 for (const [i, choice] of ['ls-1-a', 'ls-2-a', 'ls-3-b', 'ls-5-b', 'ls-6-b'].entries()) await call(`${passage}/choose`, { step: String(i + 1), choice });
-check('the end page offers the path as a link', (await call(`${passage}/end`)).text.includes(`${passage}/path/1-1-2-2-2`));
+const ending = (await call(`${passage}/end`)).text;
+check('the end page has a result to copy', /<pre[^>]*>Crossleaf[^<]*The Listening Stick\n[◈◇○ ]+·[^<]*My instinct: /.test(ending));
+check('and two ways on', (/<nav class="next"[\s\S]*?<\/nav>/.exec(ending)?.[0].match(/<a /g) ?? []).length === 2);
+const finished = async () => /Stories finished<\/dt><dd>1</.test((await call('/ledger')).text);
+check('the Instinct Profile counts it', await finished());
 
 console.log('\nSearch, Forks and backlinks');
 check('search finds a Junction', (await call('/explore?q=nodding')).text.includes('Nodding'));
@@ -107,6 +116,7 @@ const joined = await passkey('create', '/api/auth/register', { username });
 check('registering with a passkey gives a recovery key', joined.status === 201 && /^[A-Z2-9]{4}(-[A-Z2-9]{4}){7}$/.test(joined.body.recoveryKey ?? ''), String(joined.status));
 check('and then the username is taken', !(await free()));
 check('the anonymous walk came along', (await call(`${passage}/end`)).status === 200);
+check('and so did the Instinct Profile', await finished());
 check('and was not counted twice', total((await call(`${passage}/1`)).text) === before);
 await call('/sign-out', {});
 check('signing out closes the account page', (await call('/account')).status === 303);

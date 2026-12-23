@@ -2,14 +2,17 @@ import type { AiCapability, Answer } from '../ai/service';
 import { PILLARS } from '../config';
 import type { Backlink, JunctionRecord } from '../db/junctions';
 import { minutes, type PassageRecord, type PassageSummary } from '../db/passages';
+import type { Ledger, OtherSide } from '../db/ledger';
 import type { Run, Split } from '../db/runs';
 import { describeCondition, diffState, initialState, isOpen, type Replay, type State, type Step, stepsAhead } from '../lib/engine';
+import { instinct, REASONS } from '../lib/instinct';
 import { citationMarks } from '../lib/markdown';
 import type { Choice, JunctionDoc, Stamp, StateVar } from '../lib/schema';
 import { forkParts, isAutoTitle } from '../lib/naming';
 import { formatDate, numbered, plural, stampText } from '../lib/text';
 import { AiTool } from './ai';
-import { Byline, Connections, CopyText, EDGE_LABEL, outOf, Panel, PassageRow, placeOf, Prose, Provenance, Sources, Splits, StampMark, StateList } from './parts';
+import { Byline, Connections, callout, Countdown, CopyText, EDGE_LABEL, Panel, PassageRow, placeOf, Prose, Provenance, readersWho, Sources, Splits, type Standing, standing, StampMark, StateList } from './parts';
+import { Profile } from './ledger';
 
 /** Choices before the reader has committed: real buttons in a real form, so they work without scripts. */
 const ChoiceForm = (p: {
@@ -100,9 +103,9 @@ const Trail = (p: { passage: PassageRecord; walk: Replay; step?: number }) => {
   );
 };
 
-/** The day's date, above the title of the day's story. */
-const TodayLine = ({ date }: { date: string }) => (
-  <p class="eyebrow">Today’s Crossroads<span class="dot-between" aria-hidden="true">·</span><time>{date}</time></p>
+/** The edition and the day's date, above the title of the day's story. */
+const TodayLine = ({ edition, date }: { edition: string; date: string }) => (
+  <p class="eyebrow">Today’s Crossroads {edition}<span class="dot-between" aria-hidden="true">·</span><time>{date}</time></p>
 );
 
 const ask = (stamp: Stamp) => (stamp === 'DOCUMENTED' ? 'What would you have done?' : 'What do you do?');
@@ -116,7 +119,7 @@ export const DecideView = (p: {
   signedIn: boolean;
   glossary?: Answer<unknown>;
   /** Set on the day's own page, where the story's title comes first. */
-  today?: { date: string; minutes: number };
+  today?: { edition: string; date: string; minutes: number };
 }) => {
   const { doc, slug } = p.passage;
   const step = p.walk.steps.length + 1;
@@ -127,7 +130,7 @@ export const DecideView = (p: {
       <Trail passage={p.passage} walk={p.walk} step={step} />
       {p.today ? (
         <header class="cover">
-          <TodayLine date={p.today.date} />
+          <TodayLine edition={p.today.edition} date={p.today.date} />
           <h1 tabindex={-1} data-focus>{doc.title}</h1>
           {step === 1 && <p class="standfirst">{doc.standfirst}</p>}
           <p class="meta cues">
@@ -177,15 +180,17 @@ export const OutcomeView = (p: {
   step: Step;
   number: number;
   split: Split;
-  first?: string;
+  /** The reader's first choice at this step, and what they said drove it. */
+  first: { choice: string; reason: string | null } | null;
+  other: OtherSide | null;
   links: Backlink[];
-  share: string;
 }) => {
   const { doc, slug } = p.passage;
   const { junction, choice, before, after } = p.step;
   const last = p.number === p.walk.steps.length && !p.walk.current;
   const told = choice.outcome.trim() !== '';
   const position = junction.choices.indexOf(choice) + 1;
+  const remark = callout(standing(junction.choices, choice.id, p.split));
   return (
     <article class="column read">
       <PreviewBar passage={p.passage} />
@@ -194,7 +199,11 @@ export const OutcomeView = (p: {
       <StepHeading junction={junction} />
       <Prose md={junction.body} citations={doc.citations.length} />
       <h2 class="ask">{ask(doc.stamp)}</h2>
-      <Splits choices={junction.choices} chosen={choice.id} first={p.first} split={p.split} showRecord={doc.stamp === 'DOCUMENTED'} />
+      <div class="choice taken">
+        <span class="key" aria-hidden="true">{numbered(position)}</span>
+        <span class="label">{choice.label}<span class="tag">Your choice</span></span>
+      </div>
+      <StateList vars={doc.state} state={after} changes={diffState(doc.state, before, after)} />
       {told && (
         <section class="outcome" tabindex={-1} data-focus aria-labelledby="next">
           <h2 id="next">What happened next</h2>
@@ -202,7 +211,14 @@ export const OutcomeView = (p: {
         </section>
       )}
       {last && !choice.ending && <p class="notice">This choice does not lead anywhere yet.</p>}
-      <StateList vars={doc.state} state={after} changes={diffState(doc.state, before, after)} />
+      {p.split.total > 0 && (
+        <section class="crowd">
+          <h2>What other readers did</h2>
+          <Splits choices={junction.choices} chosen={choice.id} first={p.first?.choice} split={p.split} showRecord={doc.stamp === 'DOCUMENTED'} />
+          {remark && <p class="remark">{remark}</p>}
+        </section>
+      )}
+      {p.first?.choice === choice.id && <Why slug={slug} step={p.number} reason={p.first.reason} other={p.other} />}
       <div class="onward" tabindex={told ? undefined : -1} data-focus={!told}>
         {last ? (
           <a class="btn primary" href={`/p/${slug}/end`} data-swap data-next>See your whole path</a>
@@ -214,7 +230,6 @@ export const OutcomeView = (p: {
       <div class="panels">
         <Connections id={junction.id} links={p.links} choiceNumber={position} drawer />
         <Sources citations={doc.citations} only={[...citationMarks(junction.body), ...citationMarks(choice.outcome)]} />
-        <CopyText text={p.share} />
       </div>
       <p class="colophon">
         <a href={`/j/${junction.id}`}>Permanent page</a>
@@ -223,6 +238,31 @@ export const OutcomeView = (p: {
     </article>
   );
 };
+
+/** One optional question. Once it is answered or skipped, the reader hears from the other side. */
+const Why = (p: { slug: string; step: number; reason: string | null; other: OtherSide | null }) => (
+  <section class="why" id="why">
+    {p.reason === null ? (
+      <form method="post" action={`/p/${p.slug}/reason`} data-part="why">
+        <input type="hidden" name="step" value={String(p.step)} />
+        <h2 id="why-ask">What drove your choice?</h2>
+        <div class="tags" role="group" aria-labelledby="why-ask">
+          {Object.entries(REASONS).map(([key, label]) => <button class="chip" name="reason" value={key}>{label}</button>)}
+          <button class="quiet" name="reason" value="skip">Skip</button>
+        </div>
+      </form>
+    ) : (
+      <>
+        {Object.hasOwn(REASONS, p.reason) && <p class="meta">You said ‘{REASONS[p.reason as keyof typeof REASONS]}’.</p>}
+        <p class="heard">
+          {p.other && Object.hasOwn(REASONS, p.other.reason)
+            ? `Readers who chose differently most often said ‘${REASONS[p.other.reason as keyof typeof REASONS]}’ (${p.other.n} of ${p.other.of}).`
+            : 'Nobody who chose differently has said why yet.'}
+        </p>
+      </>
+    )}
+  </section>
+);
 
 export const CoverView = (p: { passage: PassageRecord; summary: PassageSummary; run: Run | null; walk: Replay; saved: boolean; links: Backlink[]; preview: boolean }) => {
   const { passage, walk, summary } = p;
@@ -281,13 +321,9 @@ const SaveButton = ({ type, id, saved }: { type: 'passage' | 'junction'; id: str
   </form>
 );
 
-export interface PathRow {
+export interface PathRow extends Standing {
   step: Step;
   number: number;
-  share: number;
-  total: number;
-  seed: number;
-  same: boolean;
 }
 const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; record: boolean; own: boolean }) => (
   <ol class="path">
@@ -299,7 +335,7 @@ const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; 
           <div>
             <h3>{own ? <a href={`/p/${slug}/${r.number}`} data-swap>{junction.title || `Step ${r.number}`}</a> : <a href={`/j/${junction.id}`}>{junction.title || `Step ${r.number}`}</a>}</h3>
             <p>{choice.label}{record && choice.onRecord && <span class="tag">What really happened</span>}</p>
-            <p class="n">{r.share}% of {outOf(r)} chose the same{!r.same && '. More readers chose something else'}</p>
+            {r.total > 0 && <p class="n">{readersWho(r)} chose the same</p>}
           </div>
           {own && (
             <form method="post" action={`/p/${slug}/rewind`} data-swap>
@@ -313,47 +349,95 @@ const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; 
   </ol>
 );
 
+/** A way on from the end of a story, put as a question the reader does not know the answer to yet. */
+export interface Door {
+  ask: string;
+  title: string;
+  href: string;
+  text: string;
+  note: string;
+}
+
 export const EndView = (p: {
   passage: PassageRecord;
   walk: Replay;
   rows: PathRow[];
   run: Run;
-  share: string;
-  next: PassageSummary | null;
+  /** The result to copy. Drafts have none. */
+  card: string | null;
+  /** When the next edition arrives, if this story is today's. */
+  until: number | null;
+  ledger: Ledger;
+  doors: Door[];
+  following: boolean;
   links: Backlink[];
   ai: AiCapability;
   signedIn: boolean;
 }) => {
   const { doc, slug } = p.passage;
-  const apart = p.rows.filter((r) => !r.same).length;
   const recorded = p.rows.filter((r) => r.step.choice.onRecord).length;
+  const open = p.passage.status === 'published';
   return (
     <article class="column read">
       <PreviewBar passage={p.passage} />
       <Trail passage={p.passage} walk={p.walk} />
-      <h1 tabindex={-1} data-focus>Your path</h1>
+      <StoryLine passage={p.passage} />
+      <h1 tabindex={-1} data-focus>{instinct(p.rows.map((r) => r.step.choice.leans))}</h1>
       <p class="standfirst">
-        {apart === 0
-          ? `At every step, you made the most popular choice.`
-          : `At ${apart} of ${plural(p.rows.length, 'step')}, you did not make the most popular choice.`}
+        You made {plural(p.rows.length, 'choice')}.
         {doc.stamp === 'DOCUMENTED' && ` You did what really happened ${recorded === 0 ? 'at no step' : `at ${plural(recorded, 'step')}`}.`}
       </p>
-      {(p.run.rewinds > 0 || p.rows.some((r) => r.seed)) && (
-        <p class="hint">
-          {p.run.rewinds > 0 && `You went back ${plural(p.run.rewinds, 'time')}. We only count your first choices. `}
-          {p.rows.some((r) => r.seed) && 'The site is new, so these figures are partly illustrative.'}
-        </p>
+      {p.card && (
+        <section class="result">
+          <pre data-copy-text>{p.card}</pre>
+          <div class="row">
+            <button type="button" class="btn primary" data-copy data-js>Copy result</button>
+            <p class="meta">◈ bold, ◇ careful, ○ neither. It gives nothing away.</p>
+          </div>
+        </section>
       )}
-      <h2 class="sr">Step by step</h2>
-      <PathList rows={p.rows} slug={slug} record={doc.stamp === 'DOCUMENTED'} own />
-      <StateList vars={doc.state} state={p.walk.state} />
-      <div class="onward">
-        {p.next && <a class="btn primary" href={`/p/${p.next.slug}`}>Read another story</a>}
-        <form method="post" action={`/p/${slug}/restart`}><button class="quiet">Read this one again</button></form>
-      </div>
-      {p.next && <p class="hint">Next: {p.next.title}, {minutes(p.next)} minutes.</p>}
+      {p.until && <Countdown until={p.until} />}
+
+      {p.doors.length > 0 && (
+        <nav class="next" aria-label="Where to go next">
+          {p.doors.map((d) => (
+            <a href={d.href}>
+              <span class="meta">{d.ask}</span>
+              <strong>{d.title}</strong>
+              <span class="line">{d.text}</span>
+              <span class="go">{d.note}</span>
+            </a>
+          ))}
+        </nav>
+      )}
+      {open && <Follow slug={slug} on={p.following} signedIn={p.signedIn} />}
+
+      <section class="profile">
+        <h2>Your Instinct Profile</h2>
+        <Profile ledger={p.ledger} />
+        <p class="hint">It changes with your next story. <a href="/ledger" data-drawer>See how it works</a></p>
+      </section>
+
+      {open && p.rows.length > 0 && (
+        <form class="notice-more" method="get" action="/create/fork">
+          <h2>Would you have noticed something else?</h2>
+          <label for="f-from">Choose the moment, then add a one-minute Fork.</label>
+          <div class="search-line">
+            <select id="f-from" name="from">
+              {p.rows.map((r, i) => <option value={r.step.junction.id} selected={i === p.rows.length - 1}>{r.number}. {r.step.junction.title || 'Untitled step'}</option>)}
+            </select>
+            <button class="btn">Add a Fork</button>
+          </div>
+        </form>
+      )}
+
       <div class="panels">
-        <AiTool ai={p.ai} feature="debrief" fields={{ passage: slug }} signedIn={p.signedIn} />
+        <Panel title="Your path, step by step" note={plural(p.rows.length, 'choice')}>
+          {p.run.rewinds > 0 && <p class="hint">You went back {plural(p.run.rewinds, 'time')}. We only count your first choices.</p>}
+          <PathList rows={p.rows} slug={slug} record={doc.stamp === 'DOCUMENTED'} own />
+          <StateList vars={doc.state} state={p.walk.state} />
+          <form method="post" action={`/p/${slug}/restart`}><button class="quiet">Read this one again</button></form>
+        </Panel>
         {p.links.length > 0 && (
           <Panel title="Other paths along the way" note={p.links.length}>
             <ul class="lines">
@@ -363,11 +447,20 @@ export const EndView = (p: {
             </ul>
           </Panel>
         )}
-        <CopyText text={p.share} />
+        <AiTool ai={p.ai} feature="debrief" fields={{ passage: slug }} signedIn={p.signedIn} />
       </div>
     </article>
   );
 };
+
+/** One press to hear about new Forks. A signed-out reader is asked to sign in, and the request is kept for them. */
+const Follow = ({ slug, on, signedIn }: { slug: string; on: boolean; signedIn: boolean }) => (
+  <form class="follow" id="follow" method="post" action={`/p/${slug}/follow`} data-part={signedIn ? 'follow' : undefined}>
+    <input type="hidden" name="on" value={on && signedIn ? '0' : '1'} />
+    {on && signedIn && <p class="meta">We will put new Forks of this story in your Library.</p>}
+    <button class="quiet">{!on ? 'Notify me when new Forks arrive' : signedIn ? 'Stop notifying me' : 'Sign in to hear about new Forks'}</button>
+  </form>
+);
 
 /** Somebody else's path, opened from a shared link. */
 export const SharedPathView = (p: { passage: PassageRecord; rows: PathRow[] }) => (
@@ -474,13 +567,14 @@ export const JunctionPage = (p: {
 };
 
 /** The day's story, once this reader has been to the end of it. */
-export const TodayDoneView = (p: { date: string; passage: PassageRecord; others: PassageSummary[] }) => (
+export const TodayDoneView = (p: { edition: string; date: string; until: number; passage: PassageRecord; others: PassageSummary[] }) => (
   <article class="column read">
     <header class="cover">
-      <TodayLine date={p.date} />
+      <TodayLine edition={p.edition} date={p.date} />
       <h1 tabindex={-1} data-focus>{p.passage.doc.title}</h1>
-      <p class="standfirst">You have finished today’s story.{p.others.length > 0 && ' There will be a different one tomorrow.'}</p>
-      <div class="onward"><a class="btn primary" href={`/p/${p.passage.slug}/end`} data-next>See your path</a></div>
+      <p class="standfirst">You have finished today’s story.</p>
+      <div class="onward"><a class="btn primary" href={`/p/${p.passage.slug}/end`} data-next>See your result</a></div>
+      <Countdown until={p.until} />
     </header>
     {p.others.length > 0 && (
       <>
@@ -491,8 +585,8 @@ export const TodayDoneView = (p: { date: string; passage: PassageRecord; others:
   </article>
 );
 
-/** The Starter page: a question, one line about the site, two buttons and a picture. It always fits on one screen. */
-export const StarterView = () => (
+/** The Starter page: a question, one line about the site, two buttons, today's edition and a picture. It always fits on one screen. */
+export const StarterView = ({ teaser }: { teaser: { edition: string; line: string } | null }) => (
   <div class="opening shell">
     <div class="opening-text">
       <h1>What would you have done?</h1>
@@ -501,7 +595,7 @@ export const StarterView = () => (
         <a class="btn primary" href="/today">Start reading</a>
         <a class="btn" href="/create">Create</a>
       </div>
-      <p class="meta">Free to read. No account needed.</p>
+      <p class="meta">{teaser ? <>Edition {teaser.edition}<span class="dot-between" aria-hidden="true"> · </span>{teaser.line}</> : 'Free to read. No account needed.'}</p>
     </div>
     <figure class="plate">
       <div class="frame">

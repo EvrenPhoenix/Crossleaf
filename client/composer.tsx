@@ -7,7 +7,7 @@ import { type ComponentChildren, render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { LIMITS } from '../src/config';
 import { randomId } from '../src/lib/crypto';
-import { DISCLOSURE_LABEL, STAMP_LABEL } from '../src/lib/labels';
+import { DISCLOSURE_LABEL, STAMP_LABEL, type Lean, LEANS } from '../src/lib/labels';
 import { isAutoTitle } from '../src/lib/naming';
 import type { Choice, Citation, Condition, Disclosure, Effect, JunctionDoc, Link, PassageDoc, Stamp, StateVar } from '../src/lib/schema';
 import { countWords, numbered } from '../src/lib/text';
@@ -31,7 +31,7 @@ const STAMPS: [Stamp, string][] = [
   ['LIVED REPORT', 'It happened to you. Do not use real names.'],
   ['SCENARIO', 'You made it up. We will tell readers that.'],
 ];
-const newChoice = (): Choice => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [] });
+const newChoice = (): Choice => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [], leans: [] });
 const newStep = (): JunctionDoc => ({ id: `jn_${randomId()}`, title: '', body: '', choices: [newChoice(), newChoice()], links: [] });
 const replaceAt = <T,>(list: T[], i: number, item: T) => list.map((x, n) => (n === i ? item : x));
 const without = <T,>(list: T[], i: number) => list.filter((_, n) => n !== i);
@@ -515,12 +515,16 @@ function ChoiceRow(p: { n: number; choice: Choice; here: number; doc: PassageDoc
   );
 }
 
+/** What a choice says about the reader. It only feeds their private Instinct Profile. */
+const LEAN_ASKS = [{ ask: 'Cautious or bold?', names: ['Cautious', 'Bold'] }, { ask: 'By the rules?', names: ['Follows the rules', 'Improvises'] }];
+
 /** Everything else a choice can carry. Nobody needs it, so it waits under ‘More for this step’. */
 function ChoiceExtras(p: { n: number; choice: Choice; doc: PassageDoc; change: (c: Choice) => void }) {
   const { choice: c, doc } = p;
   const put = (x: Partial<Choice>) => p.change({ ...c, ...x });
   const vars = doc.state;
-  if (c.ending && !vars.length && doc.stamp !== 'DOCUMENTED') return null;
+  const lean = (pair: readonly Lean[]) => c.leans.find((l) => pair.includes(l)) ?? '';
+  const setLean = (pair: readonly Lean[], to: string) => put({ leans: [...c.leans.filter((l) => !pair.includes(l)), ...pair.filter((l) => l === to)] });
   return (
     <fieldset class="var">
       <legend>Choice {p.n}{c.label && `: ${c.label}`}</legend>
@@ -535,6 +539,17 @@ function ChoiceExtras(p: { n: number; choice: Choice; doc: PassageDoc; change: (
             ops={(v) => (v.kind === 'number' ? [['gte', 'is at least'], ['lte', 'is at most'], ['eq', 'is exactly']] : [['eq', 'is'], ['ne', 'is not']])} />
         </>
       )}
+      <div class="pair">
+        {LEANS.map((pair, i) => (
+          <label>
+            {LEAN_ASKS[i]!.ask}
+            <select value={lean(pair)} onChange={(e) => setLean(pair, text(e))}>
+              <option value="">Neither</option>
+              {pair.map((l, k) => <option value={l}>{LEAN_ASKS[i]!.names[k]}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
       {doc.stamp === 'DOCUMENTED' && (
         <label class="check"><input type="checkbox" checked={c.onRecord} onChange={(e) => put({ onRecord: e.currentTarget.checked })} /> <span>This is what really happened</span></label>
       )}

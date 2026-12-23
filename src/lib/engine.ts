@@ -110,7 +110,6 @@ export interface Replay {
   path: string[];
 }
 
-/** Rebuilds a walk from the list of choices taken. Stops quietly at the first step that no longer holds. */
 /** The most steps a reader could still meet from here, counting this one. A story that loops counts each step once. */
 export function stepsAhead(graph: Graph, from: string | null | undefined): number {
   const byId = new Map(graph.junctions.map((j) => [j.id, j]));
@@ -128,6 +127,7 @@ export function stepsAhead(graph: Graph, from: string | null | undefined): numbe
   return walk(from);
 }
 
+/** Rebuilds a walk from the list of choices taken. Stops quietly at the first step that no longer holds. */
 export function replay(graph: Graph, path: readonly string[]): Replay {
   const byId = new Map(graph.junctions.map((j) => [j.id, j]));
   let current = (graph.start && byId.get(graph.start)) || graph.junctions[0] || null;
@@ -153,10 +153,7 @@ export function replay(graph: Graph, path: readonly string[]): Replay {
   return { steps, current, state, finished, path: steps.map((s) => s.choice.id) };
 }
 
-/** Compact public form of a path: the position of each choice taken, such as '2-1-3'. */
-export const encodePath = (r: Replay) =>
-  r.steps.map((s) => s.junction.choices.indexOf(s.choice) + 1).join('-');
-
+/** Reads a path from a shared link: the position of each choice taken, such as '2-1-3'. */
 export function decodePath(graph: Graph, code: string): Replay | null {
   if (!/^[1-4](-[1-4]){0,59}$/.test(code)) return null;
   const wanted = code.split('-').map(Number);

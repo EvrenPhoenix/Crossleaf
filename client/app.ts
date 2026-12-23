@@ -28,9 +28,11 @@ async function load(url: string, init?: RequestInit): Promise<{ doc: Document; u
 }
 
 /** Replaces the page's main region, moving focus and telling screen readers what has changed. */
-async function show(page: { doc: Document; url: string }, push: boolean) {
+async function show(page: { doc: Document; url: string }, push: boolean, chosen = false) {
   const next = page.doc.querySelector<HTMLElement>('main');
   if (!next) return location.assign(page.url);
+  // The reveal is staged once, for the choice just made. Coming back to the page later shows it whole.
+  if (chosen && $('.taken', next)) next.firstElementChild?.classList.add('fresh');
   const swap = () => {
     main().replaceWith(document.adoptNode(next));
     document.title = page.doc.title;
@@ -52,7 +54,7 @@ function settle(region: HTMLElement) {
   if (!keep) scrollTo({ top: 0, behavior: 'instant' });
   // After a choice the text stays put. If the results or the outcome would be out of sight, scroll until the results head the page.
   else {
-    const results = $('.splits', region);
+    const results = $('.taken, .splits', region);
     if (target.getBoundingClientRect().top <= innerHeight * 0.75 && (results ?? target).getBoundingClientRect().top >= 64) return announce(region.dataset.announce);
     (results ?? target).scrollIntoView({ block: results ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
   }
@@ -78,14 +80,18 @@ async function go(url: string, init: RequestInit | undefined, from: Element, fal
   if (busy) return;
   busy = true;
   pressed?.setAttribute('aria-busy', 'true');
+  // A choice locks at once and rests for a beat before anything is revealed.
+  const chosen = !!pressed?.matches('.choice');
+  if (chosen) from.classList.add('locked');
   try {
-    const page = await load(url, init);
+    const [page] = await Promise.all([load(url, init), chosen && !still.matches ? new Promise((r) => setTimeout(r, 250)) : null]);
     if (from.closest('#drawer')) inDrawer(page);
-    else await show(page, true);
+    else await show(page, true, chosen);
   } catch {
     fallback();
   } finally {
     busy = false;
+    from.classList.remove('locked');
     pressed?.removeAttribute('aria-busy');
   }
 }
@@ -109,6 +115,7 @@ document.addEventListener('click', (e) => {
       void go(el.href, undefined, el, () => location.assign(el.href));
     } else if ('drawer' in el.dataset) {
       e.preventDefault();
+      menu.open = false;
       load(el.href).then((p) => inDrawer(p) || location.assign(el.href), () => location.assign(el.href));
     }
   }
@@ -116,7 +123,7 @@ document.addEventListener('click', (e) => {
     menu.open = false;
     $<HTMLDialogElement>('#help')!.showModal();
   }
-  if ('copy' in el.dataset) void copy(el, el.parentElement!.querySelector('textarea')!.value);
+  if ('copy' in el.dataset) void copy(el);
 });
 
 function reveal(hash: string) {
@@ -124,22 +131,56 @@ function reveal(hash: string) {
   for (let box = target?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
 }
 
-async function copy(button: HTMLElement, text: string) {
-  const label = button.textContent;
+/** Copies the text a button sits beside: a box of text, or a result that is simply on the page. */
+async function copy(button: HTMLElement) {
+  const box = button.closest('.result, .panel-body')!;
+  const area = $<HTMLTextAreaElement>('textarea', box);
+  const shown = $<HTMLElement>('[data-copy-text]', box);
+  const label = (button.dataset.label ??= button.textContent!);
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(area?.value ?? shown!.textContent!);
     button.textContent = 'Copied';
   } catch {
-    button.parentElement!.querySelector('textarea')?.select();
+    if (area) area.select();
+    else getSelection()?.selectAllChildren(shown!);
     button.textContent = 'Selected. Press Ctrl or ⌘ and C';
   }
   announce(button.textContent);
   setTimeout(() => (button.textContent = label), 2400);
 }
 
+/** Sends a form the ordinary way, keeping the value of the button that was pressed. */
+function sendPlainly(form: HTMLFormElement, name: HTMLButtonElement | null) {
+  if (name?.name) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: name.name, value: name.value }));
+  form.submit();
+}
+
+/** Sends a small form and replaces only the part of the page it belongs to. */
+async function swapPart(form: HTMLFormElement, body: URLSearchParams, name: HTMLButtonElement | null) {
+  if (busy) return;
+  busy = true;
+  name?.setAttribute('aria-busy', 'true');
+  try {
+    const { doc } = await load(form.action, { method: 'POST', body });
+    const next = doc.getElementById(form.dataset.part!);
+    if (!next) throw new Error('not that page');
+    document.getElementById(next.id)!.replaceWith(document.adoptNode(next));
+    next.classList.add('answered');
+    next.tabIndex = -1;
+    next.focus({ preventScroll: true });
+    announce(next.textContent!.trim());
+  } catch {
+    sendPlainly(form, name);
+  } finally {
+    busy = false;
+    name?.removeAttribute('aria-busy');
+  }
+}
+
 document.addEventListener('submit', (e) => {
   const form = e.target as HTMLFormElement;
-  const data = new FormData(form, (e as SubmitEvent).submitter);
+  const name = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+  const data = new FormData(form, name);
   const body = new URLSearchParams([...data].map(([k, v]) => [k, String(v)] as [string, string]));
   if (form.closest('[data-pick]')) {
     e.preventDefault();
@@ -147,12 +188,10 @@ document.addEventListener('submit', (e) => {
     void pick(`/create/fork?${body}`, true);
   } else if ('swap' in form.dataset) {
     e.preventDefault();
-    const name = (e as SubmitEvent).submitter as HTMLButtonElement | null;
-    void go(form.action, { method: 'POST', body }, form, () => {
-      // Submit natively, keeping the chosen button's value.
-      if (name?.name) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: name.name, value: name.value }));
-      form.submit();
-    }, name);
+    void go(form.action, { method: 'POST', body }, form, () => sendPlainly(form, name), name);
+  } else if ('part' in form.dataset) {
+    e.preventDefault();
+    void swapPart(form, body, name);
   } else if ('ai' in form.dataset) {
     e.preventDefault();
     void askAi(form);
@@ -303,10 +342,31 @@ function stage(root: ParentNode) {
   }
 }
 
+/** Counts quietly down to the next story, and offers it when it is here. */
+function countDown(root: ParentNode) {
+  const line = $<HTMLElement>('[data-until]', root);
+  const clock = line && $<HTMLElement>('[data-clock]', line);
+  if (!clock) return;
+  // Only the digits keep a fixed width, so the colons sit close and nothing shifts.
+  const two = (n: number) => Object.assign(document.createElement('span'), { textContent: String(Math.floor(n)).padStart(2, '0') });
+  const tick = () => {
+    if (!line.isConnected) return clearInterval(timer);
+    const left = Math.ceil((Number(line.dataset.until) - Date.now()) / 1000);
+    if (left > 0) clock.replaceChildren('in ', two(left / 3600), ':', two((left / 60) % 60), ':', two(left % 60));
+    else {
+      clearInterval(timer);
+      line.replaceChildren(Object.assign(document.createElement('a'), { href: '/today', textContent: 'The next Crossroads is ready' }));
+    }
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+}
+
 /** Things that need setting up each time new HTML arrives. */
 function prepare(root: ParentNode) {
   hangArt(root);
   stage(root);
+  countDown(root);
   const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
   const counted = [...root.querySelectorAll<HTMLTextAreaElement>('textarea[data-count]')];
   const total = $<HTMLElement>('[data-total]', root);

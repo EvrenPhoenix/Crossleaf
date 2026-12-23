@@ -5,6 +5,7 @@ import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { first } from '../db/core';
 import { forkDoc, forks, junctionById } from '../db/junctions';
+import { ledger } from '../db/ledger';
 import { passageById, passagesByAuthor } from '../db/passages';
 import { claimAdmin, personalData, updateProfile } from '../db/users';
 import { addressKey, limited, requireUser, safeNext, spend } from '../guards';
@@ -16,7 +17,6 @@ import { page } from '../views/layout';
 import { authContext, passkeyOrigin } from './auth';
 
 export const account = new Hono<App>();
-
 
 /** A passkey only works at the site's own address, so anyone who arrived by another one is sent there first. */
 const atHome: MiddlewareHandler<App> = async (c, next) => {
@@ -54,16 +54,17 @@ async function accountPage(c: Ctx, p: { error?: string; notice?: string } = {}) 
   const user = c.get('user')!;
   const provider = getAuthProvider(c.env);
   const ctx = authContext(c);
-  const [canClaim, passkeys, recoveryKey, sessions] = await Promise.all([
+  const [canClaim, passkeys, recoveryKey, sessions, mine] = await Promise.all([
     !!c.env.ADMIN_BOOTSTRAP_TOKEN && user.role !== 'admin' && noAdminYet(c),
     provider.passkeys.list(ctx, user.id),
     provider.recoveryKey.status(ctx, user.id),
     sessionsOf(c.env.DB, user.id),
+    ledger(c.env.DB, `u:${user.id}`),
   ]);
   return page(
     c,
     { title: 'Your account', section: 'account', noindex: true, script: 'auth', status: p.error ? 422 : 200 },
-    <AccountView user={user} passkeys={passkeys} recoveryKey={recoveryKey} sessions={sessions} sessionId={c.get('sessionId')!} canClaim={canClaim} {...p} />,
+    <AccountView user={user} passkeys={passkeys} recoveryKey={recoveryKey} sessions={sessions} sessionId={c.get('sessionId')!} canClaim={canClaim} ledger={mine} {...p} />,
   );
 }
 account.use('/account', requireUser);

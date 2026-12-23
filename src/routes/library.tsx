@@ -6,11 +6,13 @@ import { requireUser } from '../guards';
 import { line, readForm } from '../lib/form';
 import { cardsByIds, forks } from '../db/junctions';
 import { passagesByAuthor, passagesByIds, publishedPassages } from '../db/passages';
+import { ledger } from '../db/ledger';
 import { clearHistory, history, pastPicks } from '../db/runs';
 import { markNoticesRead, notices, savedIds, toggleSaved } from '../db/social';
 import { setDigest } from '../db/users';
 import { renderDigest } from '../lib/mail';
 import { page } from '../views/layout';
+import { LedgerView } from '../views/ledger';
 import { LibraryView } from '../views/library';
 
 export const library = new Hono<App>();
@@ -39,6 +41,10 @@ library.get('/library', async (c) => {
     <LibraryView user={user} history={walks} picks={picks} saved={{ passages, cards }} drafts={drafts} notices={news} />,
   );
 });
+
+library.get('/ledger', async (c) =>
+  page(c, { title: 'Your Instinct Profile', noindex: true }, <LedgerView ledger={await ledger(c.env.DB, await readerKey(c))} signedIn={!!c.get('user')} />),
+);
 
 library.post('/library/clear', async (c) => {
   await readForm(c, {});

@@ -4,6 +4,7 @@ import type { Backlink, Card } from '../db/junctions';
 import type { Split } from '../db/runs';
 import { minutes, type PassageSummary } from '../db/passages';
 import { type Change, formatValue, type State } from '../lib/engine';
+import { ENOUGH } from '../lib/instinct';
 import { renderMarkdown } from '../lib/markdown';
 import type { Choice, Citation, Disclosure, EdgeType, Stamp, StateVar } from '../lib/schema';
 import { excerpt, numbered, percentages, plural, stampText } from '../lib/text';
@@ -64,7 +65,7 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
                   <span aria-hidden="true"> → </span>
                 </>
               )}
-              {formatValue(v, state[v.key])}
+              <span class="now">{formatValue(v, state[v.key])}</span>
             </dd>
           </div>
         );
@@ -72,20 +73,32 @@ export const StateList = ({ vars, state, changes = [] }: { vars: StateVar[]; sta
     </dl>
   ) : null;
 
-/** A count that never lets illustrative seed figures pass as readers. Every split quoted in a sentence uses one of these two. */
-type Counted = { total: number; seed: number };
-const illustrative = (s: Counted) => (s.seed === s.total ? 'all' : s.seed.toLocaleString('en-GB'));
-export const outOf = (s: Counted) => `${s.total.toLocaleString('en-GB')}${s.seed ? ` (${illustrative(s)} illustrative)` : ''}`;
-export const readersOf = (s: Counted) => `${s.total.toLocaleString('en-GB')} first-time readers${s.seed ? `, ${illustrative(s)} of them illustrative` : ''}`;
+/** Where one choice stands among real readers' first choices. */
+export interface Standing {
+  same: number;
+  most: number;
+  total: number;
+  share: number;
+}
+export function standing(choices: Pick<Choice, 'id'>[], id: string, split: Split): Standing {
+  const at = choices.findIndex((c) => c.id === id);
+  return { same: split.byChoice.get(id) ?? 0, most: Math.max(0, ...split.byChoice.values()), total: split.total, share: shares(choices, split)[at] ?? 0 };
+}
+/** A split in words: '37% of 219 readers', or the plain count while there are too few for a percentage to be fair. */
+export const readersWho = (s: Pick<Standing, 'same' | 'total' | 'share'>) =>
+  `${s.total >= ENOUGH ? `${s.share}%` : s.same.toLocaleString('en-GB')} of ${plural(s.total, 'reader')}`;
 
-/** A leading share, such as '37% of 219 (180 illustrative)'. */
-export const shareOf = (s: Counted & { topShare: number }) => `${Math.round(s.topShare * 100)}% of ${outOf(s)}`;
+/** Said only when there are enough readers for it to mean something. */
+export function callout(s: Standing): string | null {
+  if (s.total < ENOUGH) return null;
+  if (s.share <= 25) return `You took the rare path — ${s.share}% chose this.`;
+  return s.share > 50 ? `You moved with the majority — ${s.share}%.` : null;
+}
 
-/** Sample size, with any illustrative seed figures counted out in full. */
 const SampleSize = ({ split }: { split: Split }) => (
   <p class="n">
-    Based on {split.total.toLocaleString('en-GB')} first {split.total === 1 ? 'choice' : 'choices'}
-    {split.seed > 0 && `, ${split.seed.toLocaleString('en-GB')} of them illustrative`}
+    n = {split.total.toLocaleString('en-GB')}, first visits only.
+    {split.total < ENOUGH && ` We show percentages once ${ENOUGH} readers have chosen.`}
   </p>
 );
 
@@ -96,6 +109,7 @@ export function shares(choices: Pick<Choice, 'id'>[], split: Split): number[] {
 /** Choices after the reader has committed: the same list, now carrying the splits. */
 export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; split: Split; showRecord?: boolean }) => {
   const pct = shares(p.choices, p.split);
+  const enough = p.split.total >= ENOUGH;
   return (
     <div class="splits">
       <ol class="choices">
@@ -111,7 +125,7 @@ export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; 
                   {!mine && c.id === p.first && <span class="tag">Your first choice</span>}
                   {p.showRecord && c.onRecord && <span class="tag">What really happened</span>}
                 </span>
-                <span class="pct">{pct[i]}%</span>
+                <span class="pct">{enough ? `${pct[i]}%` : (p.split.byChoice.get(c.id) ?? 0)}</span>
               </div>
               <span class={`bar-line w-${pct[i]}`} aria-hidden="true"></span>
             </li>
@@ -199,6 +213,11 @@ export const CopyText = ({ text }: { text: string }) => (
     <textarea readonly rows={4} aria-label="Plain text to share">{text}</textarea>
     <button type="button" class="btn" data-copy data-js>Copy text</button>
   </Panel>
+);
+
+/** Time left until the next story. Without scripts it simply says when. */
+export const Countdown = ({ until }: { until: number }) => (
+  <p class="countdown" role="timer" data-until={until}>Next Crossroads <time data-clock datetime={new Date(until).toISOString()}>at midnight, UK time</time></p>
 );
 
 export const Problems = ({ errors }: { errors: string[] }) =>

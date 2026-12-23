@@ -121,7 +121,7 @@ describe('every page', () => {
 describe('the front page', () => {
   it('is one screen with nothing under it', async () => {
     const html = await new Browser().text('/');
-    for (const text of ['What would you have done?', 'Start reading', 'Free to read. No account needed.', 'data-art', 'class="starter"']) expect(html).toContain(text);
+    for (const text of ['What would you have done?', 'Start reading', '<p class="meta">Edition #', 'data-art', 'class="starter"']) expect(html).toContain(text);
     for (const text of ['<footer', 'class="links"', 'class="entries', 'data-swap', '<h2 class="eyebrow']) expect(html).not.toContain(text);
     expect(env.TEST_CSS).toMatch(/\.starter \{ height: 100dvh; max-height: 100dvh; min-height: 0; overflow: hidden; \}/);
   });

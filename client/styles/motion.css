@@ -8,6 +8,7 @@
   @keyframes fade-out { to { opacity: 0; } }
   @keyframes draw { from { transform: scaleX(0); } }
   @keyframes advance { from { transform: scaleX(calc(var(--w) * 0.6)); } }
+  @keyframes settle { from { transform: translateX(50%); } }
   @keyframes slide { from { transform: translateX(3rem); opacity: 0; } }
   @keyframes slide-out { to { transform: translateX(3rem); opacity: 0; } }
 
@@ -37,7 +38,20 @@
     .splits li:nth-child(2) .bar-line::before { animation-delay: 190ms; }
     .splits li:nth-child(3) .bar-line::before { animation-delay: 260ms; }
     .splits li:nth-child(4) .bar-line::before { animation-delay: 330ms; }
-    .outcome, .outcome ~ * { animation: rise 600ms var(--calm) 160ms backwards; }
+
+    /* The reveal has two beats. The choice settles and the numbers move; then what happened, and then everybody else. */
+    .locked .choice { transition: opacity var(--quick), transform var(--quick); }
+    .locked [aria-busy='true'], .fresh .taken { view-transition-name: chosen; }
+    ::view-transition-group(chosen) { animation-duration: 420ms; animation-timing-function: var(--calm); }
+    .fresh .state s, .fresh .state s ~ [aria-hidden] { animation: fade 400ms var(--calm) 200ms backwards; }
+    .fresh .changed .now { display: inline-block; animation: rise 600ms var(--calm) 380ms backwards; }
+    .fresh .outcome { animation: rise 600ms var(--calm) 520ms backwards; }
+    .fresh .crowd { animation: rise 600ms var(--calm) 760ms backwards; }
+    .fresh .crowd .bar-line::before { animation-delay: 900ms; }
+    .fresh .remark { animation: rise 600ms var(--calm) 1300ms backwards; }
+    .fresh .crowd ~ :not(.answered) { animation: rise 600ms var(--calm) 960ms backwards; }
+    .answered > * { animation: rise 420ms var(--calm); }
+    .axis.set::after { animation: settle 850ms var(--calm) 120ms backwards; }
 
     /* Further down a page, things appear as they are reached. The script adds these classes, and only out of sight. */
     .veiled { opacity: 0; transform: translateY(12px); }

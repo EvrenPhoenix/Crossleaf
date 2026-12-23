@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listeningStick } from '../seed/content/listening-stick';
-import { applyEffects, decodePath, describeCondition, diffState, encodePath, formatValue, initialState, isOpen, meets, replay, stepsAhead } from '../src/lib/engine';
+import { applyEffects, decodePath, describeCondition, diffState, formatValue, initialState, isOpen, meets, replay, stepsAhead } from '../src/lib/engine';
 import { type PassageDoc, type StateVar, stateVarSchema } from '../src/lib/schema';
 
 const vars: StateVar[] = [
@@ -94,9 +94,8 @@ describe('replay', () => {
     loop.junctions[5]!.choices[0]!.ending = false;
     expect(stepsAhead(loop, loop.start)).toBe(6);
   });
-  it('round-trips a path through its public code', () => {
+  it('reads a path from a shared link, and nothing else', () => {
     const r = replay(doc, ['ls-1-a', 'ls-2-b', 'ls-3-b']);
-    expect(encodePath(r)).toBe('1-2-2');
     expect(decodePath(doc, '1-2-2')?.path).toEqual(r.path);
     expect(decodePath(doc, '9-9')).toBeNull();
     expect(decodePath(doc, '1;drop')).toBeNull();

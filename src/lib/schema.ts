@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LEANS } from './labels';
 
 /** Shapes shared by the database layer, the composer in the browser, the seed script and exports. All refuse unknown fields. */
 
@@ -69,6 +70,11 @@ export const choiceSchema = z.strictObject({
   onRecord: z.boolean().default(false),
   effects: z.array(effectSchema).max(5).default([]),
   requires: z.array(conditionSchema).max(3).default([]),
+  leans: z
+    .array(z.enum(LEANS.flat()))
+    .max(2)
+    .refine((x) => LEANS.every((pair) => x.filter((l) => (pair as readonly string[]).includes(l)).length < 2), 'Choose one side of each pair')
+    .default([]),
 });
 export type Choice = z.infer<typeof choiceSchema>;
 

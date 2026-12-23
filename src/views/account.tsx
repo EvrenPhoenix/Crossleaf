@@ -1,9 +1,11 @@
+import type { Ledger } from '../db/ledger';
 import type { Child } from 'hono/jsx';
 import type { Passkey } from '../auth/provider';
 import type { ActiveSession } from '../auth/sessions';
 import type { User } from '../db/users';
 import { formatDate, plural } from '../lib/text';
 import { USERNAME } from '../lib/username';
+import { Profile } from './ledger';
 import { Field, Notice, Panel, Problems } from './parts';
 
 /** Buttons stay disabled until client/auth.ts is running, since a passkey cannot be used without it. */
@@ -107,6 +109,7 @@ export const AccountView = (p: {
   error?: string;
   notice?: string;
   canClaim: boolean;
+  ledger: Ledger;
 }) => {
   const { user } = p;
   return (
@@ -124,6 +127,11 @@ export const AccountView = (p: {
         {!p.recoveryKey?.confirmed && (
           <p class="notice">You have not confirmed that you saved your recovery key. If you do not have it, <a href="#recovery-key">create a new one</a> below.</p>
         )}
+        <section class="profile">
+          <h2>Your Instinct Profile</h2>
+          <Profile ledger={p.ledger} />
+          <p class="hint">Only you can see this. <a href="/ledger" data-drawer>See how it works</a></p>
+        </section>
         <div class="panels">
         <Panel title="Profile" note={user.name}>
           <form method="post" action="/account/profile">

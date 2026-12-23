@@ -73,6 +73,7 @@ export interface ChoiceRow {
   on_record: number;
   effects: string;
   requires: string;
+  leans: string;
 }
 
 export const toChoice = (c: ChoiceRow): Choice => ({
@@ -84,6 +85,7 @@ export const toChoice = (c: ChoiceRow): Choice => ({
   onRecord: !!c.on_record,
   effects: json(c.effects, []),
   requires: json(c.requires, []),
+  leans: json(c.leans, []),
 });
 
 async function load(db: DB, column: 'slug' | 'id', value: string): Promise<PassageRecord | null> {
@@ -293,14 +295,14 @@ export async function savePassage(db: DB, id: string, doc: PassageDoc): Promise<
 export const upsertChoice = (db: DB, junctionId: string, c: Partial<Choice> & Pick<Choice, 'id' | 'label' | 'outcome'>, position: number) =>
   db
     .prepare(
-      `INSERT INTO choices (id, junction_id, position, label, outcome, next_id, ending, on_record, effects, requires)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+      `INSERT INTO choices (id, junction_id, position, label, outcome, next_id, ending, on_record, effects, requires, leans)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
        ON CONFLICT (id) DO UPDATE SET junction_id = ?2, position = ?3, label = ?4, outcome = ?5, next_id = ?6,
-         ending = ?7, on_record = ?8, effects = ?9, requires = ?10`,
+         ending = ?7, on_record = ?8, effects = ?9, requires = ?10, leans = ?11`,
     )
     .bind(
       c.id, junctionId, position, c.label, c.outcome, c.ending ? null : (c.next ?? null), c.ending ? 1 : 0, c.onRecord ? 1 : 0,
-      JSON.stringify(c.effects ?? []), JSON.stringify(c.requires ?? []),
+      JSON.stringify(c.effects ?? []), JSON.stringify(c.requires ?? []), JSON.stringify(c.leans ?? []),
     );
 
 /** Adds an edge only if both ends exist, so a stale link is dropped instead of failing the save. */

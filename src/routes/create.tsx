@@ -291,7 +291,7 @@ create.get('/create/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
 /** A new Passage opens with one step and two empty choices, so there is always somewhere to begin. */
 function starterPassage(title: string): PassageDoc {
   const start = `jn_${randomId()}`;
-  const choice = () => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [] });
+  const choice = () => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [], leans: [] });
   return {
     title, standfirst: '', pillar: 'trades', domain: '', setting: '', stamp: 'SCENARIO', aiDisclosure: 'human-written', state: [], start, citations: [],
     junctions: [{ id: start, title: '', body: '', choices: [choice(), choice()], links: [] }],

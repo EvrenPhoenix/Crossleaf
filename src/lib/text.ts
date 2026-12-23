@@ -58,6 +58,9 @@ export function excerpt(md: string, max = 180): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20)).replace(/[,;:.\s]+$/, '')}…`;
 }
 
+/** The opening words of a story: its first paragraph, which is where the tension is. */
+export const openingLine = (md: string) => excerpt(md.trim().split(/\n\s*\n/)[0] ?? '', 110);
+
 export const stripMarkdown = (md: string) =>
   md
     .replace(/\[\^\d+\]/g, '')

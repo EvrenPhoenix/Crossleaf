@@ -46,5 +46,16 @@ export const notify = (db: DB, userId: string, kind: 'fork' | 'published' | 'ret
     .bind(`nt_${randomId()}`, userId, kind, subjectId, message, href, Date.now())
     .run();
 
+/** Tells everyone who follows a Passage about a new Fork, except the two people who hear about it anyway. */
+export const notifyFollowers = (db: DB, passageId: string, forkId: string, message: string, href: string, except: string[]) =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO notifications (id, user_id, kind, subject_id, message, href, created_at)
+       SELECT 'nt_' || lower(hex(randomblob(10))), u.id, 'fork', ?2, ?3, ?4, ?5 FROM follows f JOIN users u ON f.reader_key = 'u:' || u.id
+       WHERE f.passage_id = ?1 AND u.id NOT IN (SELECT value FROM json_each(?6))`,
+    )
+    .bind(passageId, forkId, message, href, Date.now(), JSON.stringify(except))
+    .run();
+
 export const markNoticesRead = (db: DB, userId: string) =>
   db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL`).bind(Date.now(), userId).run();
