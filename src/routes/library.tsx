@@ -30,8 +30,8 @@ library.get('/library', async (c) => {
   const ids = (type: string) => saved.filter((s) => s.type === type).map((s) => s.id);
   const [passages, cards] = await Promise.all([passagesByIds(db, ids('passage')), cardsByIds(db, ids('junction'))]);
   const drafts = [
-    ...written.map((p) => ({ href: `/studio/passage/${p.id}`, title: p.title, status: `Passage, ${p.status}`, updatedAt: p.updatedAt })),
-    ...myForks.map((f) => ({ href: `/studio/fork/${f.id}`, title: f.title, status: `Fork, ${f.status}`, updatedAt: f.updatedAt })),
+    ...written.map((p) => ({ href: `/create/passage/${p.id}`, title: p.title, status: `Passage, ${p.status}`, updatedAt: p.updatedAt })),
+    ...myForks.map((f) => ({ href: `/create/fork/${f.id}`, title: f.title, status: `Fork, ${f.status}`, updatedAt: f.updatedAt })),
   ];
   return page(
     c,

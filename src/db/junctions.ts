@@ -41,7 +41,7 @@ interface CardRow {
   author_handle: string;
   author_name: string;
 }
-export const toCard = (r: CardRow): Card => ({
+const toCard = (r: CardRow): Card => ({
   id: r.id,
   kind: r.kind,
   title: r.title,

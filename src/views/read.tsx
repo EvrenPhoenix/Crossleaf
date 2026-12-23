@@ -12,14 +12,14 @@ import { AiTool } from './ai';
 import { Byline, Connections, CopyText, EDGE_LABEL, outOf, Panel, PassageRow, placeOf, Prose, Provenance, Sources, Splits, StampMark, StateList } from './parts';
 
 /** Choices before the reader has committed: real buttons in a real form, so they work without scripts. */
-export const ChoiceForm = (p: {
+const ChoiceForm = (p: {
   action: string;
   choices: Choice[];
   vars?: StateVar[];
   state?: State;
   hidden: Record<string, string>;
 }) => (
-  <form method="post" action={p.action} data-swap class="choose">
+  <form method="post" action={p.action} data-swap>
     {Object.entries(p.hidden).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
     <ol class="choices">
       {p.choices.map((c, i) => {
@@ -41,19 +41,21 @@ export const ChoiceForm = (p: {
 );
 
 /** What this step is called on the page, or nothing when its title only repeats the text below it. */
-const StepHeading = ({ junction: j, focus }: { junction: Pick<JunctionDoc, 'title' | 'body'>; focus?: boolean }) => (
-  <h1 class={isAutoTitle(j.title, j.body) ? 'sr' : undefined} tabindex={focus ? -1 : undefined} data-focus={focus}>{j.title || 'Untitled step'}</h1>
-);
+const StepHeading = ({ junction: j, focus, under }: { junction: Pick<JunctionDoc, 'title' | 'body'>; focus?: boolean; under?: boolean }) => {
+  const Tag = under ? 'h2' : 'h1';
+  const hidden = isAutoTitle(j.title, j.body) ? 'sr' : undefined;
+  return <Tag class={hidden} tabindex={focus ? -1 : undefined} data-focus={focus}>{j.title || 'Untitled step'}</Tag>;
+};
 
 /** The line above a step's title: the story it belongs to. */
 const StoryLine = ({ passage: p }: { passage: PassageRecord }) => <p class="eyebrow"><a href={`/p/${p.slug}`}>{p.doc.title || 'Untitled story'}</a></p>;
 
 /** Shown to the author while they play through their own draft. */
-export const PreviewBar = ({ passage: p }: { passage: PassageRecord }) =>
+const PreviewBar = ({ passage: p }: { passage: PassageRecord }) =>
   p.status === 'published' ? null : (
     <p class="preview-bar">
       <span>Preview. Your choices here are not counted.</span>
-      <a href={`/studio/passage/${p.id}`}>Back to writing</a>
+      <a href={`/create/passage/${p.id}`}>Back to writing</a>
     </p>
   );
 
@@ -61,7 +63,7 @@ export const PreviewBar = ({ passage: p }: { passage: PassageRecord }) =>
  * The strip above a step: the type of story and how far in the reader is. It opens to show the path. The total is the
  * longest way the story can still go from here, so it may fall when a choice leads to a shorter ending.
  */
-export const Trail = (p: { passage: PassageRecord; walk: Replay; step?: number }) => {
+const Trail = (p: { passage: PassageRecord; walk: Replay; step?: number }) => {
   const { slug, doc, isSeed } = p.passage;
   const here = p.walk.steps.length + 1;
   const total = p.walk.steps.length + stepsAhead(doc, p.walk.current?.id);
@@ -98,6 +100,11 @@ export const Trail = (p: { passage: PassageRecord; walk: Replay; step?: number }
   );
 };
 
+/** The day's date, above the title of the day's story. */
+const TodayLine = ({ date }: { date: string }) => (
+  <p class="eyebrow">Today’s Crossroads<span class="dot-between" aria-hidden="true">·</span><time>{date}</time></p>
+);
+
 const ask = (stamp: Stamp) => (stamp === 'DOCUMENTED' ? 'What would you have done?' : 'What do you do?');
 
 export const DecideView = (p: {
@@ -108,6 +115,8 @@ export const DecideView = (p: {
   ai: AiCapability;
   signedIn: boolean;
   glossary?: Answer<unknown>;
+  /** Set on the day's own page, where the story's title comes first. */
+  today?: { date: string; minutes: number };
 }) => {
   const { doc, slug } = p.passage;
   const step = p.walk.steps.length + 1;
@@ -116,8 +125,18 @@ export const DecideView = (p: {
     <article class="column read arrive">
       <PreviewBar passage={p.passage} />
       <Trail passage={p.passage} walk={p.walk} step={step} />
-      <StoryLine passage={p.passage} />
-      <StepHeading junction={p.junction} focus />
+      {p.today ? (
+        <header class="cover">
+          <TodayLine date={p.today.date} />
+          <h1 tabindex={-1} data-focus>{doc.title}</h1>
+          {step === 1 && <p class="standfirst">{doc.standfirst}</p>}
+          <p class="meta cues">
+            <span>By <Byline author={p.passage.author} /></span>
+            <span>{p.today.minutes} minutes</span>
+          </p>
+        </header>
+      ) : <StoryLine passage={p.passage} />}
+      <StepHeading junction={p.junction} focus={!p.today} under={!!p.today} />
       <Prose md={p.junction.body} citations={doc.citations.length} />
       <StateList vars={doc.state} state={p.walk.state} />
       {closing ? (
@@ -211,7 +230,7 @@ export const CoverView = (p: { passage: PassageRecord; summary: PassageSummary; 
   const started = walk.steps.length > 0;
   const opening = `/p/${passage.slug}/${walk.finished ? 'end' : walk.steps.length + 1}`;
   return (
-    <article class="column cover-page">
+    <article class="column">
       {p.preview && <PreviewBar passage={passage} />}
       <div class="cover">
           {(doc.setting || doc.domain) && <p class="eyebrow">{doc.setting || doc.domain}</p>}
@@ -254,7 +273,7 @@ export const CoverView = (p: { passage: PassageRecord; summary: PassageSummary; 
   );
 };
 
-export const SaveButton = ({ type, id, saved }: { type: 'passage' | 'junction'; id: string; saved: boolean }) => (
+const SaveButton = ({ type, id, saved }: { type: 'passage' | 'junction'; id: string; saved: boolean }) => (
   <form method="post" action="/library/save">
     <input type="hidden" name="type" value={type} />
     <input type="hidden" name="id" value={id} />
@@ -270,7 +289,7 @@ export interface PathRow {
   seed: number;
   same: boolean;
 }
-export const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; record: boolean; own: boolean }) => (
+const PathList = ({ rows, slug, record, own }: { rows: PathRow[]; slug: string; record: boolean; own: boolean }) => (
   <ol class="path">
     {rows.map((r) => {
       const { junction, choice } = r.step;
@@ -299,7 +318,6 @@ export const EndView = (p: {
   walk: Replay;
   rows: PathRow[];
   run: Run;
-  code: string;
   share: string;
   next: PassageSummary | null;
   links: Backlink[];
@@ -352,7 +370,7 @@ export const EndView = (p: {
 };
 
 /** Somebody else's path, opened from a shared link. */
-export const SharedPathView = (p: { passage: PassageRecord; rows: PathRow[]; finished: boolean }) => (
+export const SharedPathView = (p: { passage: PassageRecord; rows: PathRow[] }) => (
   <article class="column read">
     <h1>One path through {p.passage.doc.title}</h1>
     <p class="standfirst">{p.passage.doc.standfirst}</p>
@@ -388,7 +406,7 @@ export const JunctionPage = (p: {
       {card.status !== 'published' && (
         <p class="preview-bar">
           <span>Preview. This is not public yet.</span>
-          {p.mine && fork && <a href={`/studio/fork/${card.id}`}>Back to writing</a>}
+          {p.mine && fork && <a href={`/create/fork/${card.id}`}>Back to writing</a>}
         </p>
       )}
       <div class="strip"><p>
@@ -435,7 +453,7 @@ export const JunctionPage = (p: {
       <div class="onward">
         {!fork && <a class="btn" href={`/p/${card.passage!.slug}`}>Read the whole story</a>}
         <SaveButton type="junction" id={card.id} saved={p.saved} />
-        {p.mine && fork && <a class="quiet" href={`/studio/fork/${card.id}`}>Edit or export</a>}
+        {p.mine && fork && <a class="quiet" href={`/create/fork/${card.id}`}>Edit or export</a>}
       </div>
       <Provenance stamp={card.stamp} disclosure={card.aiDisclosure} isSeed={card.isSeed} />
       <div class="panels">
@@ -455,88 +473,41 @@ export const JunctionPage = (p: {
   );
 };
 
-/**
- * The front page answers three questions in order: what this is, what to press and what it is like. The last is
- * answered with the real thing: the first step of today's story, ready to be decided on the spot.
- */
-export const HomeView = (p: {
-  now: number;
-  today: PassageRecord | null;
-  summary: PassageSummary | null;
-  walk: Replay | null;
-  others: PassageSummary[];
-}) => {
-  const { today, walk, summary } = p;
-  const steps = walk?.steps.length ?? 0;
-  const here = walk && !walk.finished ? walk.current : null;
-  const begin = today && here ? `/p/${today.slug}/${steps + 1}` : p.others[0] ? `/p/${p.others[0].slug}` : '/explore';
-  return (
-    <div class="shell home">
-      <section class="hero">
-        <div class="hero-text">
-          <h1>What would you have done?</h1>
-          <p class="lead">Short stories that stop at a hard decision. You choose, then see what happened and what others did.</p>
-          <div class="row">
-            <a class="btn primary" href={begin}>{here && steps ? 'Carry on reading' : 'Start reading'}</a>
-            <a class="btn" href="/studio">Create</a>
-          </div>
-          <p class="meta">Free to read. No account needed.</p>
-        </div>
-        <figure class="plate">
-          <div class="mount"><div class="frame"><canvas data-art="hero" width={264} height={204} role="img" aria-label="A bay under a full moon. A road divides at a signpost. One way goes down to a harbour village, and the other climbs a headland to a tower with its lamp lit. A person with a lantern has stopped where the roads part."></canvas></div></div>
-          <button type="button" class="quiet" data-motion hidden>Pause motion</button>
-        </figure>
-      </section>
+/** The day's story, once this reader has been to the end of it. */
+export const TodayDoneView = (p: { date: string; passage: PassageRecord; others: PassageSummary[] }) => (
+  <article class="column read">
+    <header class="cover">
+      <TodayLine date={p.date} />
+      <h1 tabindex={-1} data-focus>{p.passage.doc.title}</h1>
+      <p class="standfirst">You have finished today’s story.{p.others.length > 0 && ' There will be a different one tomorrow.'}</p>
+      <div class="onward"><a class="btn primary" href={`/p/${p.passage.slug}/end`} data-next>See your path</a></div>
+    </header>
+    {p.others.length > 0 && (
+      <>
+        <h2>More to read</h2>
+        <ul class="entries">{p.others.map((s) => <PassageRow p={s} />)}</ul>
+      </>
+    )}
+  </article>
+);
 
-      <section class="today" id="today" aria-labelledby="today-title" data-draw>
-        {today && summary && walk ? (
-          <div class="today-body">
-            <div class="today-story" data-reveal>
-              <h2 class="eyebrow" id="today-title">Today’s Crossroads<span class="dot-between" aria-hidden="true">·</span><time>{formatDate(p.now)}</time></h2>
-              <h3><a href={`/p/${today.slug}`}>{today.doc.title}</a></h3>
-              <p class="meta cues">
-                <StampMark stamp={today.doc.stamp} isSeed={today.isSeed} />
-                <span>{minutes(summary)} minutes</span>
-                {here && <span>Step {steps + 1} of {steps + stepsAhead(today.doc, here.id)}</span>}
-              </p>
-              {here && !steps ? <Prose md={here.body} citations={0} /> : <p class="standfirst">{today.doc.standfirst}</p>}
-            </div>
-            <div class="today-step" data-reveal>
-              {here && !steps ? (
-                <>
-                  <h4>{ask(today.doc.stamp)}</h4>
-                  <ChoiceForm action={`/p/${today.slug}/choose`} choices={here.choices} vars={today.doc.state} state={walk.state} hidden={{ step: '1' }} />
-                </>
-              ) : here ? (
-                <>
-                  <h4>You are at step {steps + 1}</h4>
-                  <a class="btn" href={begin}>Carry on</a>
-                </>
-              ) : (
-                <>
-                  <h4>You have finished this story</h4>
-                  <a class="btn" href={`/p/${today.slug}/end`}>See your path</a>
-                </>
-              )}
-            </div>
-          </div>
-        ) : (
-          <>
-            <h2 class="eyebrow" id="today-title">Today’s Crossroads</h2>
-            <p>There are no stories yet. <a href="/studio">Write the first one</a>.</p>
-          </>
-        )}
-      </section>
-
-      {p.others.length > 0 && (
-        <section class="index" aria-labelledby="more-title" data-draw>
-          <div class="index-head" data-reveal>
-            <h2 id="more-title">More to read</h2>
-            <a href="/explore">See all stories</a>
-          </div>
-          <ul class="entries two">{p.others.map((s) => <PassageRow p={s} />)}</ul>
-        </section>
-      )}
+/** The Starter page: a question, one line about the site, two buttons and a picture. It always fits on one screen. */
+export const StarterView = () => (
+  <div class="opening shell">
+    <div class="opening-text">
+      <h1>What would you have done?</h1>
+      <p class="lead">Read a short story, make the hard choice, then see what others did.</p>
+      <div class="opening-actions">
+        <a class="btn primary" href="/today">Start reading</a>
+        <a class="btn" href="/create">Create</a>
+      </div>
+      <p class="meta">Free to read. No account needed.</p>
     </div>
-  );
-};
+    <figure class="plate">
+      <div class="frame">
+        <canvas data-art role="img" aria-label="A bay under a full moon. A road divides at a signpost. One way goes down to a harbour village, and the other climbs a headland to a tower with its lamp lit. A person with a lantern has stopped where the roads part."></canvas>
+        <button type="button" class="still" data-motion hidden><span>Pause motion</span></button>
+      </div>
+    </figure>
+  </div>
+);

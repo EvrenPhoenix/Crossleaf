@@ -37,7 +37,6 @@ If there is nothing worth saying, return empty lists. Do not pad.`;
 /** Which numbered web results a statement rests on. */
 export const webRefs = z.array(z.number().int()).describe('Numbers of the web results this rests on, or an empty list');
 
-export { material } from './material';
 
 const DROP = new Set(['$schema', 'minLength', 'maxLength', 'pattern', 'format', 'minimum', 'maximum', 'minItems', 'maxItems', 'default']);
 /** Converts to the subset of JSON Schema that every provider's strict mode accepts. */

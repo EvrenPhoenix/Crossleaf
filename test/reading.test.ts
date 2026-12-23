@@ -44,7 +44,7 @@ describe('first-visit splits', () => {
 
   it('sets no cookie for somebody who only reads', async () => {
     const b = new Browser();
-    for (const path of ['/', `/p/${SLUG}`, `/p/${SLUG}/1`, '/j/ls-1', '/explore', '/charter']) {
+    for (const path of ['/', '/today', `/p/${SLUG}`, `/p/${SLUG}/1`, '/j/ls-1', '/explore', '/charter']) {
       await b.get(path);
       expect(b.setCookies).toEqual([]);
     }

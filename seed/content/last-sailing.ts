@@ -23,17 +23,22 @@ export const lastSailing = passage({
       id: 'sc-1',
       title: 'The new price',
       body: `The ferry company’s letter is two pages long and very polite. From April, the evening ferry will cost the
-        council £140,000 a year. Now it costs £85,000. New rules on rest mean that the boat needs a second crew.
+        council £140,000 a year.
 
-        The clerk has added some numbers. The evening boat carries nine passengers on an average night. In February it
-        carried four. That is about £43 for each person, each way. This council has just stopped cutting the grass in the
-        cemetery to save money.
+        Now it costs £85,000. New rules on rest mean that the boat needs a second crew.
 
-        The clerk is new and good at her job. But she does not know what everyone else at the table knows: who the nine
-        people are.
+        The clerk has added some numbers. The evening boat carries nine passengers on an average night.
 
-        Two work late at the hospital on the mainland. One visits his wife in a care home. Several are children who stay
-        for orchestra or football. Only six hundred people live here. An average is really a list of names.
+        In February it carried four. That is about £43 for each person, each way. This council has just stopped
+        cutting the grass in the cemetery to save money.
+
+        The clerk is new and good at her job. But she does not know what everyone else at the table knows: who
+        the nine people are.
+
+        Two work late at the hospital on the mainland. One visits his wife in a care home.
+
+        Several are children who stay for orchestra or football. Only six hundred people live here. An average
+        is really a list of names.
 
         You have £120,000 in savings. It is meant for the pier.`,
       options: [
@@ -67,19 +72,23 @@ export const lastSailing = passage({
     {
       id: 'sc-2',
       title: 'Nine passengers',
-      body: `Two hundred people come to the school hall. That is a third of the island. They sit on the children’s small
-        chairs with their knees up.
+      body: `Two hundred people come to the school hall. That is a third of the island. They sit on the children’s
+        small chairs with their knees up.
 
-        A farmer says what others have been saying in the shop. The day boat brings his feed and takes his lambs. It pays
-        for itself. He is tired of paying for other people’s orchestra lessons. Some people clap.
+        A farmer says what others have been saying in the shop.
 
-        Then a nurse stands up in her uniform, because she is going straight to work. She says that if the evening boat
-        stops, she will move to the mainland and take her two boys with her. She is not angry. She is just telling you.
+        The day boat brings his feed and takes his lambs. It pays for itself. He is tired of paying for other
+        people’s orchestra lessons. Some people clap.
+
+        Then a nurse stands up in her uniform, because she is going straight to work.
+
+        She says that if the evening boat stops, she will move to the mainland and take her two boys with her.
+        She is not angry. She is just telling you.
 
         The school has thirty-one pupils. If it has fewer than twenty-five, it loses a teacher.
 
-        Someone asks for a vote now, with raised hands. You are leading the meeting, so you decide. A vote would give a
-        clear answer. But the nurse’s neighbours would be voting about her, in front of her.`,
+        Someone asks for a vote now, with raised hands. You are leading the meeting, so you decide. A vote would
+        give a clear answer. But the nurse’s neighbours would be voting about her, in front of her.`,
       options: [
         {
           label: 'Hold the vote tonight, with raised hands',
@@ -111,25 +120,28 @@ export const lastSailing = passage({
       id: 'sc-3',
       title: 'The other boat',
       body: `A man who runs wildlife trips in summer makes you an offer. He will carry evening passengers in his small
-        boat, when they ask, for £45,000 a year. It has twelve seats and a warm cabin. If nobody books, he does not sail
-        and you do not pay.
+        boat, when they ask, for £45,000 a year.
 
-        He is honest about the problems. His boat stops when the wind reaches force five. The ferry can sail up to force
-        seven. Last winter, the wind was between those two on forty-one evenings.
+        It has twelve seats and a warm cabin. If nobody books, he does not sail and you do not pay.
 
-        There is no ramp. Someone would have to lift a wheelchair on board, and he does not want to do that in the dark.
-        He has one engine and one licence, and no one to replace him.
+        He is honest about the problems. His boat stops when the wind reaches force five. The ferry can sail up
+        to force seven. Last winter, the wind was between those two on forty-one evenings.
 
-        The ferry company will not wait while you try this. If you stop the evening ferry, it will take a year to get it
-        back.
+        There is no ramp. Someone would have to lift a wheelchair on board, and he does not want to do that in
+        the dark. He has one engine and one licence, and no one to replace him.
 
-        The man who visits his wife walks with two sticks. He says he could manage the step if someone gave him an arm.`,
+        The ferry company will not wait while you try this. If you stop the evening ferry, it will take a year
+        to get it back.
+
+        The man who visits his wife walks with two sticks. He says he could manage the step if someone gave him
+        an arm.`,
       options: [
         {
           label: 'Take the small boat, and give up the evening ferry',
-          outcome: `For six weeks it is better than the ferry. It leaves when people are ready, and he knows everyone’s
-            name. Then winter comes, and people start every plan with the weather forecast. The ferry will still come for
-            a large group, but you have to pay.`,
+          outcome: `For six weeks it is better than the ferry. It leaves when people are ready, and he knows
+            everyone’s name. Then winter comes, and people start every plan with the weather forecast.
+
+            The ferry will still come for a large group, but you have to pay.`,
           to: 'sc-4',
           split: 57,
           change: { evening: 'Launch', reserve: 20 },
@@ -157,18 +169,20 @@ export const lastSailing = passage({
       title: 'Force six',
       body: `It is a Thursday in December. You are washing the dishes when the phone rings.
 
-        Fourteen children and a teacher are waiting on the mainland after a concert. The wind has become strong faster
-        than anyone expected. Tonight’s captain says it is right at the limit. He can sail in the next twenty minutes, or
-        not at all.
+        Fourteen children and a teacher are waiting on the mainland after a concert. The wind has become strong
+        faster than anyone expected.
 
-        He is not asking for permission. By law, only the captain decides if a boat sails, and nobody would respect you
-        for trying to decide for him. He has called because fifteen people will need a hotel, and only you can approve the
-        money tonight.
+        Tonight’s captain says it is right at the limit. He can sail in the next twenty minutes, or not at all.
+
+        He is not asking for permission. By law, only the captain decides if a boat sails, and nobody would
+        respect you for trying to decide for him.
+
+        He has called because fifteen people will need a hotel, and only you can approve the money tonight.
 
         He does not seem to know who is waiting. He says ‘a group’.
 
-        The teacher has told you that one of the younger children is crying. Parents keep calling her to ask if the boat
-        is coming.
+        The teacher has told you that one of the younger children is crying. Parents keep calling her to ask if
+        the boat is coming.
 
         Anything you tell him will be true. He will also be thinking about it when he looks at the water.`,
       options: [
@@ -202,18 +216,22 @@ export const lastSailing = passage({
     {
       id: 'sc-5',
       title: 'The spring numbers',
-      body: `In April the clerk brings new numbers. She has learned a lot over the winter, and this time there are fewer
-        averages.
+      body: `In April the clerk brings new numbers. She has learned a lot over the winter, and this time there are
+        fewer averages.
 
-        Two families have left and one has arrived. Nobody can prove that the boat was the reason. One couple separated,
-        and the other family had always planned to go. The school is closer to losing its teacher. The nurse is still
-        here, for now. The pier needs work within three years.
+        Two families have left and one has arrived. Nobody can prove that the boat was the reason. One couple
+        separated, and the other family had always planned to go.
 
-        The ferry company offers two contracts. One is for seven years at a fixed price. The other is for two years at a
-        lower price, with no promises after that.
+        The school is closer to losing its teacher. The nurse is still here, for now. The pier needs work within
+        three years.
 
-        A group of islanders has another idea. They want to buy a used boat, train six local people and run the evening
-        service themselves. It would use most of your savings. If the boat broke, it would be your problem.
+        The ferry company offers two contracts. One is for seven years at a fixed price. The other is for two
+        years at a lower price, with no promises after that.
+
+        A group of islanders has another idea. They want to buy a used boat, train six local people and run the
+        evening service themselves.
+
+        It would use most of your savings. If the boat broke, it would be your problem.
 
         You will not lead this council in seven years. Someone who is fourteen now might.`,
       options: [
@@ -250,21 +268,24 @@ export const lastSailing = passage({
     {
       id: 'sc-6',
       title: 'What the minutes say',
-      body: `The clerk sends you the minutes, the official record of every meeting from October to April. You must approve
-        them before they go into the council’s book.
+      body: `The clerk sends you the minutes, the official record of every meeting from October to April. You must
+        approve them before they go into the council’s book.
 
-        They are correct. They are eleven pages long. A stranger could read them and never learn that anyone was upset.
+        They are correct. They are eleven pages long. A stranger could read them and never learn that anyone was
+        upset.
 
-        They record the proposal and the vote. They mention the nine passengers twice. The nurse is ‘a member of the
-        public’. The night of the concert is one line about money: ‘emergency hotel rooms, £1,870’.
+        They record the proposal and the vote. They mention the nine passengers twice. The nurse is ‘a member of
+        the public’. The night of the concert is one line about money: ‘emergency hotel rooms, £1,870’.
 
-        The book goes back to 1894. When you were new, you looked up the winter when the island lost its steamship. You
-        wanted to know how the council had decided. You found a proposal, a vote and the price of coal.
+        The book goes back to 1894. When you were new, you looked up the winter when the island lost its
+        steamship.
+
+        You wanted to know how the council had decided. You found a proposal, a vote and the price of coal.
 
         One day someone will open this book for the same reason. They will probably have a similar problem.
 
-        The clerk makes a fair point. Minutes record decisions, not feelings. And people can use anything you add against
-        the council.`,
+        The clerk makes a fair point. Minutes record decisions, not feelings. And people can use anything you
+        add against the council.`,
       options: [
         {
           label: 'Approve them as they are',

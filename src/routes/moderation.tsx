@@ -116,11 +116,11 @@ moderation.post('/moderation/:type{passage|junction}/:id', async (c) => {
   if (passage) await setPassageStatus(db, id, status, note);
   else await setForkStatus(db, id, status, note);
 
-  const studioHref = `/studio/${passage ? 'passage' : 'fork'}/${id}`;
+  const draftHref = `/create/${passage ? 'passage' : 'fork'}/${id}`;
   const messages = {
     published: [`‘${target.title}’ has been published.`, target.href],
-    returned: [`‘${target.title}’ has come back with a note.`, studioHref],
-    hidden: [`‘${target.title}’ has been hidden by a moderator.`, studioHref],
+    returned: [`‘${target.title}’ has come back with a note.`, draftHref],
+    hidden: [`‘${target.title}’ has been hidden by a moderator.`, draftHref],
   } as const;
   const [message, href] = messages[status];
   await notify(db, target.author.id, status, id, message, href);

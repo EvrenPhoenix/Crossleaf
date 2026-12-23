@@ -8,7 +8,7 @@ import { sha256 } from '../src/lib/crypto';
 import type { Scope } from '../src/auth/provider';
 import type { PassageDoc } from '../src/lib/schema';
 
-export const ORIGIN = 'https://atlas.test';
+const ORIGIN = 'https://atlas.test';
 
 export async function seed() {
   await env.DB.batch(env.TEST_SEED.map((q) => env.DB.prepare(q)));

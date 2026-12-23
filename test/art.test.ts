@@ -44,9 +44,14 @@ describe('the front page illustration', () => {
   it('has a ramp of the right length for every ink, in every theme', () => {
     for (const [name, ink] of [['land', LAND], ['sky', SKY], ['gold', GOLD]] as const) {
       const ramps = [...env.TEST_TOKENS.matchAll(new RegExp(`--print-${name}: ([^;]+);`, 'g'))];
-      expect(ramps.length).toBe(3);
+      expect(ramps.length).toBe(2);
       for (const [, list] of ramps) expect(list!.split(' ').length, name).toBe(TOP[ink] + 1);
     }
+  });
+
+  it('keeps to eight colours in each theme', () => {
+    const lists = [...env.TEST_TOKENS.matchAll(/--print-(?:land|sky|gold): ([^;]+);/g)].map(([, list]) => list!.split(' '));
+    for (const theme of [lists.slice(0, 3), lists.slice(3)]) expect(new Set(theme.flat()).size).toBeLessThanOrEqual(8);
   });
 
   it('moves a little in the front page scene and never touches the original', () => {
@@ -88,7 +93,7 @@ describe('movement', () => {
 describe('every page', () => {
   it('never offers more than one primary button, and keeps pixel artwork to the front page', async () => {
     const b = new Browser();
-    for (const path of ['/', '/explore', '/explore?q=zzzz', '/p/the-listening-stick', '/p/the-listening-stick/1', '/j/fk_seed_metre', '/library', '/studio', '/sign-in', '/register', '/recover', '/charter', '/nowhere']) {
+    for (const path of ['/', '/today', '/explore', '/explore?q=zzzz', '/p/the-listening-stick', '/p/the-listening-stick/1', '/j/fk_seed_metre', '/library', '/create', '/sign-in', '/register', '/recover', '/charter', '/nowhere']) {
       // The recovery key step takes the place of the form before it, and is hidden until then.
       const html = (await b.text(path)).replace(/<section data-key-panel[\s\S]*?<\/section>/, '');
       expect((html.match(/class="btn primary"/g) ?? []).length, path).toBeLessThanOrEqual(1);
@@ -105,16 +110,50 @@ describe('every page', () => {
     for (const hook of ['data-site', 'data-key-panel', 'data-key-save', 'data-key-check', 'data-availability', 'data-before-key', 'id="live"', 'id="drawer"', 'data-drawer-body', 'data-prefs', 'data-menu']) expect(html, hook).toContain(hook);
   });
 
-  it('lets a visitor decide something real from the front page, without signing in', async () => {
+  it('leads back to the front page from the brand, and marks no page as a dead end', async () => {
     const b = new Browser();
-    const html = await b.text('/');
-    for (const text of ['Start reading', 'Today’s Crossroads', 'data-art="hero"']) expect(html).toContain(text);
-    const [, action] = html.match(/action="(\/p\/[a-z0-9-]+\/choose)"/)!;
+    for (const path of ['/', '/today', '/explore', '/create', '/sign-in', '/p/the-listening-stick/1', '/nowhere']) {
+      expect(await b.text(path), path).toMatch(/<a class="brand" href="\/"/);
+    }
+  });
+});
+
+describe('the front page', () => {
+  it('is one screen with nothing under it', async () => {
+    const html = await new Browser().text('/');
+    for (const text of ['What would you have done?', 'Start reading', 'Free to read. No account needed.', 'data-art', 'class="starter"']) expect(html).toContain(text);
+    for (const text of ['<footer', 'class="links"', 'class="entries', 'data-swap', '<h2 class="eyebrow']) expect(html).not.toContain(text);
+    expect(env.TEST_CSS).toMatch(/\.starter \{ height: 100dvh; max-height: 100dvh; min-height: 0; overflow: hidden; \}/);
+  });
+
+  it('opens straight on to today’s story, where a visitor can choose without signing in', async () => {
+    const b = new Browser();
+    expect(await b.text('/')).toContain('<a class="btn primary" href="/today">');
+    const html = await b.text('/today');
+    expect(html).toContain('Today’s Crossroads');
+    expect(html).toMatch(/<time>\d{1,2} [A-Z][a-z]+ \d{4}<\/time>/);
+    expect(html).toMatch(/Step 1 of \d/);
+    const [, slug] = html.match(/action="\/p\/([a-z0-9-]+)\/choose"/)!;
     const [, choice] = html.match(/name="choice" value="([^"]+)"/)!;
-    const res = await b.post(action!, { step: '1', choice: choice! });
-    expect(res.status).toBe(303);
-    expect(await b.text(res.headers.get('location')!)).toContain('Your choice');
-    // Coming back finds the place again.
-    expect(await b.text('/')).toContain('Carry on reading');
+    const res = await b.post(`/p/${slug}/choose`, { step: '1', choice: choice! });
+    expect(res.headers.get('location')).toBe(`/p/${slug}/1`);
+    expect(await b.text(`/p/${slug}/1`)).toContain('Your choice');
+    // Coming back finds the place again, and the end of the story when there is no step left.
+    expect(await b.text('/today')).toMatch(/Step 2 of \d/);
+    for (let step = 2; step < 12; step++) {
+      const open = (await b.text('/today')).match(/name="choice" value="([^"]+)"/);
+      if (!open) break;
+      await b.post(`/p/${slug}/choose`, { step: String(step), choice: open[1]! });
+    }
+    const done = await b.text('/today');
+    expect(done.includes('You have finished today’s story') || done.includes(`href="/p/${slug}/end"`)).toBe(true);
+  });
+
+  it('still answers at the old addresses', async () => {
+    const b = new Browser();
+    for (const [from, to] of [['/studio', '/create'], ['/studio/fork?from=ls-3&choice=2', '/create/fork?from=ls-3&choice=2'], ['/studio/passage/ps_x', '/create/passage/ps_x']] as const) {
+      const res = await b.get(from);
+      expect([res.status, res.headers.get('location')]).toEqual([301, to]);
+    }
   });
 });

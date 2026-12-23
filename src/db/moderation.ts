@@ -72,15 +72,6 @@ export const recentLog = (db: DB, limit = 30) =>
       .bind(limit),
   );
 
-export async function queueSize(db: DB): Promise<number> {
-  const r = await first<{ n: number }>(
-    db.prepare(
-      `SELECT (SELECT COUNT(*) FROM passages WHERE status = 'pending') + (SELECT COUNT(*) FROM junctions WHERE kind = 'fork' AND status = 'pending')
-            + (SELECT COUNT(*) FROM reports WHERE status = 'open') AS n`,
-    ),
-  );
-  return r?.n ?? 0;
-}
 
 export interface Week {
   readers: number;

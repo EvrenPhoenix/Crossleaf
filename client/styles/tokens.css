@@ -12,31 +12,27 @@
     --rule: rgb(23 22 20 / 0.1);
     --line: rgb(23 22 20 / 0.2);
     --edge: #8c867b;
-    /* The one accent: champagne gold. The first is for lines, the second is deep enough for small words. */
+    /* The one accent: champagne gold, for the main button, the chosen thing, progress and focus. Small words use the deeper one. */
     --accent: #8e7138;
     --accent-text: #765c2a;
     --on-accent: #ffffff;
-    /* Primary buttons are ink on ivory, never the accent. */
-    --press: #171614;
-    --on-press: #f7f4ee;
     --wash: #efe9dc;
     --alert: #8c2f25;
     /* The dots beside each step while writing: finished, and still to do. */
     --good: #3f7a55;
     --wait: #b3741a;
-    /* The front page picture's inks, each from dark to pale, and used by nothing else. */
-    --print-land: #1d2428 #36433f #5a6a5c #87937b #bdbf9f #f3ead2;
-    --print-sky: #6b80a0 #869ab2 #a6b6c2 #c6cbca #e3d6c2 #f3e2c8 #f9eedb #fffaf0;
-    --print-gold: #b98a4a #dba95a #f6cf88 #fff3cf;
+    /* The front page picture: eight colours, laid out from dark to pale for each of its three inks. Nothing else uses them. */
+    --print-land: #1f2a2c #54685b #54685b #93a083 #e9d8bb #fffaf0;
+    --print-sky: #8299b2 #8299b2 #b9c4c8 #b9c4c8 #e9d8bb #e9d8bb #fffaf0 #fffaf0;
+    --print-gold: #dba04a #dba04a #fffaf0 #fffaf0;
     --night: 0;
 
     /* One serif with an optical size axis: drawn finely for headings and sturdily for reading, so both stay sharp. */
     --serif: 'Source Serif', 'Iowan Old Style', Georgia, serif;
     --sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
-    --mono: 'Plex Mono', ui-monospace, Menlo, monospace;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
     --reading: var(--serif);
 
-    --t-hero: clamp(2.75rem, 1.7rem + 4.2vw, 4.625rem);
     --t-1: clamp(2rem, 1.6rem + 1.7vw, 2.875rem);
     --t-2: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
     --t-3: 1.25rem;
@@ -52,7 +48,9 @@
     --s-48: 3rem;
     --s-64: 4rem;
     --s-96: 6rem;
-    --gutter: clamp(1rem, 4vw, 3rem);
+    /* Phones with rounded corners and notches keep a strip of the screen for themselves. */
+    --gutter: max(clamp(1rem, 4vw, 3rem), env(safe-area-inset-left), env(safe-area-inset-right));
+    --above: env(safe-area-inset-top, 0px);
     /* Corners. Things to press are fully round, boxes to fill are soft, and frames are softer still. */
     --round: 100rem;
     --radius: 0.75rem;
@@ -69,7 +67,7 @@
     --turn: 320ms var(--calm);
     --enter: 750ms var(--calm);
   }
-  /* Ink, chosen by the reader or by their system. The two blocks hold the same values. */
+  /* Ink, when the reader asks for it. The build writes the same block again for readers whose system asks for it. */
   :root[data-theme='ink'] {
     color-scheme: dark;
     --page: #0e0f0e;
@@ -82,41 +80,14 @@
     --accent: #c6a969;
     --accent-text: #d0b67c;
     --on-accent: #0e0f0e;
-    --press: #eae6df;
-    --on-press: #0e0f0e;
     --wash: #211f19;
     --alert: #e79a8c;
     --good: #7fbf97;
     --wait: #dba654;
-    --print-land: #080a0e #131a1f #22302f #3d4f4a #7b8c80 #c9cdb9;
-    --print-sky: #0f1526 #15213c #213357 #355078 #5f7ba0 #a3b4c4 #d9d9cd #f4ecdc;
-    --print-gold: #4d3a22 #9c7235 #e0b05a #ffedbd;
+    --print-land: #0a0d12 #1a2729 #1a2729 #455650 #93a7ae #f1e9d8;
+    --print-sky: #0a0d12 #15213b #15213b #34507a #34507a #93a7ae #93a7ae #f1e9d8;
+    --print-gold: #d8a550 #d8a550 #d8a550 #f1e9d8;
     --night: 1;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root[data-theme='auto'] {
-      color-scheme: dark;
-      --page: #0e0f0e;
-      --surface: #161716;
-      --ink: #eae6df;
-      --muted: #9b958b;
-      --rule: rgb(234 230 223 / 0.12);
-      --line: rgb(234 230 223 / 0.2);
-      --edge: #726c62;
-      --accent: #c6a969;
-      --accent-text: #d0b67c;
-      --on-accent: #0e0f0e;
-      --press: #eae6df;
-      --on-press: #0e0f0e;
-      --wash: #211f19;
-      --alert: #e79a8c;
-      --good: #7fbf97;
-      --wait: #dba654;
-      --print-land: #080a0e #131a1f #22302f #3d4f4a #7b8c80 #c9cdb9;
-      --print-sky: #0f1526 #15213c #213357 #355078 #5f7ba0 #a3b4c4 #d9d9cd #f4ecdc;
-      --print-gold: #4d3a22 #9c7235 #e0b05a #ffedbd;
-      --night: 1;
-    }
   }
   :root[data-face='sans'] {
     --reading: var(--sans);

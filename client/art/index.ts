@@ -9,8 +9,6 @@ import { HERO, paintHero, stirHero } from './hero';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const darkSystem = matchMedia('(prefers-color-scheme: dark)');
 const TICK = 140;
-/** How far the picture may slide inside its frame as the page scrolls, in CSS pixels. The stylesheet does the sliding. */
-const SLACK = 24;
 
 function palette(el: Element): { plates: Plates; night: boolean } {
   const css = getComputedStyle(el);
@@ -24,23 +22,23 @@ function palette(el: Element): { plates: Plates; night: boolean } {
 
 function print(canvas: HTMLCanvasElement, f: Field, plates: Plates) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx || !f.tone.length) return; // The smallest windows have no room for the picture.
   const image = ctx.createImageData(f.w, f.h);
   develop(f, plates, image.data);
   ctx.putImageData(image, 0, 0);
 }
 
 /**
- * Fits the drawing to its frame. Each cell covers a whole number of the screen's own pixels, chosen so that about the
- * same amount of the scene shows on a phone as on a desk. The scene is cropped or extended at its edges, never scaled.
+ * Fits the drawing to its frame, whatever shape that is. Each cell covers a whole number of the screen's own pixels: as
+ * many as will still leave room for the middle of the scene. The rest of the frame shows more sky, or more coast.
  */
 function fit(canvas: HTMLCanvasElement): Field {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
-  const cell = Math.max(1, Math.round((w * devicePixelRatio) / (HERO.w - 8))) / devicePixelRatio;
-  const [cols, rows] = [Math.ceil(w / cell), Math.ceil((h + SLACK) / cell)];
+  const cell = Math.max(1, Math.floor(Math.min(w / 200, h / 180) * devicePixelRatio)) / devicePixelRatio;
+  const [cols, rows] = [Math.ceil(w / cell), Math.ceil(h / cell)];
   Object.assign(canvas, { width: cols, height: rows });
   Object.assign(canvas.style, { width: `${cols * cell}px`, height: `${rows * cell}px` });
-  return new Field(cols, rows, Math.floor((HERO.w - cols) / 2), HERO.h - rows);
+  return new Field(cols, rows, Math.floor((HERO.w - cols) / 2), Math.min(HERO.h - rows, 16));
 }
 
 let stopHero = () => {};
@@ -72,7 +70,7 @@ function hangHero(canvas: HTMLCanvasElement) {
     }
     if (button) {
       button.hidden = still.matches;
-      button.textContent = paused ? 'Resume motion' : 'Pause motion';
+      button.firstElementChild!.textContent = paused ? 'Resume motion' : 'Pause motion';
     }
   };
   const press = () => {
@@ -84,11 +82,10 @@ function hangHero(canvas: HTMLCanvasElement) {
     sync();
   });
   watcher.observe(canvas);
-  let wide = canvas.parentElement!.clientWidth;
+  const shape = () => `${canvas.parentElement!.clientWidth} ${canvas.parentElement!.clientHeight}`;
+  const hungAt = shape();
   const resized = new ResizeObserver(() => {
-    if (canvas.parentElement!.clientWidth === wide) return;
-    wide = canvas.parentElement!.clientWidth;
-    hangHero(canvas);
+    if (shape() !== hungAt) hangHero(canvas);
   });
   resized.observe(canvas.parentElement!);
   button?.addEventListener('click', press);

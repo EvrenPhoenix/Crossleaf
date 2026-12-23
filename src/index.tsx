@@ -14,7 +14,7 @@ import { library } from './routes/library';
 import { moderation } from './routes/moderation';
 import { read } from './routes/read';
 import { site } from './routes/site';
-import { studio } from './routes/studio';
+import { create } from './routes/create';
 import { sameOriginOnly, securityHeaders } from './security';
 import { badRequest, notFound, serverError } from './views/pages';
 
@@ -23,7 +23,7 @@ const app = new Hono<App>();
 app.use(securityHeaders);
 app.use(sameOriginOnly);
 /** The composer and the Fork form send real documents. Nothing else has reason to send more than a few lines. */
-const DOCUMENT = /^\/(?:api\/passages|studio\/fork)(?:\/|$)/;
+const DOCUMENT = /^\/(?:api\/passages|create\/fork)(?:\/|$)/;
 const cap = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ ok: false, message: 'That is too large to save.' }, 413) });
 const [large, small] = [cap(256 * 1024), cap(24 * 1024)];
 app.use((c, next) => (DOCUMENT.test(c.req.path) ? large : small)(c, next));
@@ -34,7 +34,7 @@ app.use(requireToken);
 app.route('/', read);
 app.route('/', explore);
 app.route('/', library);
-app.route('/', studio);
+app.route('/', create);
 app.route('/', auth);
 app.route('/', account);
 app.route('/', moderation);

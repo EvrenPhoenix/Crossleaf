@@ -8,7 +8,7 @@ import { forkParts, isAutoTitle } from '../lib/naming';
 import type { Issue } from '../lib/validator';
 import { AiTool } from './ai';
 import { Field, Panel, Prose, Select, Sources, StampMark } from './parts';
-import { IssueList } from './studio';
+import { IssueList } from './create';
 
 export const DeskView = (p: { passages: PassageSummary[]; forks: Card[]; reports: Report[]; log: LogEntry[]; users: (User & { entries: number })[]; week: Week; q: string }) => (
   <div class="column page">

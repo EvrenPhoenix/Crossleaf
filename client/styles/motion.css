@@ -3,35 +3,29 @@
  * for less motion, every page is complete and still. Only transform, opacity and clip-path are animated.
  */
 @layer motion {
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes fade-out { to { opacity: 0; } }
   @keyframes draw { from { transform: scaleX(0); } }
   @keyframes advance { from { transform: scaleX(calc(var(--w) * 0.6)); } }
   @keyframes slide { from { transform: translateX(3rem); opacity: 0; } }
   @keyframes slide-out { to { transform: translateX(3rem); opacity: 0; } }
-  @keyframes unfold { from { transform: translateY(-0.5rem); opacity: 0; } }
-  @keyframes fold { to { transform: translateY(-0.5rem); opacity: 0; } }
-  @keyframes drift { from { transform: translateY(0); } to { transform: translateY(24px); } }
 
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
 
     /* The front page opens in order: the question, what this is, what to press, and the picture beside them. */
-    .hero-text > *, .plate { animation: rise 850ms var(--calm) backwards; }
-    .hero-text > :nth-child(2) { animation-delay: 110ms; }
-    .hero-text > :nth-child(3) { animation-delay: 220ms; }
-    .hero-text > :nth-child(4) { animation-delay: 330ms; }
-    .plate { animation-delay: 180ms; }
-    /* It is drawn 24 pixels taller than its frame, and slides by that much as the page scrolls. */
-    @supports (animation-timeline: scroll()) {
-      .plate canvas { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 640px; }
-    }
+    .opening-text > *, .plate { animation: rise 800ms var(--calm) backwards; }
+    .opening-text > :nth-child(2) { animation-delay: 90ms; }
+    .opening-text > :nth-child(3) { animation-delay: 180ms; }
+    .opening-text > :nth-child(4) { animation-delay: 270ms; }
+    .plate { animation-delay: 140ms; }
 
     /* A new step arrives in reading order. */
     .arrive > :not(.progress, .strip, .preview-bar) { animation: rise 600ms var(--calm) backwards; }
     .arrive > .prose { animation-delay: 70ms; }
     .arrive > .prose ~ * { animation-delay: 140ms; }
+    .arrive > .cover { animation: none; }
     .cover > *, .page-head, .task-card { animation: rise 650ms var(--calm) backwards; }
     .cover > :nth-child(n + 3) { animation-delay: 80ms; }
     .cover > :nth-child(n + 5) { animation-delay: 160ms; }
@@ -46,13 +40,9 @@
     .outcome, .outcome ~ * { animation: rise 600ms var(--calm) 160ms backwards; }
 
     /* Further down a page, things appear as they are reached. The script adds these classes, and only out of sight. */
-    .veiled { opacity: 0; transform: translateY(14px); }
+    .veiled { opacity: 0; transform: translateY(12px); }
     .unveiled { transition: opacity var(--enter), transform var(--enter); }
     .unveiled.after-one { transition-delay: 90ms; }
-    .veiled .eyebrow::after { animation: none; transform: scaleX(0); }
-    .unveiled .eyebrow::after { animation: none; transition: transform 850ms var(--calm) 200ms; }
-    .undrawn::before { transform: scaleX(0); }
-    .drawn::before { transition: transform 1000ms var(--calm); }
 
     /* Folded sections, slide-overs and the menu. Each leaves the way it came. */
     .panel[open] > .panel-body, .fold[open] > :not(summary) { animation: rise 420ms var(--calm); }
@@ -67,10 +57,6 @@
     .menu-body { animation: slide-out 260ms var(--calm) forwards; }
     .menu[open] > .menu-body { animation: slide 380ms var(--calm); }
     .menu[open]::before { animation: fade var(--turn); }
-    @media (width >= 48rem) {
-      .menu-body { animation-name: fold; }
-      .menu[open] > .menu-body { animation-name: unfold; }
-    }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; animation-timing-function: var(--calm); }
   }
 

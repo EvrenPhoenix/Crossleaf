@@ -3,7 +3,7 @@ import { type App, resolveSite } from './context';
 import { randomToken } from './lib/crypto';
 
 /** Origins allowed to submit forms: the configured base URL and wherever the Worker is actually answering. */
-export function allowedOrigins(env: { APP_BASE_URL?: string }, requestUrl: string): Set<string> {
+function allowedOrigins(env: { APP_BASE_URL?: string }, requestUrl: string): Set<string> {
   return new Set([resolveSite(env, requestUrl).origin, new URL(requestUrl).origin]);
 }
 const originOf = (url: string | undefined) => {
@@ -52,7 +52,7 @@ const PERMISSIONS = [
 ].join(', ');
 
 /** Pages that belong to one person, whether or not anybody is signed in. */
-const PRIVATE = /^\/(?:api|account|library|studio|moderation|sign-in|sign-out|register|recover|report|prefs)(?:\/|$)/;
+const PRIVATE = /^\/(?:api|account|library|create|moderation|sign-in|sign-out|register|recover|report|prefs)(?:\/|$)/;
 
 export const securityHeaders: MiddlewareHandler<App> = async (c, next) => {
   const nonce = randomToken();

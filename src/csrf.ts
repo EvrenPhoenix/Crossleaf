@@ -9,7 +9,7 @@ import { BadRequest, TOKEN_FIELD } from './lib/form';
  * no configuration, says nothing about the session and dies with it. Signed-out pages share one token: there is no
  * session to borrow there, and the checks on Origin and Sec-Fetch-Site in ./security.ts still apply.
  */
-export const TOKEN_HEADER = 'x-csrf-token';
+const TOKEN_HEADER = 'x-csrf-token';
 
 /** The same for every request this site ever serves, so it is read once for each isolate. */
 let siteKey: Promise<CryptoKey> | undefined;

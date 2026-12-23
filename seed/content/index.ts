@@ -6,7 +6,6 @@ import { listeningStick } from './listening-stick.ts';
 import { sixtyDayClock } from './sixty-day-clock.ts';
 import { wordsInTheRoom } from './words-in-the-room.ts';
 
-export type { SeedAuthor, SeedFork, SeedPassage } from './kit.ts';
 export { forks };
 export const passages: SeedPassage[] = [listeningStick, wordsInTheRoom, lastSailing, broadStreet, sixtyDayClock];
 

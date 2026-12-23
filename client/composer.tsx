@@ -80,7 +80,7 @@ function Composer({ data }: { data: Data }) {
           known.current = { id: reply.id, slug: reply.slug };
           setEntry(known.current);
           for (const field of document.querySelectorAll<HTMLInputElement>('input[name=passage]')) field.value = reply.id;
-          history.replaceState(null, '', `/studio/passage/${reply.id}`);
+          history.replaceState(null, '', `/create/passage/${reply.id}`);
         }
         stored.current = body;
         setSaved({ state: JSON.stringify(latest.current) === body ? 'saved' : 'waiting' });
@@ -179,7 +179,7 @@ function Composer({ data }: { data: Data }) {
     try {
       const res = await fetch(`/api/passages/${known.current.id}/submit`, { method: 'POST', headers: tokenHeader() });
       const reply = (await res.json()) as { ok: boolean; message?: string };
-      if (reply.ok) location.assign(`/studio/passage/${known.current.id}`);
+      if (reply.ok) location.assign(`/create/passage/${known.current.id}`);
       else setAnswer(reply.message ?? 'That did not work. Please try again.');
     } catch {
       setAnswer('That did not work. Please check your connection.');
@@ -217,7 +217,7 @@ function Composer({ data }: { data: Data }) {
               </button>
             </li>
           ))}
-          {doc.junctions.length < LIMITS.junctions.max && <li><button type="button" class="add" id="add-step" onClick={addStep}>+ Add step</button></li>}
+          {doc.junctions.length < LIMITS.junctions.max && <li><button type="button" id="add-step" onClick={addStep}>+ Add step</button></li>}
         </ol>
       </nav>
 
@@ -348,7 +348,7 @@ function Checks({ issues, fix }: { issues: Issue[]; fix: (i: Issue) => void }) {
       {warnings.length > 0 && (
         <>
           <h3>Worth checking</h3>
-          <ul class="checks soft">{warnings.slice(0, 8).map((i) => <li><button type="button" onClick={() => fix(i)}><span>{i.message}</span><span class="go">Look</span></button></li>)}</ul>
+          <ul class="checks">{warnings.slice(0, 8).map((i) => <li><button type="button" onClick={() => fix(i)}><span>{i.message}</span><span class="go">Look</span></button></li>)}</ul>
         </>
       )}
     </>
@@ -764,10 +764,10 @@ const Keep = ({ id }: { id: string }) => (
   <details class="fold keep">
     <summary>Export or delete</summary>
     <p class="row">
-      <a class="quiet" href={`/studio/passage/${id}/export.md`} download>Export as Markdown</a>
-      <a class="quiet" href={`/studio/passage/${id}/export.json`} download>Export as JSON</a>
+      <a class="quiet" href={`/create/passage/${id}/export.md`} download>Export as Markdown</a>
+      <a class="quiet" href={`/create/passage/${id}/export.json`} download>Export as JSON</a>
     </p>
-    <form method="post" action={`/studio/passage/${id}/delete`}>
+    <form method="post" action={`/create/passage/${id}/delete`}>
       <input type="hidden" name="csrf" value={tokenHeader()['x-csrf-token']} />
       <p class="hint">This deletes it for ever, with any links to it.</p>
       <button class="btn danger">Delete permanently</button>

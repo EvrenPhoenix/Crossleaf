@@ -56,10 +56,14 @@ const total = (html: string) => Number(/Based on ([\d,]+) first choices?/.exec(h
 
 console.log(`Crossleaf at ${base}\n\nReading`);
 const passage = '/p/the-listening-stick';
-for (const path of ['/', '/explore', passage, '/j/ls-1', '/library', '/studio', '/charter', '/sign-in', '/register', '/recover', '/robots.txt', '/sitemap.xml', '/feed.xml', '/favicon.svg']) {
+for (const path of ['/', '/today', '/explore', passage, '/j/ls-1', '/library', '/create', '/charter', '/sign-in', '/register', '/recover', '/robots.txt', '/sitemap.xml', '/feed.xml', '/favicon.svg']) {
   const { status } = await call(path);
   check(`GET ${path}`, status === 200, String(status));
 }
+const opening = (await call('/')).text;
+check('the front page is one screen that leads to today’s story', opening.includes('class="starter"') && opening.includes('href="/today"') && !opening.includes('<footer'));
+check('the brand leads back to it', (await call('/today')).text.includes('<a class="brand" href="/"'));
+check('old writing addresses still arrive', (await call('/studio')).location.endsWith('/create'));
 check('an unknown page is a tidy 404', (await call('/no-such-page')).status === 404);
 check('reading alone sets no cookie', jar.size === 0);
 
@@ -113,16 +117,16 @@ check('the theme is remembered', (await call('/')).text.includes('data-theme="in
 
 console.log('\nWriting');
 const lines = (n: number) => Array(n).fill('kettle').join(' ');
-const fork = await call('/studio/fork', {
+const fork = await call('/create/fork', {
   from: 'ls-3', choice: '', title: 'Smoke test Fork', type: 'FORKS_INTO', stamp: 'SCENARIO', disclosure: 'human-written', domain: '',
   body: lines(60), decision: lines(40), outcome: lines(40), intent: 'save',
 });
 const forkId = fork.location.split('/').at(-1)!.split('?')[0]!;
 check('a Quick Fork saves as a draft', fork.status === 303 && forkId.startsWith('fk_'), String(fork.status));
-check('its Markdown export works', (await call(`/studio/fork/${forkId}/export.md`)).text.startsWith('# Smoke test Fork'));
-const started = await call('/studio/passage', { title: 'Smoke test Passage' });
+check('its Markdown export works', (await call(`/create/fork/${forkId}/export.md`)).text.startsWith('# Smoke test Fork'));
+const started = await call('/create/passage', { title: 'Smoke test Passage' });
 const passageId = started.location.split('/').at(-1)!;
-const exported = await call(`/studio/passage/${passageId}/export.json`);
+const exported = await call(`/create/passage/${passageId}/export.json`);
 const doc = JSON.parse(exported.text).content.document;
 const saved = await call(`/api/passages/${passageId}`, JSON.stringify({ ...doc, standfirst: 'Saved by the smoke test.' }), 'PUT');
 check('the composer saves', saved.status === 200, String(saved.status));
@@ -131,7 +135,7 @@ check('the validator stops an unfinished Passage', (await call(`/api/passages/${
 console.log('\nAI');
 const ai = JSON.parse((await call('/api/capabilities')).text).ai;
 check(`capability flag reads ${ai.enabled ? 'active' : 'inactive'}, with ${ai.features.length} features`, ai.features.length === 10);
-if (!ai.enabled) check('inactive tools say so plainly', (await call(`/studio/passage/${passageId}`)).text.includes('add NVIDIA_API_KEY or AI_API_KEY to activate'));
+if (!ai.enabled) check('inactive tools say so plainly', (await call(`/create/passage/${passageId}`)).text.includes('add NVIDIA_API_KEY or AI_API_KEY to activate'));
 else {
   const began = Date.now();
   const reply = await call('/api/ai/glossary', { junction: 'ls-3' }, 'POST', 'application/json');

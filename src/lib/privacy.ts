@@ -2,7 +2,7 @@
  * Deterministic checks for details that identify real people. These run for everyone, with or without
  * the AI screener, and only ever warn: an author may have good reason to include a public number.
  */
-export interface PrivacyHit {
+interface PrivacyHit {
   kind: string;
   sample: string;
 }

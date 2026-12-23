@@ -38,7 +38,7 @@ export const LibraryView = (p: {
             ))}
           </ul>
         ) : (
-          <p>You have not read any yet. <a href="/#today">Start with today’s story</a>.</p>
+          <p>You have not read any yet. <a href="/today">Start with today’s story</a>.</p>
         )}
       </section>
 
@@ -67,7 +67,7 @@ export const LibraryView = (p: {
               {p.drafts.length ? (
                 <ul class="lines">{p.drafts.map((d) => <li><a href={d.href}>{d.title || 'Untitled'}</a><span class="meta">{d.status}, {formatDate(d.updatedAt)}</span></li>)}</ul>
               ) : (
-                <p>You have no drafts. <a href="/studio">Start one</a>.</p>
+                <p>You have no drafts. <a href="/create">Start one</a>.</p>
               )}
             </Panel>
           </>
