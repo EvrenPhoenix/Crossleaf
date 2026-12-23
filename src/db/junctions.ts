@@ -162,21 +162,6 @@ export async function backlinks(db: DB, id: string): Promise<Backlink[]> {
     });
 }
 
-/** Counts of Forks per Junction, for a set of Junctions. */
-export async function forkCounts(db: DB, ids: string[]): Promise<Map<string, number>> {
-  const rows = await all<{ id: string; n: number }>(
-    db
-      .prepare(
-        `SELECT w.value AS id, COUNT(DISTINCT k.id) AS n FROM json_each(?1) w
-         JOIN junction_edges e ON (e.from_id = w.value OR e.to_id = w.value) AND e.type <> 'LEADS_TO'
-         JOIN junction_cards k ON k.id = CASE WHEN e.from_id = w.value THEN e.to_id ELSE e.from_id END
-         WHERE k.kind = 'fork' AND k.status = 'published' GROUP BY w.value`,
-      )
-      .bind(JSON.stringify(ids)),
-  );
-  return new Map(rows.map((r) => [r.id, r.n]));
-}
-
 export async function forks(
   db: DB,
   f: { authorId?: string; status?: Status; stamp?: Stamp; limit?: number; oldestFirst?: boolean },
