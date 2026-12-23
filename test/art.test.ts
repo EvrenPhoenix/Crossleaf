@@ -137,7 +137,13 @@ describe('the front page', () => {
     const [, choice] = html.match(/name="choice" value="([^"]+)"/)!;
     const res = await b.post(`/p/${slug}/choose`, { step: '1', choice: choice! });
     expect(res.headers.get('location')).toBe(`/p/${slug}/1`);
-    expect(await b.text(`/p/${slug}/1`)).toContain('Your choice');
+    // After a choice: what was chosen, what came of it and the way on. The text just read is folded away, not repeated in full.
+    const after = await b.text(`/p/${slug}/1`);
+    expect(after).toContain('Your choice');
+    expect(after).toMatch(/<details class="fold again"><summary>Read this step again<\/summary><div class="prose">/);
+    expect(after).toMatch(/<div class="actions">[\s\S]*Choose again[\s\S]*data-next[^>]*>Continue</);
+    expect(after).not.toMatch(/data-keep|data-focus="false"/);
+    expect(after.match(/<main[\s\S]*<\/main>/)![0].match(/data-focus/g)).toHaveLength(1);
     // Coming back finds the place again, and the end of the story when there is no step left.
     expect(await b.text('/today')).toMatch(/Step 2 of \d/);
     for (let step = 2; step < 12; step++) {

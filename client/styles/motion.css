@@ -49,7 +49,7 @@
     .fresh .crowd { animation: rise 600ms var(--calm) 760ms backwards; }
     .fresh .crowd .bar-line::before { animation-delay: 900ms; }
     .fresh .remark { animation: rise 600ms var(--calm) 1300ms backwards; }
-    .fresh .crowd ~ :not(.answered) { animation: rise 600ms var(--calm) 960ms backwards; }
+    .fresh .crowd ~ :not(.answered, .actions) { animation: rise 600ms var(--calm) 960ms backwards; }
     .answered > * { animation: rise 420ms var(--calm); }
     .axis.set::after { animation: settle 850ms var(--calm) 120ms backwards; }
 

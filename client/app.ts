@@ -55,7 +55,7 @@ function settle(region: HTMLElement) {
   if (!keep) scrollTo({ top: 0, behavior: 'instant' });
   // After a choice the text stays put. If the results or the outcome would be out of sight, scroll until the results head the page.
   else {
-    const results = $('.taken, .splits', region);
+    const results = $('.splits', region);
     if (target.getBoundingClientRect().top <= innerHeight * 0.75 && (results ?? target).getBoundingClientRect().top >= 64) return announce(region.dataset.announce);
     (results ?? target).scrollIntoView({ block: results ? 'start' : 'center', behavior: still.matches ? 'auto' : 'smooth' });
   }

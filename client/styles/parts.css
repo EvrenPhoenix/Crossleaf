@@ -46,8 +46,6 @@
   /* A line above a title that says what it belongs to, and the hairline that parts them. */
   .eyebrow { font: 500 0.71875rem/1.6 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
   .eyebrow::after { content: ''; display: block; width: 3.5rem; height: 1px; margin-block: var(--s-16) var(--s-24); background: var(--accent); transform-origin: left; }
-  .eyebrow a { text-decoration: none; }
-  .eyebrow a:hover { text-decoration: underline 1px var(--accent); }
   .eyebrow .dot-between { margin-inline: 0.35em; color: var(--accent-text); }
 
   /* Small print */
@@ -75,6 +73,8 @@
   /* Folded sections */
   .panels { margin-top: var(--s-48); border-top: 1px solid var(--rule); }
   .panels:empty { display: none; }
+  .panel-body > .panels { margin: 0; border-top: 0; }
+  .panel-body > .panels > .panel:last-child { border-bottom: 0; }
   .panel { border-bottom: 1px solid var(--rule); }
   .panel > summary { display: flex; align-items: center; gap: var(--s-16); min-height: 3.5rem; padding-block: var(--s-8); }
   .panel > summary h2 { font: 500 1rem/1.35 var(--sans); letter-spacing: 0; flex: 1; }

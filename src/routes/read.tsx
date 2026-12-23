@@ -7,7 +7,7 @@ import { ensureReader, readerKey } from '../auth/sessions';
 import { RATES } from '../config';
 import type { App, Ctx } from '../context';
 import { editionOf, lastEdition } from '../db/editions';
-import { type Backlink, backlinks, forkCounts, junctionById } from '../db/junctions';
+import { type Backlink, backlinks, junctionById } from '../db/junctions';
 import { finishedPassages, follow, giveReason, isFollowing, ledger, otherSide } from '../db/ledger';
 import { minutes, type PassageRecord, type PassageSummary, passageById, passageBySlug, passagesByIds, publishedPassages } from '../db/passages';
 import { commitChoice, commitSinglePick, firstPicks, latestRun, restart, rewind, type Split, splits } from '../db/runs';
@@ -155,14 +155,11 @@ read.get('/p/:slug/:step{[0-9]{1,2}}', async (c) => {
 
 /** The step this reader has reached and has not decided yet. */
 async function decide(c: Ctx, options: PageOptions, passage: PassageRecord, walk: Replay, junction: JunctionDoc, today?: { edition: string; date: string; minutes: number }) {
-  const [counts, notes] = await Promise.all([
-    forkCounts(c.env.DB, [junction.id]),
-    peekFeature(c.env, glossary, glossaryPrompt(passage.doc.domain, junction)),
-  ]);
+  const notes = await peekFeature(c.env, glossary, glossaryPrompt(passage.doc.domain, junction));
   return page(
     c,
     options,
-    <DecideView passage={passage} walk={walk} junction={junction} forks={counts.get(junction.id) ?? 0} ai={aiCapability(c.env)} signedIn={!!c.get('user')} glossary={notes ?? undefined} today={today} />,
+    <DecideView passage={passage} walk={walk} junction={junction} ai={aiCapability(c.env)} signedIn={!!c.get('user')} glossary={notes ?? undefined} today={today} />,
   );
 }
 
@@ -190,7 +187,6 @@ async function outcome(c: Ctx, passage: PassageRecord, walk: Replay, step: Step,
       title: `${junction.title}, ${passage.doc.title}`,
       canonical: `/p/${passage.slug}`,
       noindex: true,
-      keepScroll: true,
       announce: [`You chose: ${choice.label}.`, ...changes, at.total ? `${readersWho(at)} chose the same.` : ''].join(' '),
     },
     <OutcomeView passage={passage} walk={walk} step={step} number={number} split={split} first={firsts.get(junction.id) ?? null} other={other} links={links} />,
