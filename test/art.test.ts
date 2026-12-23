@@ -1,14 +1,12 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { develop, Field, GOLD, LAND, type Plates, SKY } from '../client/art/field';
-import { HERO, paintHero, stirHero } from '../client/art/hero';
+import { develop, Field, GOLD, type Ink, LAND, type Plates, SKY } from '../client/art/field';
+import { HERO, paintHero, stirHero, TOP } from '../client/art/hero';
 import { Browser } from './helpers';
 
-const plates: Plates = {
-  [LAND]: [[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]],
-  [SKY]: [[1, 1, 1], [5, 5, 5], [6, 6, 6], [3, 3, 3], [4, 4, 4]],
-  [GOLD]: [[1, 1, 1], [7, 7, 7], [8, 8, 8], [4, 4, 4]],
-};
+// Eighteen colours, numbered from 1: six for land, eight for sky and water, four for lamplight.
+const ramp = (from: number, ink: Ink) => Array.from({ length: TOP[ink] + 1 }, (_, i) => [from + i, 0, 0]);
+const plates: Plates = { [LAND]: ramp(1, LAND), [SKY]: ramp(7, SKY), [GOLD]: ramp(15, GOLD) };
 const printed = (f: Field) => {
   const out = new Uint8ClampedArray(f.w * f.h * 4);
   develop(f, plates, out);
@@ -21,16 +19,34 @@ describe('the front page illustration', () => {
     paintHero(f, night);
     return printed(f);
   };
-  it('uses only the eight colours it is given, and is another print of the same scene in Ink', () => {
+  it('uses only the colours it is given, and is another print of the same scene in Ink', () => {
     for (const night of [false, true]) {
       const px = drawn(night);
       for (let i = 0; i < px.length; i += 4) {
-        expect(px[i]).toBeLessThanOrEqual(8);
+        expect(px[i]).toBeGreaterThanOrEqual(1);
+        expect(px[i]).toBeLessThanOrEqual(18);
         expect(px[i + 3]).toBe(255);
       }
       expect(drawn(night)).toEqual(px);
     }
     expect(drawn(false)).not.toEqual(drawn(true));
+  });
+
+  it('is cropped to a smaller frame and never shrunk', () => {
+    const [whole, part] = [new Field(HERO.w, HERO.h), new Field(200, 180, 32, 24)];
+    for (const f of [whole, part]) paintHero(f, true);
+    for (const [x, y] of [[106, 46], [199, 60], [126, 170], [60, 125]] as const) {
+      expect(part.tone[part.cell(x, y)]).toBe(whole.tone[whole.cell(x, y)]);
+      expect(part.ink[part.cell(x, y)]).toBe(whole.ink[whole.cell(x, y)]);
+    }
+    expect(part.cell(10, 10)).toBe(-1);
+  });
+  it('has a ramp of the right length for every ink, in every theme', () => {
+    for (const [name, ink] of [['land', LAND], ['sky', SKY], ['gold', GOLD]] as const) {
+      const ramps = [...env.TEST_TOKENS.matchAll(new RegExp(`--print-${name}: ([^;]+);`, 'g'))];
+      expect(ramps.length).toBe(3);
+      for (const [, list] of ramps) expect(list!.split(' ').length, name).toBe(TOP[ink] + 1);
+    }
   });
 
   it('moves a little in the front page scene and never touches the original', () => {

@@ -24,15 +24,10 @@
     /* The dots beside each step while writing: finished, and still to do. */
     --good: #3f7a55;
     --wait: #b3741a;
-    /* The eight flat colours of the front page picture, and used by nothing else. */
-    --print-dark: #1c1b20;
-    --print-land: #57595f;
-    --print-sky-1: #3b4762;
-    --print-sky-2: #8791a8;
-    --print-mist: #c5c8cd;
-    --print-light: #fbf5e9;
-    --print-gold-1: #a37f3a;
-    --print-gold-2: #e2bd74;
+    /* The front page picture's inks, each from dark to pale, and used by nothing else. */
+    --print-land: #1d2428 #36433f #5a6a5c #87937b #bdbf9f #f3ead2;
+    --print-sky: #6b80a0 #869ab2 #a6b6c2 #c6cbca #e3d6c2 #f3e2c8 #f9eedb #fffaf0;
+    --print-gold: #b98a4a #dba95a #f6cf88 #fff3cf;
     --night: 0;
 
     /* One serif with an optical size axis: drawn finely for headings and sturdily for reading, so both stay sharp. */
@@ -58,7 +53,10 @@
     --s-64: 4rem;
     --s-96: 6rem;
     --gutter: clamp(1rem, 4vw, 3rem);
-    --radius: 3px;
+    /* Corners. Things to press are fully round, boxes to fill are soft, and frames are softer still. */
+    --round: 100rem;
+    --radius: 0.75rem;
+    --frame: 1.25rem;
     --control: 2.5rem;
     --bar: 4rem;
 
@@ -90,14 +88,9 @@
     --alert: #e79a8c;
     --good: #7fbf97;
     --wait: #dba654;
-    --print-dark: #0b0c0f;
-    --print-land: #232a33;
-    --print-sky-1: #19233a;
-    --print-sky-2: #3b4a6b;
-    --print-mist: #8b97ab;
-    --print-light: #eae6df;
-    --print-gold-1: #7d6330;
-    --print-gold-2: #d3b069;
+    --print-land: #080a0e #131a1f #22302f #3d4f4a #7b8c80 #c9cdb9;
+    --print-sky: #0f1526 #15213c #213357 #355078 #5f7ba0 #a3b4c4 #d9d9cd #f4ecdc;
+    --print-gold: #4d3a22 #9c7235 #e0b05a #ffedbd;
     --night: 1;
   }
   @media (prefers-color-scheme: dark) {
@@ -119,14 +112,9 @@
       --alert: #e79a8c;
       --good: #7fbf97;
       --wait: #dba654;
-      --print-dark: #0b0c0f;
-      --print-land: #232a33;
-      --print-sky-1: #19233a;
-      --print-sky-2: #3b4a6b;
-      --print-mist: #8b97ab;
-      --print-light: #eae6df;
-      --print-gold-1: #7d6330;
-      --print-gold-2: #d3b069;
+      --print-land: #080a0e #131a1f #22302f #3d4f4a #7b8c80 #c9cdb9;
+      --print-sky: #0f1526 #15213c #213357 #355078 #5f7ba0 #a3b4c4 #d9d9cd #f4ecdc;
+      --print-gold: #4d3a22 #9c7235 #e0b05a #ffedbd;
       --night: 1;
     }
   }

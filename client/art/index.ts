@@ -4,7 +4,7 @@
  * welcome and nobody has paused it.
  */
 import { develop, Field, GOLD, LAND, type Plates, SKY } from './field';
-import { paintHero, stirHero } from './hero';
+import { HERO, paintHero, stirHero } from './hero';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const darkSystem = matchMedia('(prefers-color-scheme: dark)');
@@ -14,17 +14,10 @@ const SLACK = 24;
 
 function palette(el: Element): { plates: Plates; night: boolean } {
   const css = getComputedStyle(el);
-  const read = (name: string) => {
-    const hex = css.getPropertyValue(`--print-${name}`).trim();
-    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  };
-  const [dark, mist, light] = [read('dark'), read('mist'), read('light')];
+  const ramp = (name: string) =>
+    (css.getPropertyValue(`--print-${name}`).match(/#[0-9a-f]{6}/gi) ?? []).map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
   return {
-    plates: {
-      [LAND]: [dark, read('land'), mist, light],
-      [SKY]: [dark, read('sky-1'), read('sky-2'), mist, light],
-      [GOLD]: [dark, read('gold-1'), read('gold-2'), light],
-    },
+    plates: { [LAND]: ramp('land'), [SKY]: ramp('sky'), [GOLD]: ramp('gold') },
     night: css.getPropertyValue('--night').trim() === '1',
   };
 }
@@ -38,16 +31,16 @@ function print(canvas: HTMLCanvasElement, f: Field, plates: Plates) {
 }
 
 /**
- * Fits the drawing to its frame. Each of its cells covers two or three whole pixels, whatever the screen, and the
- * scene is drawn afresh for the size it gets instead of being stretched.
+ * Fits the drawing to its frame. Each cell covers a whole number of the screen's own pixels, chosen so that about the
+ * same amount of the scene shows on a phone as on a desk. The scene is cropped or extended at its edges, never scaled.
  */
-function fit(canvas: HTMLCanvasElement) {
+function fit(canvas: HTMLCanvasElement): Field {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement!;
-  const cell = w > 580 ? 3 : 2;
+  const cell = Math.max(1, Math.round((w * devicePixelRatio) / (HERO.w - 8))) / devicePixelRatio;
   const [cols, rows] = [Math.ceil(w / cell), Math.ceil((h + SLACK) / cell)];
   Object.assign(canvas, { width: cols, height: rows });
-  Object.assign(canvas.style, { width: `${cols * cell}px`, height: `${rows * cell}px`, left: `${Math.floor((w - cols * cell) / 2)}px` });
-  return [cols, rows] as const;
+  Object.assign(canvas.style, { width: `${cols * cell}px`, height: `${rows * cell}px` });
+  return new Field(cols, rows, Math.floor((HERO.w - cols) / 2), HERO.h - rows);
 }
 
 let stopHero = () => {};
@@ -55,9 +48,8 @@ let paused = false;
 function hangHero(canvas: HTMLCanvasElement) {
   stopHero();
   const { plates, night } = palette(canvas);
-  const size = fit(canvas);
-  const fixed = new Field(...size);
-  const frame = new Field(...size);
+  const fixed = fit(canvas);
+  const frame = new Field(fixed.w, fixed.h, fixed.left, fixed.top);
   paintHero(fixed, night);
   let t = 0;
   let timer = 0;

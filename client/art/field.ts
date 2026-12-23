@@ -1,7 +1,7 @@
 /**
- * A small darkroom. Scenes are painted as light, from 0 (dark) to 1 (pale), on a coarse grid. Each cell also says
- * which of three inks it is printed in. `develop` then turns light into eight flat colours with an ordered 8 by 8 Bayer
- * screen, the way a printmaker would, so the same scene follows the page's palette.
+ * A small darkroom. Scenes are painted on a coarse grid. Each cell holds an ink and a tone: a tone of 2 is the third
+ * colour of that ink's ramp, and 2.5 is an even mixture of the third and fourth, made with an ordered 8 by 8 Bayer
+ * screen. Whole tones are flat and crisp, so shapes stay clean and only light is ever screened.
  */
 export type Ink = 0 | 1 | 2;
 export const LAND = 0;
@@ -21,62 +21,70 @@ export const BAYER = (() => {
 
 export type Tone = number | null | undefined;
 
+/** A grid of cells. Everything is placed by its position in the scene, and `left` and `top` say where the grid starts. */
 export class Field {
-  readonly light: Float32Array;
+  readonly tone: Float32Array;
   readonly ink: Uint8Array;
   constructor(
     readonly w: number,
     readonly h: number,
+    readonly left = 0,
+    readonly top = 0,
   ) {
-    this.light = new Float32Array(w * h).fill(1);
+    this.tone = new Float32Array(w * h);
     this.ink = new Uint8Array(w * h);
   }
   copy(from: Field) {
-    this.light.set(from.light);
+    this.tone.set(from.tone);
     this.ink.set(from.ink);
   }
-  at(x: number, y: number): number {
-    return this.light[(y | 0) * this.w + (x | 0)] ?? 0;
+  /** The cell at a place in the scene, or -1 outside the grid. */
+  cell(x: number, y: number): number {
+    const [cx, cy] = [Math.floor(x) - this.left, Math.floor(y) - this.top];
+    return cx < 0 || cy < 0 || cx >= this.w || cy >= this.h ? -1 : cy * this.w + cx;
   }
-  dot(x: number, y: number, light: number, ink: Ink = LAND) {
-    x |= 0;
-    y |= 0;
-    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    this.light[y * this.w + x] = light;
-    this.ink[y * this.w + x] = ink;
+  dot(x: number, y: number, tone: number, ink: Ink = LAND) {
+    const i = this.cell(x, y);
+    if (i < 0) return;
+    this.tone[i] = tone;
+    this.ink[i] = ink;
   }
   /** Paints wherever the function gives a tone, and leaves the rest alone. */
-  wash(tone: (x: number, y: number) => Tone, ink: Ink = LAND, x0 = 0, y0 = 0, x1 = this.w, y1 = this.h) {
-    for (let y = Math.max(0, y0 | 0); y < Math.min(this.h, y1); y++) {
-      for (let x = Math.max(0, x0 | 0); x < Math.min(this.w, x1); x++) {
+  wash(tone: (x: number, y: number) => Tone, ink: Ink = LAND, x0 = -Infinity, y0 = -Infinity, x1 = Infinity, y1 = Infinity) {
+    for (let y = Math.max(this.top, Math.floor(y0)); y < Math.min(this.top + this.h, y1); y++) {
+      for (let x = Math.max(this.left, Math.floor(x0)); x < Math.min(this.left + this.w, x1); x++) {
         const v = tone(x, y);
         if (typeof v === 'number') this.dot(x, y, v, ink);
       }
     }
   }
-  box(x: number, y: number, w: number, h: number, light: number, ink: Ink = LAND) {
-    this.wash(() => light, ink, x, y, x + w, y + h);
+  box(x: number, y: number, w: number, h: number, tone: number, ink: Ink = LAND) {
+    this.wash(() => tone, ink, x, y, x + w, y + h);
   }
-  disc(cx: number, cy: number, r: number, light: number, ink: Ink = LAND) {
-    this.wash((x, y) => (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r ? light : null), ink, cx - r - 1, cy - r - 1, cx + r + 2, cy + r + 2);
-  }
-  line(x0: number, y0: number, x1: number, y1: number, light: number, ink: Ink = LAND) {
+  line(x0: number, y0: number, x1: number, y1: number, tone: number, ink: Ink = LAND) {
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-    for (let i = 0; i <= n; i++) this.dot(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), light, ink);
+    for (let i = 0; i <= n; i++) this.dot(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), tone, ink);
+  }
+  /** A picture drawn by hand, one letter to a cell. Letters missing from the key are left clear. */
+  stamp(rows: readonly string[], x: number, y: number, key: Record<string, readonly [number, Ink]>) {
+    rows.forEach((row, j) => [...row].forEach((c, i) => key[c] && this.dot(x + i, y + j, ...key[c]!)));
   }
   /**
-   * Lamplight. It lifts what is already there and turns it gold, cell by cell through the same screen, so that a halo
-   * is made of clean steps and never of haze.
+   * Lamplight. It turns cells gold through the same screen, and pale things catch more of it than dark ones, so the
+   * light falls on the scene and does not float in front of it.
    */
-  lamp(cx: number, cy: number, r: number, strength: number) {
-    for (let y = Math.max(0, cy - r) | 0; y < Math.min(this.h, cy + r); y++) {
-      for (let x = Math.max(0, cx - r) | 0; x < Math.min(this.w, cx + r); x++) {
-        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r;
-        const lit = d < 1 ? strength * (1 - d) ** 1.7 : 0;
-        const i = y * this.w + x;
-        if (lit <= BAYER[y & 7]![x & 7]!) continue;
-        this.ink[i] = GOLD;
-        this.light[i] = Math.min(1, Math.max(0.334, this.light[i]!) + lit * 0.4);
+  lamp(cx: number, cy: number, rx: number, ry: number, strength: number, top: Record<Ink, number>) {
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
+      for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        const i = this.cell(x, y);
+        const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        if (i < 0 || d >= 1) continue;
+        const pale = this.tone[i]! / top[this.ink[i] as Ink];
+        const lit = strength * (1 - d) ** 1.5 * (0.7 + pale * 2.6);
+        if (lit > 0.25 + BAYER[(y - this.top) & 7]![(x - this.left) & 7]! * 0.75) {
+          this.ink[i] = GOLD;
+          this.tone[i] = Math.min(top[GOLD], lit);
+        }
       }
     }
   }
@@ -94,14 +102,14 @@ export function develop(f: Field, plates: Plates, out: Uint8ClampedArray) {
   for (let y = 0, i = 0; y < f.h; y++) {
     for (let x = 0; x < f.w; x++, i++) {
       const ramp = ramps[f.ink[i]!]!;
-      const v = Math.min(0.9999, Math.max(0, f.light[i]!)) * (ramp.length - 1);
+      const v = Math.min(ramp.length - 1, Math.max(0, f.tone[i]!));
       const step = v | 0;
-      pixels[i] = ramp[step + (v - step > BAYER[y & 7]![x & 7]! ? 1 : 0)]!;
+      pixels[i] = ramp[v - step > BAYER[y & 7]![x & 7]! ? step + 1 : step]!;
     }
   }
 }
 
-/** Repeatable noise, so that a scene is the same on every visit. */
+/** Repeatable chance, so that a scene is the same on every visit. */
 export const hash = (x: number, y = 0): number => {
   let n = Math.imul((x | 0) + 374761393, 668265263) ^ Math.imul((y | 0) + 1274126177, 461845907);
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -109,3 +117,5 @@ export const hash = (x: number, y = 0): number => {
 };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 export const ease = (t: number) => t * t * (3 - 2 * t);
+/** Chance, smoothed along a line: from 0 to 1, changing about once every whole number. */
+export const drift = (x: number, seed = 0) => mix(hash(Math.floor(x), seed), hash(Math.floor(x) + 1, seed), ease(x - Math.floor(x)));
