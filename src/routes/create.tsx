@@ -10,10 +10,11 @@ import type { User } from '../db/users';
 import { search } from '../db/search';
 import { limited, requireUser, spend, untilNext } from '../guards';
 import { randomId } from '../lib/crypto';
+import { starter } from '../lib/draft';
 import { envelope, forkToMarkdown, passageMeta, passageToMarkdown } from '../lib/export';
 import { line, readForm } from '../lib/form';
 import { autoTitle } from '../lib/naming';
-import { DISCLOSURES, FORK_TYPES, type ForkDoc, forkDocSchema, type PassageDoc, STAMPS } from '../lib/schema';
+import { DISCLOSURES, FORK_TYPES, type ForkDoc, forkDocSchema, STAMPS } from '../lib/schema';
 import { hasErrors, type Issue, validateFork } from '../lib/validator';
 import { page } from '../views/layout';
 import { notFound } from '../views/pages';
@@ -40,10 +41,12 @@ async function workOf(c: Ctx): Promise<Work[]> {
 
 const ABOUT = { section: 'create', description: 'Write a short story with choices, or add your own version to a story on this site.' } as const;
 
-/** A blank Passage is ready to type into at once. Nothing is stored until the author has written something. */
+/**
+ * A blank story is ready to type into at once, with or without an account. Nothing is stored here until a signed-in author
+ * has written something. Until then a visitor's story stays in their own browser.
+ */
 create.get('/create', async (c) => {
-  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <CreateDoor mode="passage" />);
-  return page(c, { title: 'Write a Passage', ...ABOUT, script: 'composer' }, <ComposerView passage={null} doc={starterPassage('')} ai={aiCapability(c.env)} work={await workOf(c)} />);
+  return page(c, { title: 'Write a story', ...ABOUT, script: 'composer' }, <ComposerView passage={null} doc={starter()} ai={aiCapability(c.env)} work={await workOf(c)} signedIn={!!c.get('user')} />);
 });
 // The Fork page explains itself to visitors, unless they came from a story and so already know what they want.
 create.use('/create/*', (c, next) => {
@@ -181,7 +184,7 @@ const choiceNumber = (raw: string | undefined, parent: JunctionRecord | null) =>
 };
 
 create.get('/create/fork', limited('RL_SEARCH', (c) => !!c.req.query('q')), async (c) => {
-  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <CreateDoor mode="fork" />);
+  if (!c.get('user')) return page(c, { title: 'Create', ...ABOUT }, <CreateDoor />);
   const parent = await openParent(c, c.req.query('from'));
   const q = (c.req.query('q') ?? '').slice(0, 200).trim();
   return forkPage(c, { parent, choiceNumber: choiceNumber(c.req.query('choice'), parent), doc: blank(), q, targets: parent ? [] : await targets(c, q) });
@@ -288,16 +291,6 @@ create.get('/create/fork/:id/:file{export\\.(?:json|md)}', async (c) => {
 
 // ------------------------------------------------------------- Passages
 
-/** A new Passage opens with one step and two empty choices, so there is always somewhere to begin. */
-function starterPassage(title: string): PassageDoc {
-  const start = `jn_${randomId()}`;
-  const choice = () => ({ id: `ch_${randomId()}`, label: '', outcome: '', next: null, ending: false, onRecord: false, effects: [], requires: [], leans: [] });
-  return {
-    title, standfirst: '', pillar: 'trades', domain: '', setting: '', stamp: 'SCENARIO', aiDisclosure: 'human-written', state: [], start, citations: [],
-    junctions: [{ id: start, title: '', body: '', choices: [choice(), choice()], links: [] }],
-  };
-}
-
 export async function ownPassage(c: Ctx, id: string): Promise<PassageRecord | null> {
   const p = await passageById(c.env.DB, id);
   return p?.author.id === c.get('user')!.id ? p : null;
@@ -308,13 +301,13 @@ create.post('/create/passage', async (c) => {
   const user = c.get('user')!;
   const refused = await spend(c, `create:${user.id}`, RATES.create, 'You have started a lot of drafts today. Please finish one of them first.');
   if (refused) return refused;
-  return c.redirect(`/create/passage/${await createPassage(c.env.DB, user.id, starterPassage(title))}`, 303);
+  return c.redirect(`/create/passage/${await createPassage(c.env.DB, user.id, starter(title))}`, 303);
 });
 
 create.get('/create/passage/:id', async (c) => {
   const passage = await ownPassage(c, c.req.param('id'));
   if (!passage) return notFound(c);
-  return page(c, { title: passage.doc.title || 'Untitled story', section: 'create', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} />);
+  return page(c, { title: passage.doc.title || 'Untitled story', section: 'create', noindex: true, script: 'composer' }, <ComposerView passage={passage} doc={passage.doc} ai={aiCapability(c.env)} work={[]} signedIn />);
 });
 
 create.post('/create/passage/:id/withdraw', async (c) => {

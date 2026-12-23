@@ -6,6 +6,16 @@ export function autoTitle(body: string): string {
   const plain = stripMarkdown(body).replace(/\s+/g, ' ').trim();
   return excerpt(plain.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? plain, 70).replace(/\.$/, '');
 }
+/** One line about a story that was not given one: as many of its opening sentences as fit, and never half of one if that can be helped. */
+export function summaryOf(body: string, max = 140): string {
+  const plain = stripMarkdown(body).replace(/\s+/g, ' ').trim();
+  let line = '';
+  for (const [sentence] of plain.matchAll(/.+?[.!?]+(?=\s|$)\s*/g)) {
+    if ((line + sentence).trim().length > max) break;
+    line += sentence;
+  }
+  return line.trim() || excerpt(plain, max);
+}
 /** True when the title only repeats how the text begins, so the page need not print it twice. */
 export const isAutoTitle = (title: string, body: string) => !title.trim() || title === autoTitle(body);
 

@@ -5,7 +5,8 @@ import { createFork } from '../src/db/junctions';
 import { passageById } from '../src/db/passages';
 import { passageToMarkdown } from '../src/lib/export';
 import { renderMarkdown } from '../src/lib/markdown';
-import { forkDocSchema, passageDocSchema } from '../src/lib/schema';
+import { starter } from '../src/lib/draft';
+import { forkDocSchema, type PassageDoc, passageDocSchema } from '../src/lib/schema';
 import { Browser, count, makeAdmin, samplePassage } from './helpers';
 
 const words = (n: number) => Array(n).fill('kettle').join(' ');
@@ -78,6 +79,26 @@ describe('Quick Fork', () => {
 });
 
 describe('Passage composer', () => {
+  it('opens on a story that can be started without an account, and stores nothing until there is one', async () => {
+    const visitor = new Browser();
+    const page = await visitor.text('/create');
+    const data = JSON.parse(/id="composer-data">([^<]+)</.exec(page)![1]!) as { signedIn: boolean; doc: PassageDoc };
+    expect(data.signedIn).toBe(false);
+    expect(data.doc.junctions.map((j) => j.choices.map((c) => c.next))).toEqual([[data.doc.junctions[1]!.id, data.doc.junctions[1]!.id], []]);
+    expect(page).not.toContain('notes-tools');
+    expect((await visitor.post('/api/passages', {})).status).toBe(401);
+    expect((await visitor.get('/create')).headers.get('set-cookie')).toBeNull();
+    expect(await author.text('/create')).toContain('notes-tools');
+  });
+  it('publishes the smallest story there is: one decision and an ending', async () => {
+    const doc = starter('The Pipe at Number Nine');
+    doc.standfirst = 'A pipe has burst upstairs.';
+    doc.junctions[0]!.body = 'It is 3 am. A pipe has burst in the flat upstairs, and the owner is not picking up the phone.';
+    doc.junctions[0]!.choices.forEach((c, i) => (c.label = ['Break the lock', 'Wait for the owner'][i]!));
+    doc.junctions[1]!.body = 'She rings at seven, and thanks you.';
+    const { body } = await author.json<{ id: string }>('/api/passages', doc);
+    expect((await author.post(`/api/passages/${body.id}/submit`)).status).toBe(200);
+  });
   const start = async () => last(await author.post('/create/passage', { title: 'Kettle' }));
   it('saves, validates, submits and publishes', async () => {
     const id = await start();

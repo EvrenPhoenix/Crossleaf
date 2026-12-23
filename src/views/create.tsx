@@ -26,19 +26,24 @@ export interface Work {
   updatedAt: number;
 }
 
-/** The two things a person can write, and what each one asks of them. */
-const MODES = {
-  passage: { href: '/create', name: 'Write a Passage', about: 'Write a short story in a few steps. Each step ends with a choice, until the story is over.' },
-  fork: { href: '/create/fork', name: 'Add a quick Fork', about: 'Did it go differently for you? Add your own version to a story on this site. It takes about three minutes.' },
-} as const;
+/** The two things a person can write. */
+const MODES = { passage: { href: '/create', name: 'Write a story' }, fork: { href: '/create/fork', name: 'Add to a story' } } as const;
 type Mode = keyof typeof MODES;
 
 const ModeSwitch = ({ mode }: { mode: Mode }) => (
+  <nav class="modes" aria-label="What to write">
+    {(Object.keys(MODES) as Mode[]).map((m) => <a href={MODES[m].href} aria-current={m === mode ? 'page' : undefined}>{MODES[m].name}</a>)}
+  </nav>
+);
+const FORK_ABOUT = 'Did it go differently for you? Add your own version to a story on this site. It takes about three minutes.';
+
+const Join = ({ href }: { href: string }) => (
   <>
-    <nav class="modes" aria-label="What to write">
-      {(Object.keys(MODES) as Mode[]).map((m) => <a href={MODES[m].href} aria-current={m === mode ? 'page' : undefined}>{MODES[m].name}</a>)}
-    </nav>
-    <p class="hint about">{MODES[mode].about}</p>
+    <p class="row">
+      <a class="btn primary" href={`/register?next=${encodeURIComponent(href)}`}>Create an account</a>
+      <a class="quiet" href={`/sign-in?next=${encodeURIComponent(href)}`}>Sign in</a>
+    </p>
+    <p class="hint">You only need a username. We do not ask for an email address or a password.</p>
   </>
 );
 
@@ -53,18 +58,13 @@ const YourWork = ({ work }: { work: Work[] }) =>
     </details>
   ) : null;
 
-/** For visitors who are not signed in: what they could write, and the one thing to press. */
-export const CreateDoor = ({ mode }: { mode: Mode }) => (
+/** For visitors who want to add a Fork, which needs an account from the start. */
+export const CreateDoor = () => (
   <div class="create">
-    <h1>Write your own</h1>
-    <ModeSwitch mode={mode} />
-    <div class="door">
-      <p class="row">
-        <a class="btn primary" href={`/register?next=${encodeURIComponent(MODES[mode].href)}`}>Create an account</a>
-        <a class="quiet" href={`/sign-in?next=${encodeURIComponent(MODES[mode].href)}`}>Sign in</a>
-      </p>
-      <p class="hint">You only need a username. We do not ask for an email address or a password.</p>
-    </div>
+    <ModeSwitch mode="fork" />
+    <h1>Add to a story</h1>
+    <p class="hint">{FORK_ABOUT}</p>
+    <div class="door"><Join href="/create/fork" /></div>
   </div>
 );
 
@@ -211,7 +211,7 @@ export const ForkForm = (p: {
   return (
     <div class="create">
       <h1 class="sr">{id ? 'Your Fork' : 'Add a quick Fork'}</h1>
-      {id ? <p class="back"><a href="/create/fork">Back to Create</a></p> : <><ModeSwitch mode="fork" /><YourWork work={p.work} /></>}
+      {id ? <p class="back"><a href="/create/fork">Back to Create</a></p> : <><ModeSwitch mode="fork" /><YourWork work={p.work} /><p class="hint about">{FORK_ABOUT}</p></>}
       <ReviewNote status={p.status} note={p.reviewNote} />
       {p.notice && !errors.length && <Notice>{p.notice}</Notice>}
       {errors.length > 0 && <IssueList issues={errors} linked />}
@@ -283,23 +283,25 @@ export const ForkForm = (p: {
 };
 
 /** The writing page itself is drawn in the browser. This provides its data, its frame and the parts that need no script. */
-export const ComposerView = (p: { passage: PassageRecord | null; doc: PassageDoc; ai: AiCapability; work: Work[] }) => {
+export const ComposerView = (p: { passage: PassageRecord | null; doc: PassageDoc; ai: AiCapability; work: Work[]; signedIn: boolean }) => {
   const { passage, doc } = p;
   if (passage && passage.status !== 'draft' && passage.status !== 'returned') {
     return <Resting status={passage.status} note={passage.reviewNote} title={doc.title} base={`/create/passage/${passage.id}`} read={`/p/${passage.slug}`} />;
   }
-  const data = { id: passage?.id ?? null, slug: passage?.slug ?? null, aiFloor: passage?.aiFloor ?? null, doc, pillars: PILLARS, ai: { enabled: p.ai.enabled } };
+  const data = { id: passage?.id ?? null, slug: passage?.slug ?? null, aiFloor: passage?.aiFloor ?? null, doc, pillars: PILLARS, ai: { enabled: p.ai.enabled }, signedIn: p.signedIn };
   return (
     <div class="create">
-      <h1 class="sr">{passage ? doc.title || 'Untitled Passage' : 'Write a Passage'}</h1>
+      <h1 class="sr">{passage ? doc.title || 'Untitled story' : 'Write a story'}</h1>
       {passage ? <p class="back"><a href="/create">Back to Create</a></p> : <><ModeSwitch mode="passage" /><YourWork work={p.work} /></>}
       {passage && <ReviewNote status={passage.status} note={passage.reviewNote} />}
-      <noscript><p class="notice">You need JavaScript to write a Passage. You can write a <a href="/create/fork">quick Fork</a> without it.</p></noscript>
+      <noscript><p class="notice">You need JavaScript to write a story. You can <a href="/create/fork">add to a story</a> without it.</p></noscript>
       <div id="composer" class="composer" data-composer></div>
-      {/* The composer moves these into ‘Check draft’. */}
-      <div id="notes-tools" class="panels" hidden>
-        {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage?.id ?? '' }} signedIn />)}
-      </div>
+      {/* The composer moves these into ‘Ask for a second opinion’. */}
+      {p.signedIn && (
+        <div id="notes-tools" class="panels" hidden>
+          {['editor', 'consistency', 'privacy', 'citations'].map((f) => <AiTool ai={p.ai} feature={f} fields={{ passage: passage?.id ?? '' }} signedIn />)}
+        </div>
+      )}
       <script type="application/json" id="composer-data" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />
     </div>
   );

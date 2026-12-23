@@ -22,7 +22,8 @@ export const junctionWords = (j: Pick<JunctionDoc, 'body' | 'choices'>) =>
 const forkWords = (f: Pick<ForkDoc, 'body' | 'decision' | 'outcome'>) =>
   countWords(f.body, f.decision, f.outcome);
 
-const stepName = (i: number) => `Step ${i + 1}`;
+/** The name an author sees beside a step while writing. */
+const stepName = (junctions: JunctionDoc[], i: number) => (i > 0 && i === junctions.length - 1 && !junctions[i]!.choices.length ? 'The ending' : `Step ${i + 1}`);
 
 export function validatePassage(doc: PassageDoc): Issue[] {
   const issues: Issue[] = [];
@@ -34,8 +35,8 @@ export function validatePassage(doc: PassageDoc): Issue[] {
 
   const { junctions } = doc;
   const { min, max } = LIMITS.junctions;
-  if (junctions.length < min) add('error', 'junction-count', `A Passage needs at least ${min} steps. This one has ${junctions.length}.`);
-  else if (junctions.length > max) add('error', 'junction-count', `A Passage can have up to ${max} steps. This one has ${junctions.length}.`);
+  if (junctions.length < min) add('error', 'junction-count', 'A story needs at least one step and an ending.');
+  else if (junctions.length > max) add('error', 'junction-count', `A story can have up to ${max} steps. This one has ${junctions.length}.`);
 
   validateState(doc.state, add);
 
@@ -48,7 +49,7 @@ export function validatePassage(doc: PassageDoc): Issue[] {
   const choiceIds = new Set<string>();
 
   junctions.forEach((j, i) => {
-    const step = stepName(i);
+    const step = stepName(junctions, i);
     const ending = !j.choices.length;
     const w = LIMITS.junctionWords;
     const words = junctionWords(j);
@@ -62,8 +63,9 @@ export function validatePassage(doc: PassageDoc): Issue[] {
     else if (j.choices.length === 1) add('error', 'choice-count', `${step} has only one choice. Add another, or mark the step as an ending.`, j.id);
     else if (j.choices.length > LIMITS.choices.max) add('error', 'choice-count', `${step} has more than ${LIMITS.choices.max} choices.`, j.id);
     // A step nobody has got to yet is one thing to do, not one for every blank box.
-    const empty = j.choices.filter((c) => !c.label.trim() && !c.ending && !c.next).length;
-    if (!ending && empty === j.choices.length) add('error', 'no-choices', `${step} has no choices yet. Add two${j.id === doc.start ? '' : ', or say that the story ends here'}.`, j.id);
+    const blank = (c: JunctionDoc['choices'][number]) => !c.label.trim() && !c.outcome.trim() && !c.ending;
+    const empty = j.choices.filter(blank).length;
+    if (!ending && empty === j.choices.length) add('error', 'no-choices', `${step} has no choices yet. Say what they could do.`, j.id);
     if (!ending && j.choices.every((c) => c.requires.length)) {
       add('error', 'all-locked', `Every choice in ${step} has a condition, so a reader could get stuck. Leave one open to all.`, j.id);
     }
@@ -78,7 +80,7 @@ export function validatePassage(doc: PassageDoc): Issue[] {
       if (choiceIds.has(c.id)) at('error', 'duplicate-id', 'Two choices share the same ID.');
       choiceIds.add(c.id);
       const linked = c.ending || !!c.next;
-      if (!c.label.trim() && !linked) return empty < j.choices.length && at('error', 'choice-label', `${choice} is empty. Fill it in${j.choices.length > 2 ? ' or remove it' : ''}.`);
+      if (blank(c)) return empty < j.choices.length && at('error', 'choice-label', `${choice} is empty. Fill it in${j.choices.length > 2 ? ' or remove it' : ''}.`);
       if (!c.label.trim()) at('error', 'choice-label', `${choice} has no words yet.`);
       if (!linked) at('error', 'dead-end', `${choice} does not lead anywhere yet.`);
       else if (c.ending && !countWords(c.outcome)) at('error', 'choice-outcome', `${choice} ends the story, but does not say how.`);
@@ -86,12 +88,12 @@ export function validatePassage(doc: PassageDoc): Issue[] {
       else if (c.next === j.id && !c.effects.length) at('error', 'self-loop', `${choice} leads back to the same step with nothing changed.`);
       for (const e of c.effects) {
         const v = vars.get(e.key);
-        if (!v) at('error', 'unknown-state', `${choice} changes a constraint that has been removed.`);
+        if (!v) at('error', 'unknown-state', `${choice} changes a limit that has been removed.`);
         else if (!fits(v, e.value) || (e.op === 'add' && v.kind !== 'number')) at('error', 'state-kind', `${choice} gives ${v.label} the wrong kind of value.`);
       }
       for (const r of c.requires) {
         const v = vars.get(r.key);
-        if (!v) at('error', 'unknown-state', `${choice} depends on a constraint that has been removed.`);
+        if (!v) at('error', 'unknown-state', `${choice} depends on a limit that has been removed.`);
         else if (!fits(v, r.value) || ((r.op === 'gte' || r.op === 'lte') && v.kind !== 'number')) at('error', 'state-kind', `${choice} compares ${v.label} with the wrong kind of value.`);
       }
     });
@@ -122,10 +124,10 @@ const fits = (v: StateVar, value: unknown) =>
   v.kind === 'number' ? typeof value === 'number' : v.kind === 'flag' ? typeof value === 'boolean' : typeof value === 'string';
 
 function validateState(state: StateVar[], add: Add) {
-  if (state.length > LIMITS.stateVars) add('error', 'state-count', `Use no more than ${LIMITS.stateVars} constraints.`);
-  if (new Set(state.map((v) => v.key)).size !== state.length) add('error', 'state-duplicate', 'Two constraints share the same name.');
+  if (state.length > LIMITS.stateVars) add('error', 'state-count', `Use no more than ${LIMITS.stateVars} limits.`);
+  if (new Set(state.map((v) => v.key)).size !== state.length) add('error', 'state-duplicate', 'Two limits share the same name.');
   for (const v of state) {
-    if (!v.label.trim()) add('error', 'state-label', 'One of your constraints has no name.');
+    if (!v.label.trim()) add('error', 'state-label', 'One of your limits has no name.');
     if (!fits(v, v.initial)) add('error', 'state-kind', `The starting value of ${v.label || v.key} is the wrong kind.`);
     if (v.min !== undefined && v.max !== undefined && v.min > v.max) {
       add('error', 'state-range', `${v.label || v.key} has a minimum above its maximum.`);
@@ -152,7 +154,7 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     }
   }
   for (const { j, i } of byId.values()) {
-    if (!depth.has(j.id)) add('error', 'unreachable', `Nothing leads to ${stepName(i)} yet. Pick it under ‘Leads to’ in an earlier step.`, j.id);
+    if (!depth.has(j.id)) add('error', 'unreachable', `No choice leads to ${stepName(doc.junctions, i).replace('The', 'the')}. Send one there from an earlier step, or remove it.`, j.id);
   }
 
   // Backwards from every ending: any reachable step missing from this set is a trap.
@@ -167,12 +169,12 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
     }
   }
   if (!canEnd.size) {
-    if (doc.junctions.length >= LIMITS.junctions.min) add('error', 'no-ending', 'The story never ends. Turn on ‘The story ends here’ in your last step.');
+    if (doc.junctions.length >= LIMITS.junctions.min) add('error', 'no-ending', 'The story never ends. Add an ending after your last step.');
   } else {
     for (const id of depth.keys()) {
       const j = byId.get(id)!.j;
       // An unfinished choice has already been mentioned, and is the likelier cause.
-      if (!canEnd.has(id) && j.choices.every((c) => c.ending || c.next)) add('error', 'trap', `Readers who reach ${stepName(byId.get(id)!.i)} can never get to an ending.`, id);
+      if (!canEnd.has(id) && j.choices.every((c) => c.ending || c.next)) add('error', 'trap', `Readers who reach ${stepName(doc.junctions, byId.get(id)!.i)} can never get to an ending.`, id);
     }
     if (shortest < 2) add('warning', 'short-path', 'One choice in the first step ends the story straight away.');
   }
@@ -189,7 +191,7 @@ function checkGraph(doc: PassageDoc, byId: Map<string, { j: JunctionDoc; i: numb
         const key = `${id}>${t}`;
         if (!reported.has(key) && t !== id) {
           reported.add(key);
-          add('warning', 'loop', `${stepName(i)} can lead back to ${stepName(byId.get(t)!.i)}. Make sure something has changed by the second visit.`, id);
+          add('warning', 'loop', `${stepName(doc.junctions, i)} can lead back to ${stepName(doc.junctions, byId.get(t)!.i)}. Make sure something has changed by the second visit.`, id);
         }
       } else if (!done.has(t)) visit(t);
     }
