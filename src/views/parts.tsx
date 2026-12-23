@@ -7,7 +7,7 @@ import { type Change, formatValue, type State } from '../lib/engine';
 import { ENOUGH } from '../lib/instinct';
 import { renderMarkdown } from '../lib/markdown';
 import type { Choice, Citation, Disclosure, EdgeType, Stamp, StateVar } from '../lib/schema';
-import { excerpt, numbered, percentages, plural, stampText } from '../lib/text';
+import { excerpt, percentages, plural, stampText } from '../lib/text';
 
 export const STAMP_INFO: Record<Stamp, { slug: string; meaning: string }> = {
   DOCUMENTED: { slug: 'documented', meaning: 'This really happened. It is based on public records or news reports, and the sources are listed.' },
@@ -118,7 +118,6 @@ export const Splits = (p: { choices: Choice[]; chosen?: string; first?: string; 
           return (
             <li class={mine ? 'mine' : undefined}>
               <div class="choice">
-                <span class="key" aria-hidden="true">{numbered(i + 1)}</span>
                 <span class="label">
                   {c.label}
                   {mine && <span class="tag">Your choice</span>}
