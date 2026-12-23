@@ -15,7 +15,7 @@ export const LIMITS = {
   junctionWords: { min: 40, max: 250, hardMin: 15, hardMax: 320 },
   endingWords: 5,
   forkWords: { min: 60, max: 220, hardMin: 25, hardMax: 280 },
-  junctions: { min: 3, max: 12 },
+  junctions: { min: 2, max: 12 },
   choices: { min: 2, max: 4 },
   forkChoices: { min: 0, max: 2 },
   stateVars: 5,
